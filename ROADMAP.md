@@ -163,6 +163,8 @@ Tracked in
   siblings and links to the height overview.
 - The block summary proposer is a compact 8+8 key with the full key in the
   title and an accessible link to the validators page.
+- The From -> To transfer icon is a fixed 32px circle instead of a 32x40
+  ellipse caused by the inherited line height.
 - Statistics replaces "Transactions/sec" with the selected-range total,
   `Transactions (1d/6h/7d/1h)`, showing the transfer subset and the range
   average TPS. The performance chart states that TPS counts every deployment;
