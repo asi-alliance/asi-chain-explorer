@@ -54,7 +54,7 @@ The system indexes blockchain data including blocks, deployments, transfers, val
 - **Search**: One header omnibox for heights, block hashes, deploy IDs, indexed transfers and vault addresses, with grouped results, a `Ctrl/Cmd+K` palette, recent searches and ASI amount-range filters on the Transfers tab; `/transactions` searches deployer keys and vault addresses too, and keeps `?q=` in the URL
 - **Transaction Viewer**: Details with the executed fee in ASI (`phlo_cost × phlo_price`), one copyable transaction ID, a compact status tooltip, local absolute timestamps, relative age and `Genesis` labels for block-0 RChain mainnet records; deployment cards and transaction pages no longer repeat block-level Sequence Number and Shard ID metadata. Overview, Code, Transfers and Block Info form an ARIA tab set with arrow, Home and End keys
 - **CSV Export**: An `Export CSV` action at the bottom of Recent Blocks and the transaction tables downloads up to 5000 recent rows (`recent_blocks.csv`, `recent_deployments.csv` or `recent_transfers.csv`)
-- **Pending Deploys** (optional): Deploys in the validators' deploy buffers that no indexed block includes yet, updated live over the GraphQL WebSocket (Pending page). Shown only when the indexer reads validator buffers
+- **Pending Deploys** (optional): Deploys in the validators' deploy buffers that no indexed block includes yet, updated live over the GraphQL WebSocket (Pending page). Shown only when the indexer reads validator buffers; deploy details state the earliest possible proposal height
 - **Native Transfer Calls**: Calls that a deploy started or completed, with pending, completed, rejected or coalesced status (Transfers tab of a deploy)
 - **Validator Dashboard**: Current validators with stake distribution; inactive validators are listed separately and are not counted in totals
 - **Network Statistics**: Network Dashboard with latest height, block time, TPS, validator and consensus cards, links into the height and validators pages, and explicit loading, retry and empty-range states; polling slows to 10s/30s/60s for 1d/7d/30d and pauses in a hidden tab; a range whose first active bucket starts late is labelled partial and shows the first covered time
@@ -532,7 +532,7 @@ Docker builds accept the same build argument. Changing a display setting does no
 rescale tokens or upgrade a chain's denomination.
 
 Validation: `CI=true npm test -- --watchAll=false --runInBand`,
-`npx tsc --noEmit`, and `npm run build`. The suite currently has 456 tests
+`npx tsc --noEmit`, and `npm run build`. The suite currently has 457 tests
 in 40 suites.
 The `Tests` workflow runs these checks on pull requests to `dev` and `main` and
 on pushes to `dev`. Its build runs with `CI=true`, so a lint warning fails the
@@ -562,4 +562,5 @@ It runs on pull requests to `dev`, on pushes to `dev` and once a day, against
 indexer `dev`. A manual run can select another indexer branch, tag or commit and
 set `require_block_size` to make the paired schema check strict, including
 `blocks.block_size` and the public aggregate permissions.
+
 

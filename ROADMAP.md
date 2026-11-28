@@ -117,7 +117,7 @@ Tracked in
       Sequence Number and Shard ID metadata; the block page keeps the real values.
 - [x] Removed the unrouted BlocksPage, TransfersPage and DeploymentsPage, the
       unused BlockVisualization, BlockCard, LoadingSpinner and genesis-funding
-      utility, and their tests. ConnectionStatus remains live in Layout.
+      utility, and their tests. The hardcoded header ConnectionStatus was later removed in PR #86.
 - [x] Indexer health moved into the Statistics dashboard: eight cards in two
       rows show the indexer status, sync progress and last indexed block with
       its lag. `/indexer-status` redirects to `/statistics`, and the separate
@@ -196,6 +196,10 @@ Tracked in
   unseen deploy IDs.
 - The block summary keeps the height copy action; Block Details no longer
   repeats Height, so the same value is not shown twice.
+- The hardcoded header ConnectionStatus is removed; the Home card is renamed
+  Recent Activity to describe chain activity rather than connectivity.
+- Pending deploy details show the earliest possible proposal height and state
+  that inclusion is not guaranteed.
 - Contract deployments on the address page show the exact total and Load more.
 - Pending deploy details and list rows, plus native transfer lifecycle From/To
   cells, link vault addresses to `/address/{address}`.
@@ -227,9 +231,9 @@ Tracked in
   deployer-address search in every deploy tab, height Load more, live connection
   states, the Live Activity Retry state and height grouping, linked pending/native
   addresses, unified error/Retry states, offset pagination, partial metrics
-  coverage and keyboard tab navigation; the image contract test covers the
-  default, override and invalid address upstream; the suite has 456 tests in 40
-  suites.
+  coverage, the earliest pending proposal and keyboard tab navigation; the
+  image contract test covers the default, override and invalid address upstream;
+  the suite has 457 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
@@ -253,19 +257,14 @@ them where deployed and keeps its capped fallback on older schemas:
   is read.
 - Optional `/activity` page with URL-backed All/Blocks/Transfers/Deploys
   filters and a longer virtualized history; the home card becomes a preview.
-- [Explorer #85](https://github.com/asi-alliance/asi-chain-explorer/issues/85):
-  explain the earliest possible proposal height on pending deploy details. The
-  long pending-list explainer stays removed; this is a separate, factual note
-  on the detail page.
 - Address page: add labels for known validators, the faucet and bridge
   contracts. Remaining text-only addresses are activity/search descriptions
   where the whole row is already a link, not table cells.
 - Statistics: monitor metrics-bucket retention and backfill, and make the
   block-time definition explicit: Home averages recent blocks, while the
   Statistics card uses the per-height metric.
-- Header `ConnectionStatus` is still fixed to `connected`; wire it to the real
-  query/subscription state or remove the indicator.
 - Block Details still repeats Proposer, Time and Status from the summary cards;
   remove those rows once their copy and detailed timestamp needs are covered.
 - Accessibility: desktop keyboard/focus audit beyond the tab sets, including
   the new retry controls.
+
