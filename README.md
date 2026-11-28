@@ -61,7 +61,7 @@ The system indexes blockchain data including blocks, deployments, transfers, val
 - **Genesis Funding**: Complete visibility of initial token distribution
 - **Shareable views**: Home filters (`?q=`, `?finalized=0` for all blocks), the `/transactions` tabs (`?tab=contract`, `?tab=transfers`) and transaction detail tabs (`?tab=code`, `?tab=transfers`, `?tab=block`) live in the URL; every route also sets a descriptive browser title
 - **Live status**: Live Activity reports `Connecting`, `Live`, `Degraded` or `Offline`, and Recent Blocks reports `Connecting:`, `Live Updates`, `Updates paused` or `Offline`, from the actual query state instead of a fixed green badge; a failed feed shows **Activity is unavailable** with a compact Retry
-- **Bounded lists**: Height siblings, height deployments and address contract deployments show the exact aggregate total and grow with **Load more**; Block Details keeps the full proposer key behind **Copy proposer**
+- **Bounded lists**: Height siblings, height deployments and address contract deployments show the exact aggregate total and grow with **Load more**; Block Details keeps the full proposer key behind **Copy proposer**, while the height copy action stays on the summary card
 - **Address contract deployments**: `/address/{address}` lists non-transfer deploys submitted by the address, with a real total, Load more and links to the deploy and its height
 - **Accessibility**: Transaction tabs use `tablist`/`tab`/`tabpanel` roles with a roving tab stop and arrow/Home/End navigation; status badges and icon-only actions carry accessible names; pending-deploy and native-transfer addresses link to the address page
 - **Finalized by default**: Recent Blocks starts with Finalized only checked; `?finalized=0` explicitly shows all blocks, and the browser title follows the selected view
@@ -531,7 +531,7 @@ Docker builds accept the same build argument. Changing a display setting does no
 rescale tokens or upgrade a chain's denomination.
 
 Validation: `CI=true npm test -- --watchAll=false --runInBand`,
-`npx tsc --noEmit`, and `npm run build`. The suite currently has 443 tests
+`npx tsc --noEmit`, and `npm run build`. The suite currently has 444 tests
 in 40 suites.
 The `Tests` workflow runs these checks on pull requests to `dev` and `main` and
 on pushes to `dev`. Its build runs with `CI=true`, so a lint warning fails the

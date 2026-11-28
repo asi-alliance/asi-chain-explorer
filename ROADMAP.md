@@ -188,6 +188,8 @@ Tracked in
 - Height siblings and transactions page 100 and 50 at a time with Load more and
   exact aggregate totals; the Block Details proposer is compact with a copy
   action.
+- The block summary keeps the height copy action; Block Details no longer
+  repeats Height, so the same value is not shown twice.
 - Contract deployments on the address page show the exact total and Load more.
 - Pending deploy details and list rows, plus native transfer lifecycle From/To
   cells, link vault addresses to `/address/{address}`.
@@ -210,7 +212,7 @@ Tracked in
   deployer-address search in every deploy tab, height Load more, live connection
   states, the Live Activity Retry state, linked pending/native addresses and
   keyboard tab navigation; the image contract test covers the default, override
-  and invalid address upstream; the suite has 443 tests in 40 suites.
+  and invalid address upstream; the suite has 444 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
