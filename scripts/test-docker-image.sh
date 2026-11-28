@@ -79,6 +79,7 @@ expect_exit() {
 }
 
 # serve IMAGE [ENV...]: starts the container and prints its base URL.
+last_id=
 serve() {
     local tag=$1 args=() id port
     shift
@@ -87,6 +88,7 @@ serve() {
     # status upstream at startup.
     id=$(docker run -d --label "$label" --add-host host.docker.internal:host-gateway \
         -p 127.0.0.1::80 "${args[@]}" "$tag")
+    last_id=$id
     port=$(docker port "$id" 80/tcp | head -1 | sed 's/.*://')
     for _ in $(seq 1 30); do
         curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
@@ -100,6 +102,12 @@ expect_exit "rejects a container without a WebSocket endpoint" "REACT_APP_GRAPHQ
     "$image" REACT_APP_GRAPHQL_URL=$HTTP_URL
 expect_exit "rejects an unsafe endpoint" "REACT_APP_GRAPHQL_URL must be" \
     "$image" 'REACT_APP_GRAPHQL_URL=https://x.example.test/"});alert(1);//' REACT_APP_GRAPHQL_WS_URL=$WS_URL
+expect_exit "rejects an address upstream without HTTP(S)" "INDEXER_ADDRESS_URL must be" \
+    "$image" REACT_APP_GRAPHQL_URL=$HTTP_URL REACT_APP_GRAPHQL_WS_URL=$WS_URL \
+    INDEXER_ADDRESS_URL=ftp://x.example.test/address/
+expect_exit "rejects an address upstream without a trailing slash" "INDEXER_ADDRESS_URL must be" \
+    "$image" REACT_APP_GRAPHQL_URL=$HTTP_URL REACT_APP_GRAPHQL_WS_URL=$WS_URL \
+    INDEXER_ADDRESS_URL=https://x.example.test/api/address
 
 base=$(serve "$image" REACT_APP_GRAPHQL_URL=$HTTP_URL REACT_APP_GRAPHQL_WS_URL=$WS_URL REACT_APP_RCHAIN_NODE_URL=$NODE_URL)
 config=$(curl -fsS -D "$work/config-headers" "$base/config.js")
@@ -123,6 +131,17 @@ for headers in "$work/index-headers" "$work/config-headers"; do
         || fail "browser CSP blocks cross-origin WebSocket endpoints ($(basename "$headers"))"
 done
 curl -fsS "$base/" | grep -q 'src="/config.js"' && pass "index.html loads /config.js" || fail "index.html does not load /config.js"
+docker exec "$last_id" grep -q 'proxy_pass http://host.docker.internal:9090/api/address/;' \
+    /etc/nginx/conf.d/default.conf \
+    && pass "default address upstream is derived from the status URL" \
+    || fail "default address upstream"
+
+base=$(serve "$image" REACT_APP_GRAPHQL_URL=$HTTP_URL REACT_APP_GRAPHQL_WS_URL=$WS_URL \
+    INDEXER_ADDRESS_URL=https://address.example.test/api/indexer/address/)
+docker exec "$last_id" grep -q 'proxy_pass https://address.example.test/api/indexer/address/;' \
+    /etc/nginx/conf.d/default.conf \
+    && pass "INDEXER_ADDRESS_URL overrides the address upstream" \
+    || fail "INDEXER_ADDRESS_URL override"
 
 served_js_absent "served JavaScript has no credential or localhost endpoint" "$base" \
     'x-hasura-admin-secret|REACT_APP_(HASURA_ADMIN_SECRET|AUTH_TOKEN)|localhost:(8080|40453)'

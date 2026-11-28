@@ -252,6 +252,7 @@ separate image only when the fallback must change.
 | `REACT_APP_INDEXER_API_URL` | Public base path for indexer status and address balances | `/api/indexer` |
 | `REACT_APP_RCHAIN_NODE_URL` | Node HTTP API for the wallet balance lookup (not mounted in the current UI) | Same origin |
 | `INDEXER_STATUS_URL` | Server-side indexer `/status` URL for nginx (runtime, not in the bundle) | `http://host.docker.internal:9090/status` |
+| `INDEXER_ADDRESS_URL` | Server-side upstream prefix for address balances, ending in `/`; the wallet address is appended. Set it when status and address routes differ | `INDEXER_STATUS_URL` without `/status` + `/api/address/` |
 | `REACT_APP_NATIVE_TOKEN_DECIMALS` | Fallback precision for balances, fees and amounts whose source row has no `token_decimals`. Build time only, also in the Docker image | `18` |
 | `REACT_APP_FEEDBACK_FORM_URL` | URL that receives the feedback form | Empty |
 | `REACT_APP_JSAPI_URL`, `REACT_APP_CAPTCHA_TOKEN` | AWS WAF CAPTCHA for the feedback form | Empty |
@@ -311,6 +312,20 @@ docker run -p 3001:80 \
   asi-explorer:latest
 ```
 
+When the target is the Public Testnet, its public explorer exposes address
+balances under `/api/indexer/address/` rather than the indexer's own
+`/api/address/` route. Point the server-side address upstream at that prefix;
+the status source stays the same:
+
+```bash
+docker run -p 3001:80 \
+  -e REACT_APP_GRAPHQL_URL=https://explorer.testnet.asichain.io/v1/graphql \
+  -e REACT_APP_GRAPHQL_WS_URL=wss://explorer.testnet.asichain.io/v1/graphql \
+  -e INDEXER_STATUS_URL=https://explorer.testnet.asichain.io/api/indexer/status \
+  -e INDEXER_ADDRESS_URL=https://explorer.testnet.asichain.io/api/indexer/address/ \
+  asi-explorer:latest
+```
+
 `scripts/test-docker-image.sh` builds the image and checks this startup contract.
 
 ## API Endpoints
@@ -323,9 +338,11 @@ failed requests show an unavailable state; failed refreshes clear the previous
 status.
 
 Production nginx proxies `GET /api/indexer/status` to `INDEXER_STATUS_URL`.
-For `GET /api/indexer/address/{address}` it replaces the upstream `/status`
-suffix with `/api/address/{address}`. Static hosting requires an equivalent
-ingress route with caching disabled and an indexer that implements address lookup.
+For `GET /api/indexer/address/{address}` it appends the address to
+`INDEXER_ADDRESS_URL`, which defaults to the status host plus `/api/address/`.
+Set `INDEXER_ADDRESS_URL` when the public status and address routes differ, as
+on the Public Testnet explorer. Static hosting requires an equivalent ingress
+route with caching disabled and an indexer that implements address lookup.
 The address page captures the indexer's `last_indexed_block` and highest transfer ID
 when opened. It shows the captured height and warns when it trails the balance.
 All, Incoming and Outgoing share these bounds. Self-transfers appear once in All

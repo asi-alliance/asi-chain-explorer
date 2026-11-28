@@ -16,6 +16,7 @@ services:
       - .env
     environment:
       INDEXER_STATUS_URL: ${INDEXER_STATUS_URL:-http://host.docker.internal:9090/status}
+      INDEXER_ADDRESS_URL: ${INDEXER_ADDRESS_URL:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
