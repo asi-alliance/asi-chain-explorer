@@ -16,6 +16,7 @@ image=asi-explorer-config-test:$$
 label=asi-explorer-config-test=$$
 failures=0
 work=$(mktemp -d)
+last_id_file="$work/last-container-id"
 
 cleanup() {
     for id in $(docker ps -aq --filter "label=$label"); do
@@ -79,7 +80,6 @@ expect_exit() {
 }
 
 # serve IMAGE [ENV...]: starts the container and prints its base URL.
-last_id=
 serve() {
     local tag=$1 args=() id port
     shift
@@ -88,7 +88,7 @@ serve() {
     # status upstream at startup.
     id=$(docker run -d --label "$label" --add-host host.docker.internal:host-gateway \
         -p 127.0.0.1::80 "${args[@]}" "$tag")
-    last_id=$id
+    printf '%s' "$id" > "$last_id_file"
     port=$(docker port "$id" 80/tcp | head -1 | sed 's/.*://')
     for _ in $(seq 1 30); do
         curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
@@ -131,14 +131,16 @@ for headers in "$work/index-headers" "$work/config-headers"; do
         || fail "browser CSP blocks cross-origin WebSocket endpoints ($(basename "$headers"))"
 done
 curl -fsS "$base/" | grep -q 'src="/config.js"' && pass "index.html loads /config.js" || fail "index.html does not load /config.js"
+last_id=$(cat "$last_id_file")
 docker exec "$last_id" grep -q 'proxy_pass http://host.docker.internal:9090/api/address/;' \
     /etc/nginx/conf.d/default.conf \
     && pass "default address upstream is derived from the status URL" \
     || fail "default address upstream"
 
 base=$(serve "$image" REACT_APP_GRAPHQL_URL=$HTTP_URL REACT_APP_GRAPHQL_WS_URL=$WS_URL \
-    INDEXER_ADDRESS_URL=https://address.example.test/api/indexer/address/)
-docker exec "$last_id" grep -q 'proxy_pass https://address.example.test/api/indexer/address/;' \
+    INDEXER_ADDRESS_URL=http://host.docker.internal:9090/api/indexer/address/)
+last_id=$(cat "$last_id_file")
+docker exec "$last_id" grep -q 'proxy_pass http://host.docker.internal:9090/api/indexer/address/;' \
     /etc/nginx/conf.d/default.conf \
     && pass "INDEXER_ADDRESS_URL overrides the address upstream" \
     || fail "INDEXER_ADDRESS_URL override"
