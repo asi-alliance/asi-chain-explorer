@@ -170,6 +170,10 @@ Tracked in
   address link too.
 - The address page adds a Contract deployments table for deploys by
   `deployer_address` that emitted no transfer events.
+- Address balances use an optional `INDEXER_ADDRESS_URL` upstream prefix. The
+  default remains the indexer's `/api/address/` path; the Public Testnet
+  explorer override points at `/api/indexer/address/`, so the local Docker
+  image can read balances without changing the production route.
 - Statistics adds a 30-day range, Peak TPS for the highest bucket, and a
   metrics freshness line that warns when `network_metrics_buckets` is more
   than 30 minutes old.
@@ -183,7 +187,9 @@ Tracked in
   transaction-list tabs is removed; the tab labels carry the counts.
 - Regression tests cover activity links and dedupe, DAG height transactions,
   the proposer link, tab history, the statistics total and 30-day/peak/freshness
-  behavior, and address deployment links; the suite has 429 tests in 40 suites.
+  behavior, and address deployment links; the image contract test covers the
+  default, override and invalid address upstream; the suite has 429 tests in
+  40 suites.
 
 ## Blocked by the indexer / Hasura
 
