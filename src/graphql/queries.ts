@@ -85,8 +85,6 @@ export const VALIDATOR_FRAGMENT = gql`
 
 // Queries
 export const GET_LATEST_BLOCKS = gql`
-  ${BLOCK_FRAGMENT}
-  ${DEPLOYMENT_FRAGMENT}
   query GetLatestBlocks($limit: Int = 10, $offset: Int = 0, $where: blocks_bool_exp = {}) {
     blocks(
       limit: $limit
@@ -94,10 +92,12 @@ export const GET_LATEST_BLOCKS = gql`
       order_by: { block_number: desc }
       where: $where
     ) {
-      ...BlockFragment
-      deployments {
-        ...DeploymentFragment
-      }
+      block_number
+      block_hash
+      proposer
+      timestamp
+      deployment_count
+      finalization_status
     }
   }
 `;
@@ -278,25 +278,31 @@ export const GET_ALL_TRANSFERS = gql`
 `;
 
 export const GET_LATEST_TRANSFERS = gql`
-  ${TRANSFER_FRAGMENT}
   query GetLatestTransfers($limit: Int = 5) {
     transfers(
       limit: $limit
       order_by: { created_at: desc }
     ) {
-      ...TransferFragment
+      id
+      deploy_id
+      from_address
+      to_address
+      amount_asi
+      timestamp
     }
   }
 `;
 
 export const GET_LATEST_DEPLOYMENTS = gql`
-  ${DEPLOYMENT_FRAGMENT}
   query GetLatestDeployments($limit: Int = 5) {
     deployments(
       limit: $limit
       order_by: { timestamp: desc }
     ) {
-      ...DeploymentFragment
+      deploy_id
+      deployer
+      deployment_type
+      timestamp
       transfers {
         id
       }
