@@ -118,3 +118,36 @@ test('links every activity row to its entity page', async () => {
   expect(screen.getByRole('link', { name: 'Open deployment deploy-contract-9' }))
     .toHaveAttribute('href', '/transaction/deploy-contract-9');
 });
+
+test('does not repeat a transfer as a deployment', async () => {
+  const now = Date.now();
+  const deployId = 'deploy-transfer-7';
+  const blocks = { blocks: [] };
+  const transfers = { transfers: [
+    {
+      id: 7, deploy_id: deployId, amount_asi: '1.5',
+      from_address: '1111from', to_address: '1111to', timestamp: String(now),
+    },
+  ] };
+  const deployments = { deployments: [
+    {
+      deploy_id: deployId, deployer: 'p2', deployment_type: 'asi_transfer',
+      timestamp: String(now), transfers: [{ id: 7 }],
+    },
+  ] };
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    if (query === GET_LATEST_BLOCKS) return { data: blocks };
+    if (query === GET_LATEST_TRANSFERS) return { data: transfers };
+    if (query === GET_LATEST_DEPLOYMENTS) return { data: deployments };
+    return { data: undefined };
+  });
+
+  renderFeed({ compact: true });
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  });
+
+  expect(screen.getAllByText('Transfer: 1.5 ASI')).toHaveLength(1);
+  expect(screen.queryByText('New Deployment')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Open deployment/ })).not.toBeInTheDocument();
+});

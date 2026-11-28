@@ -30,6 +30,7 @@ interface ActivityDeployment {
   deployer?: string;
   deployment_type?: string;
   timestamp?: string | number;
+  transfers?: Array<{ id: string | number }>;
 }
 
 interface ActivityItem {
@@ -181,8 +182,11 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
       });
     });
 
-    // Add latest deployments
+    // Add latest deployments. A transfer is itself a deployment; the transfer
+    // stream already renders it with amount and parties, so skip the generic
+    // deployment row for those deploys.
     deployments.slice(0, 5).forEach(deployment => {
+      if (deployment.transfers && deployment.transfers.length > 0) return;
       newActivities.push({
         id: `deployment-${deployment.deploy_id}`,
         type: 'deployment',

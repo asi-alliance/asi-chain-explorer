@@ -282,6 +282,9 @@ export const GET_LATEST_DEPLOYMENTS = gql`
       order_by: { timestamp: desc }
     ) {
       ...DeploymentFragment
+      transfers {
+        id
+      }
     }
   }
 `;
