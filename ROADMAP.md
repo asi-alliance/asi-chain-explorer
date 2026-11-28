@@ -187,6 +187,9 @@ Tracked in
   exact aggregate totals; the Block Details proposer is compact with a copy
   action.
 - Contract deployments on the address page show the exact total and Load more.
+- The home block table and Live Activity use a light `GET_LATEST_BLOCKS`
+  without nested deployments; the latest transfer and deployment feeds select
+  only rendered fields. The block detail page keeps its deployments.
 - Statistics replaces "Transactions/sec" with the selected-range total,
   `Transactions (1d/6h/7d/1h)`, showing the transfer subset and the range
   average TPS. The performance chart states that TPS counts every deployment;
