@@ -91,6 +91,7 @@ test('shows a pending deploy instead of "not found" and reloads when the deploy 
   expect(screen.getByRole('link', { name: pending.deployer_address }))
     .toHaveAttribute('href', `/address/${pending.deployer_address}`);
   expect(screen.getByText('#12')).toBeInTheDocument();
+  expect(screen.getByText('Earliest proposal #13. Inclusion is not guaranteed.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Code' })).toBeInTheDocument();
   expect(refetch).not.toHaveBeenCalled();
 
@@ -362,3 +363,4 @@ test('exposes the detail tabs as an ARIA tablist and moves with the keyboard', a
   fireEvent.keyDown(block, { key: 'ArrowRight' });
   expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
 });
+

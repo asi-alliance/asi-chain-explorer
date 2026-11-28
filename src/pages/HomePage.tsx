@@ -304,11 +304,11 @@ const HomePage: React.FC = () => {
                     loading={recentBlocksLoading && !recentBlocksData}
                 />
                 <SummaryCard
-                    title="Network Status"
+                    title="Recent Activity"
                     value={networkStatusUnavailable ? "—" : recentNetworkActive ? "Active" : "Inactive"}
                     valueClass={recentNetworkActive ? "text-success" : "text-muted"}
                     to="/statistics"
-                    ariaLabel="Network status. Open statistics"
+                    ariaLabel="Recent chain activity. Open statistics"
                     loading={recentBlocksLoading && !recentBlocksData}
                 />
             </div>
@@ -645,3 +645,4 @@ const HomePage: React.FC = () => {
 };
 
 export default HomePage;
+

@@ -1,4 +1,4 @@
-import {
+import { earliestProposalHeight,
   deployTime, parsePendingDeploysStatus, pendingDeployStatus, snapshotTime, staleSnapshotAge, truncatedTotal,
 } from './pendingDeploys';
 
@@ -63,4 +63,12 @@ test('reports the snapshot age only after the stale threshold', () => {
   expect(staleSnapshotAge(updated, updated.getTime() + 30_000)).toBeNull();
   expect(staleSnapshotAge(updated, updated.getTime() + 30_001)).toBe(30_001);
   expect(staleSnapshotAge(null, updated.getTime() + 600_000)).toBeNull();
+});
+test('earliest proposal is one above the signed bound, with exact heights', () => {
+  expect(earliestProposalHeight('12')).toBe(13n);
+  expect(earliestProposalHeight(0)).toBe(1n);
+  expect(earliestProposalHeight('9007199254740993')).toBe(9007199254740994n);
+  expect(earliestProposalHeight('9223372036854775807')).toBeNull();
+  expect(earliestProposalHeight(null)).toBeNull();
+  expect(earliestProposalHeight('not-a-height')).toBeNull();
 });

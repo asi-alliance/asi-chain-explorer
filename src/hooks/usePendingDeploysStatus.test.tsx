@@ -12,7 +12,6 @@ jest.mock('react-router-dom', () => {
   return jest.requireActual('react-router');
 });
 jest.mock('../components/AdvancedSearch', () => () => null);
-jest.mock('../components/ConnectionStatus', () => () => null);
 
 test('one status subscription enables and disables the Pending tab and panel together', async () => {
   const operations: string[] = [];
@@ -49,3 +48,4 @@ test('one status subscription enables and disables the Pending tab and panel tog
   expect(screen.queryByRole('link', { name: 'Pending' })).toBeNull();
   expect(operations).toEqual(['WatchPendingDeploysStatus', 'WatchPendingDeploys']);
 });
+
