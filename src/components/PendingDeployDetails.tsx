@@ -9,6 +9,7 @@ import { heightLabel } from '../utils/blockHeight';
 import { getBlockPath } from '../utils/blockPath';
 import { deployTime, pendingDeployStatus, snapshotTime, staleSnapshotAge } from '../utils/pendingDeploys';
 import type { PendingDeploysStatus } from '../utils/pendingDeploys';
+import WalletAddressLink from './WalletAddressLink';
 
 interface PendingDeployDetailsProps {
   deploy: PendingDeploy;
@@ -80,7 +81,7 @@ const PendingDeployDetails: React.FC<PendingDeployDetailsProps> = ({ deploy }) =
   const status = pendingDeployStatus(deploy);
   const fields: Array<[string, React.ReactNode]> = [
     ['Deploy signature', <span className="mono" style={{ wordBreak: 'break-all' }}>{deploy.sig}</span>],
-    ['Deployer address', <span className="mono" style={{ wordBreak: 'break-all' }}>{deploy.deployer_address}</span>],
+    ['Deployer address', <span className="mono" style={{ wordBreak: 'break-all' }}><WalletAddressLink address={deploy.deployer_address} /></span>],
     ['Submitted', timeText(deploy.timestamp)],
     ['Valid after block', heightLabel(deploy.valid_after_block_number)],
     ['Expires', deploy.expiration_timestamp && String(deploy.expiration_timestamp) !== '0'

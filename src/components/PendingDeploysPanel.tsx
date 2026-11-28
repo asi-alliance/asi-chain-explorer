@@ -10,6 +10,7 @@ import type { PendingDeploy } from '../types';
 import { heightLabel } from '../utils/blockHeight';
 import { deployTime, pendingDeployStatus, truncatedTotal } from '../utils/pendingDeploys';
 import { PendingSourceNotes } from './PendingDeployDetails';
+import WalletAddressLink from './WalletAddressLink';
 
 export const PENDING_LIST_LIMIT = 20;
 
@@ -95,7 +96,7 @@ const PendingDeploysPanel: React.FC = () => {
                             </Link>
                           </td>
                           <td className="text-3 mono" title={deploy.deployer_address}>
-                            {shortKey(deploy.deployer_address)}
+                            <WalletAddressLink address={deploy.deployer_address} short />
                           </td>
                           <td className="text-3">
                             {submitted ? formatRelativeTime(submitted) : '--'}

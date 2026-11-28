@@ -32,7 +32,7 @@ function HistoryBack() {
 
 const SIG = '3045022100' + 'ef'.repeat(30);
 const pending = {
-  __typename: 'pending_deploys', sig: SIG, deployer: '04' + 'cd'.repeat(32), deployer_address: '1111pendingdeployer',
+  __typename: 'pending_deploys', sig: SIG, deployer: '04' + 'cd'.repeat(32), deployer_address: '1111' + 'a'.repeat(40),
   term: 'new x in { x!(1) }', timestamp: '1762770000000', phlo_price: '1', phlo_limit: '500000',
   valid_after_block_number: '12', shard_id: 'root', expiration_timestamp: '0', is_rejected: false,
   fetched_at: '2026-11-11T00:00:00', included_deployment: null,
@@ -88,6 +88,8 @@ test('shows a pending deploy instead of "not found" and reloads when the deploy 
   expect(screen.getByRole('heading', { name: 'Deploy Pending' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Transaction Not Found' })).not.toBeInTheDocument();
   expect(screen.getByText(SIG)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: pending.deployer_address }))
+    .toHaveAttribute('href', `/address/${pending.deployer_address}`);
   expect(screen.getByText('#12')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Code' })).toBeInTheDocument();
   expect(refetch).not.toHaveBeenCalled();

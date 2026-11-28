@@ -12,6 +12,7 @@ import {
   isMissingSchemaError,
   lifecycleStatusView,
 } from '../utils/nativeTransfers';
+import WalletAddressLink from './WalletAddressLink';
 
 export type NativeTransferLifecycleState =
   | { state: 'hidden' }
@@ -53,6 +54,12 @@ interface NativeTransferLifecycleProps {
 
 const shortKey = (value?: string | null) =>
   !value ? '--' : value.length > 20 ? `${value.slice(0, 10)}...${value.slice(-8)}` : value;
+
+const AddressCell: React.FC<{ address?: string | null }> = ({ address }) => (
+  <td className="text-3 mono" title={address ?? ''}>
+    {address ? <WalletAddressLink address={address} short /> : '--'}
+  </td>
+);
 
 const Amount: React.FC<{ row: NativeTransferOutcome }> = ({ row }) => {
   const formatted = formatSignedRaw(row.requested_amount, row.token_decimals);
@@ -128,8 +135,8 @@ const NativeTransferLifecycle: React.FC<NativeTransferLifecycleProps> = ({ lifec
                 return (
                   <tr key={`${row.call_id}:${row.result_id ?? ''}`}>
                     <td className="text-3">{row.call_index}</td>
-                    <td className="text-3 mono" title={row.from_address ?? ''}>{shortKey(row.from_address)}</td>
-                    <td className="text-3 mono" title={row.to_address ?? ''}>{shortKey(row.to_address)}</td>
+                    <AddressCell address={row.from_address} />
+                    <AddressCell address={row.to_address} />
                     <td className="text-3"><Amount row={row} /></td>
                     <td className="text-3"><span className={status.className}>{status.label}</span></td>
                     <td className="text-3">
@@ -164,8 +171,8 @@ const NativeTransferLifecycle: React.FC<NativeTransferLifecycleProps> = ({ lifec
                 const status = lifecycleStatusView(row.status);
                 return (
                   <tr key={`${row.call_id}:${row.result_id ?? ''}`}>
-                    <td className="text-3 mono" title={row.from_address ?? ''}>{shortKey(row.from_address)}</td>
-                    <td className="text-3 mono" title={row.to_address ?? ''}>{shortKey(row.to_address)}</td>
+                    <AddressCell address={row.from_address} />
+                    <AddressCell address={row.to_address} />
                     <td className="text-3"><Amount row={row} /></td>
                     <td className="text-3"><span className={status.className}>{status.label}</span></td>
                     <td className="text-3">
