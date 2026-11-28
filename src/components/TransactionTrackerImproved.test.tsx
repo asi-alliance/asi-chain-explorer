@@ -212,3 +212,27 @@ test('exposes the transaction tabs as an ARIA tablist and moves with the keyboar
   fireEvent.keyDown(contract, { key: 'ArrowLeft' });
   expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toHaveAttribute('aria-selected', 'true');
 });
+test('shows a retryable error instead of an empty transaction list', () => {
+  const refetch = jest.fn();
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = query.definitions?.[0]?.name?.value;
+    if (name === 'GetTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 51 } },
+          contract_deployments: { aggregate: { count: 30 } },
+          transfer_deployments: { aggregate: { count: 21 } },
+          transfers_aggregate: { aggregate: { count: 21 } },
+        },
+        loading: false,
+      };
+    }
+    return { data: undefined, loading: false, error: new Error('down'), refetch };
+  });
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Transactions could not be loaded.');
+  expect(screen.queryByText('No transactions found')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+});

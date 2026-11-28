@@ -83,3 +83,22 @@ test('shows the exact contract-deployment total and loads more rows', () => {
     expect.objectContaining({ variables: { address, limit: 100, offset: 0 } })
   );
 });
+test('shows a retry action when contract deployments fail', () => {
+  const refetch = jest.fn();
+  (useQuery as jest.Mock).mockReturnValue({
+    data: undefined,
+    loading: false,
+    error: new Error('down'),
+    refetch,
+  });
+
+  render(
+    <MemoryRouter>
+      <AddressDeployments address={address} />
+    </MemoryRouter>
+  );
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Contract deployments are unavailable.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+});

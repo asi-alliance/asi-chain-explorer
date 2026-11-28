@@ -54,3 +54,15 @@ test('links the height and proposer, and keeps an absolute time tooltip', () => 
   const time = screen.getByText('just now');
   expect(time.getAttribute('title')).toMatch(/\d{4}/);
 });
+test('shows a retry action when the history query fails', () => {
+  const refetch = jest.fn();
+  (useQuery as jest.Mock).mockImplementation((_document, options) => {
+    if (!options) return { data: { blocks: [{ block_number: '1088', block_hash: 'latest' }] } };
+    return { data: undefined, loading: false, error: new Error('history down'), refetch };
+  });
+  renderPage();
+
+  expect(screen.getByText(/history down/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+});

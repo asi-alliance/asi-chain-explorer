@@ -49,7 +49,7 @@ test('shows activity skeletons while the feed loads', () => {
   expect(document.querySelectorAll('.live-activity-skeleton__row')).toHaveLength(4);
 });
 
-test('keeps DAG siblings distinct in the live activity feed', async () => {
+test('groups DAG siblings at one height into a single activity row', async () => {
   const now = Date.now();
   const blocks = { blocks: [
     { block_number: '100', block_hash: 'aaaa1111bbbb2222', proposer: 'p1', timestamp: String(now), deployment_count: 1 },
@@ -63,21 +63,16 @@ test('keeps DAG siblings distinct in the live activity feed', async () => {
     if (query === GET_LATEST_DEPLOYMENTS) return { data: deployments };
     return { data: undefined };
   });
-  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
   renderFeed({ compact: true });
   await act(async () => {
     await new Promise(resolve => setTimeout(resolve, 50));
   });
 
-  expect(screen.getAllByText('Block #100')).toHaveLength(2);
-  expect(screen.getByText(/aaaa1111…/)).toBeInTheDocument();
-  expect(screen.getByText(/cccc3333…/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Open block aaaa1111bbbb2222' }))
-    .toHaveAttribute('href', '/block/hash/aaaa1111bbbb2222');
-  expect(screen.getByRole('link', { name: 'Open block cccc3333dddd4444' }))
-    .toHaveAttribute('href', '/block/hash/cccc3333dddd4444');
-  expect(error.mock.calls.some(call => String(call[0]).includes('same key'))).toBe(false);
-  error.mockRestore();
+  expect(screen.getAllByText('Height #100')).toHaveLength(1);
+  expect(screen.getByText('2 sibling blocks · 3 deployments')).toBeInTheDocument();
+  expect(screen.queryByText('Block #100')).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open height 100 with 2 sibling blocks' }))
+    .toHaveAttribute('href', '/height/100');
 });
 
 test('links every activity row to its entity page', async () => {

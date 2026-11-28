@@ -44,7 +44,7 @@ const ValidatorHistoryPage: React.FC = () => {
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
   const [selectedHash, setSelectedHash] = useState('');
   
-  const { data: rangeData, loading: rangeLoading, error: rangeError } = useQuery<{
+  const { data: rangeData, loading: rangeLoading, error: rangeError, refetch: refetchRange } = useQuery<{
     blocks: Array<{ block_hash: string; block_number: string | number }>;
   }>(GET_BLOCK_RANGE);
   // Heights stay exact decimal strings: Hasura returns bigint heights as strings.
@@ -61,7 +61,7 @@ const ValidatorHistoryPage: React.FC = () => {
         : 'No blocks are indexed yet.';
 
   const currentBlock = selectedBlock ?? maxBlock;
-  const { data, loading, error } = useQuery<{ blocks: HistoryBlock[] }>(GET_VALIDATOR_HISTORY, {
+  const { data, loading, error, refetch } = useQuery<{ blocks: HistoryBlock[] }>(GET_VALIDATOR_HISTORY, {
     variables: { blockNumber: currentBlock },
     skip: currentBlock === null,
   });
@@ -146,6 +146,10 @@ const ValidatorHistoryPage: React.FC = () => {
       {rangeProblem ? (
         <div className="status-message error">
           <strong>Error:</strong> {rangeProblem}
+          {rangeError && (
+            <button type="button" className="btn btn-secondary" style={{ marginLeft: '1rem' }}
+              onClick={() => void refetchRange()}>Retry</button>
+          )}
         </div>
       ) : loading || currentBlock === null ? (
         <div className="text-center">
@@ -155,6 +159,8 @@ const ValidatorHistoryPage: React.FC = () => {
       ) : error ? (
         <div className="status-message error">
           <strong>Error:</strong> {error.message}
+          <button type="button" className="btn btn-secondary" style={{ marginLeft: '1rem' }}
+            onClick={() => void refetch()}>Retry</button>
         </div>
       ) : (
         <>
@@ -313,4 +319,4 @@ const ValidatorHistoryPage: React.FC = () => {
   );
 };
 
-export default ValidatorHistoryPage;
+export default ValidatorHistoryPage;

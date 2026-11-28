@@ -16,6 +16,7 @@ import {
   Activity,
   CheckCircle,
   XCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { formatLocalTime, formatRelativeTime, toMillis } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
@@ -221,13 +222,13 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     };
 
     // Fetch total counts
-    const { data: countsData } = useQuery(GET_TRANSACTION_COUNTS, {
+    const { data: countsData, error: countsError, refetch: refetchCounts } = useQuery(GET_TRANSACTION_COUNTS, {
         pollInterval: 30000, // Update counts every 30 seconds
     });
     
     const [
         searchTransactions,
-        { data: transactionsSearchData, loading: areTransactionsSearching },
+        { data: transactionsSearchData, loading: areTransactionsSearching, error: searchError },
     ] = useLazyQuery(SEARCH_TRANSACTIONS);
 
     useEffect(() => {
@@ -277,6 +278,8 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     const {
         data: transactionData,
         loading,
+        error: transactionsError,
+        refetch: refetchTransactions,
     } = useQuery(GET_PAGINATED_TRANSACTIONS, {
         variables: {
             deploymentLimit,
@@ -386,6 +389,15 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             return timeB - timeA;
         });
     }, [searchQuery, searchResults, transactionData, activeTab]);
+
+    const hasError = Boolean(countsError || transactionsError || (searchQuery && searchError));
+    const retryTransactions = () => {
+        if (countsError) void refetchCounts();
+        if (transactionsError) void refetchTransactions();
+        if (searchQuery && searchError) {
+            void searchTransactions({ variables: { query: `%${searchQuery}%` } });
+        }
+    };
 
     // Calculate pagination info
     const totalItemsForTab =
@@ -546,6 +558,27 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                 />
             </div>
 
+            {hasError && (
+                <div
+                    className={`data-state ${transactions.length ? 'data-state--warning' : 'data-state--error'}`}
+                    role={transactions.length ? 'status' : 'alert'}
+                >
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>
+                        {transactions.length
+                            ? 'Some transactions could not be refreshed.'
+                            : 'Transactions could not be loaded.'}
+                    </span>
+                    <button
+                        type="button"
+                        className="btn btn-secondary data-state__retry"
+                        onClick={retryTransactions}
+                    >
+                        <RefreshCw size={14} aria-hidden="true" /> Retry
+                    </button>
+                </div>
+            )}
+
             {/* Transaction List */}
             <div style={{ marginBottom: "2rem" }}>
                 {loading || areTransactionsSearching ? (
@@ -554,6 +587,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                         <p>Loading transactions...</p>
                     </div>
                 ) : transactions.length === 0 ? (
+                    hasError ? null : (
                     <div style={{ textAlign: "center", padding: "3rem" }}>
                         <Activity
                             size={48}
@@ -566,6 +600,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                                 : "Transactions will appear here as they occur"}
                         </p>
                     </div>
+                    )
                 ) : (
                     <div>
                         {transactions.map((tx, index) => (
@@ -786,4 +821,3 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 };
 
 export default TransactionTrackerImproved;
-

@@ -192,18 +192,48 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
   useEffect(() => {
     const newActivities: ActivityItem[] = [];
 
-    // Add latest blocks. A DAG height can contain several sibling blocks, so
-    // the hash, not the height, identifies the activity row.
+    // Group DAG siblings by height. A busy height should occupy one activity
+    // slot, not one slot per sibling, while a single block keeps its exact hash.
+    const blocksByHeight = new Map<string, ActivityBlock[]>();
     blocks.slice(0, ACTIVITY_QUERY_LIMIT).forEach(block => {
-      const hash = block.block_hash ? String(block.block_hash) : '';
+      const key = String(block.block_number);
+      const siblings = blocksByHeight.get(key) ?? [];
+      siblings.push(block);
+      blocksByHeight.set(key, siblings);
+    });
+
+    blocksByHeight.forEach((siblings, blockNumber) => {
+      if (siblings.length === 1) {
+        const block = siblings[0];
+        const hash = block.block_hash ? String(block.block_hash) : '';
+        newActivities.push({
+          id: `block-${hash || blockNumber}`,
+          type: 'block',
+          title: `Block #${blockNumber}`,
+          description: `${hash ? `${hash.slice(0, 8)}… · ` : ''}Proposed by ${block.proposer?.slice(0, 8) || 'Unknown'}... with ${block.deployment_count || 0} deployments`,
+          timestamp: Number(block.timestamp) || Date.now(),
+          href: getBlockPath(block.block_hash, blockNumber),
+          ariaLabel: hash ? `Open block ${hash}` : `Open height ${blockNumber}`,
+          icon: <Database size={16} />,
+          color: '#10b981'
+        });
+        return;
+      }
+
+      const latest = siblings.reduce((current, candidate) => (
+        (Number(candidate.timestamp) || 0) > (Number(current.timestamp) || 0) ? candidate : current
+      ), siblings[0]);
+      const deploymentCount = siblings.reduce(
+        (sum, sibling) => sum + Number(sibling.deployment_count || 0), 0
+      );
       newActivities.push({
-        id: `block-${hash || block.block_number}`,
+        id: `height-${blockNumber}`,
         type: 'block',
-        title: `Block #${block.block_number}`,
-        description: `${hash ? `${hash.slice(0, 8)}… · ` : ''}Proposed by ${block.proposer?.slice(0, 8) || 'Unknown'}... with ${block.deployment_count || 0} deployments`,
-        timestamp: Number(block.timestamp) || Date.now(),
-        href: getBlockPath(block.block_hash, block.block_number),
-        ariaLabel: hash ? `Open block ${hash}` : `Open height ${block.block_number}`,
+        title: `Height #${blockNumber}`,
+        description: `${siblings.length} sibling blocks · ${deploymentCount} deployments`,
+        timestamp: Number(latest.timestamp) || Date.now(),
+        href: getBlockPath(null, blockNumber),
+        ariaLabel: `Open height ${blockNumber} with ${siblings.length} sibling blocks`,
         icon: <Database size={16} />,
         color: '#10b981'
       });

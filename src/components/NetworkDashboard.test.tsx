@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
 import NetworkDashboard, { formatMetric } from './NetworkDashboard';
@@ -359,4 +359,29 @@ test('reports indexer failure and an ahead cursor without a progress bar', () =>
     'The indexer is ahead of the node.'
   );
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+});
+test('slows polling for large ranges and pauses it in a hidden tab', () => {
+  const intervals: number[] = [];
+  (useQuery as jest.Mock).mockImplementation((_query, options) => {
+    intervals.push(options.pollInterval);
+    return queryResult({ data: statsData(), loading: false });
+  });
+  renderPage();
+  expect(intervals.at(-1)).toBe(10_000);
+
+  fireEvent.click(screen.getByRole('button', { name: '30d' }));
+  expect(intervals.at(-1)).toBe(60_000);
+
+  const visibility = jest.spyOn(document, 'visibilityState', 'get');
+  try {
+    visibility.mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(intervals.at(-1)).toBe(0);
+
+    visibility.mockReturnValue('visible');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(intervals.at(-1)).toBe(60_000);
+  } finally {
+    visibility.mockRestore();
+  }
 });

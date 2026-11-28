@@ -8,6 +8,7 @@ import {
 import { groupThousands } from "../utils/amounts";
 import { formatLocalTime, formatRelativeTime, toMillis } from "../utils/time";
 import { useIndexerStatus } from "../hooks/useIndexerStatus";
+import { usePageVisible } from "../hooks/usePageVisible";
 import {
     Activity,
     Database,
@@ -136,6 +137,14 @@ const timeValues: Record<TimeRanges, ITimeSet> = {
 
 const timeSetData: ITimeSet[] = Object.values(timeValues);
 
+/** Larger ranges read the slow metrics path, so poll them less often. */
+const statsPollInterval = (hours: number): number => {
+    if (hours <= TimeRanges.SIX_HOURS) return 5000;
+    if (hours <= TimeRanges.ONE_DAY) return 10_000;
+    if (hours <= TimeRanges.ONE_WEEK) return 30_000;
+    return 60_000;
+};
+
 /** Keeps large counts readable and tiny rates honest instead of rounding to 0. */
 export const formatMetric = (value: string | number | null | undefined): string => {
     if (value === null || value === undefined || value === "") {
@@ -185,6 +194,8 @@ const NetworkDashboard: React.FC = () => {
     const [timeRange, setTimeRange] = useState<ITimeSet>(
         timeValues[TimeRanges.ONE_DAY]
     );
+    const visible = usePageVisible();
+    const pollInterval = visible ? statsPollInterval(timeRange.value) : 0;
 
     const {
         data: stats,
@@ -193,7 +204,7 @@ const NetworkDashboard: React.FC = () => {
         refetch: refetchStats,
     } = useQuery(GET_STATS, {
         variables: { hours: timeRange.value, divisions: timeRange.divisions },
-        pollInterval: 3000,
+        pollInterval,
     });
 
     const statsUnavailable = Boolean(statsError) && !stats;

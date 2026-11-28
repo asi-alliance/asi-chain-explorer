@@ -80,7 +80,7 @@ function TransferPages({ address, direction, maxId, indexedHeight }: PageProps) 
       { block_number: { _eq: after.block_number }, id: { _lt: after.id } },
     ] }] : []),
   ] };
-  const { data, loading, error } = useQuery<{ transfers: Transfer[] }>(ADDRESS_TRANSFERS, {
+  const { data, loading, error, refetch } = useQuery<{ transfers: Transfer[] }>(ADDRESS_TRANSFERS, {
     variables: { where, limit: PAGE_SIZE + 1 }, fetchPolicy: 'no-cache', notifyOnNetworkStatusChange: true,
     context: { queryDeduplication: false },
   });
@@ -99,6 +99,8 @@ function TransferPages({ address, direction, maxId, indexedHeight }: PageProps) 
         <div className="address-alert address-alert--history" role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>Transfer history unavailable.</span>
+          <button type="button" className="btn btn-secondary address-retry"
+            onClick={() => void refetch()}>Retry</button>
         </div>
       )
       : rows.length ? (
@@ -205,6 +207,8 @@ export default function AddressTransferHistory({ address, balanceHeight, directi
         <div className="address-alert address-alert--history" role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>Transfer history unavailable.</span>
+          <button type="button" className="btn btn-secondary address-retry"
+            onClick={() => void bounds.refetch()}>Retry</button>
         </div>
       ) : <>
         <div className="address-history__meta">
@@ -229,6 +233,8 @@ export default function AddressTransferHistory({ address, balanceHeight, directi
           <div className="address-alert address-alert--history" role="alert">
             <AlertTriangle size={16} aria-hidden="true" />
             <span>Transfer history unavailable.</span>
+            <button type="button" className="btn btn-secondary address-retry"
+              onClick={() => void bounds.refetch()}>Retry</button>
           </div>
         ) : (
           <TransferPages key={direction} address={address} direction={direction}

@@ -53,7 +53,7 @@ const typeLabel = (value?: string) => value
 
 export default function AddressDeployments({ address }: { address: string }) {
   const [limit, setLimit] = useState(LIMIT);
-  const { data, loading, error } = useQuery<{
+  const { data, loading, error, refetch } = useQuery<{
     deployments: AddressDeployment[];
     deployments_aggregate?: { aggregate?: { count?: number } };
   }>(
@@ -80,6 +80,8 @@ export default function AddressDeployments({ address }: { address: string }) {
         <div className="address-alert address-alert--history" role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>Contract deployments are unavailable.</span>
+          <button type="button" className="btn btn-secondary address-retry"
+            onClick={() => void refetch()}>Retry</button>
         </div>
       ) : rows.length ? (
         <>

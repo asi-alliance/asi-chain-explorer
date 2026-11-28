@@ -125,6 +125,7 @@ test('a malformed transfer amount preserves the finalized balance', async () => 
   fetchMock.mockResolvedValue(balanceResponse('42', 7294, hash));
   show('/address/' + address, [{ ...transfer(1, 7294), amount_asi: 0.5 }]);
   expect(await screen.findByRole('alert')).toHaveTextContent('Transfer history unavailable.');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   expect(await screen.findByText('42 ASI')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '#7294' })).toHaveAttribute('href', '/block/hash/' + hash);
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
