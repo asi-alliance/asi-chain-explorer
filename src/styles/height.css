@@ -30,6 +30,33 @@
     overflow-wrap: anywhere;
 }
 
+/* The proposer is a 130-character validator key; keep the summary card inside
+   its border and make the value lead to the validator list. */
+.block-proposer-card h3 {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.block-proposer-link {
+    display: inline-block;
+    max-width: 100%;
+    color: var(--off-white);
+    text-decoration: none;
+    border-bottom: 1px dotted rgba(255, 255, 255, 0.28);
+}
+
+.block-proposer-link:hover {
+    color: var(--asi-lime);
+    border-bottom-color: currentColor;
+}
+
+.block-proposer-link:focus-visible {
+    outline: 2px solid var(--asi-lime);
+    outline-offset: 3px;
+}
+
 .page-actions {
     display: flex;
     flex-wrap: wrap;

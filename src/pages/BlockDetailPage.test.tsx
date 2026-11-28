@@ -390,3 +390,16 @@ test('explains that a block with no deployments is one of several siblings', asy
     '/height/72418'
   );
 });
+
+test('links the proposer to validators with a compact key', async () => {
+  renderBlockWithDeployments([]);
+  const proposer = blocks[0].proposer;
+
+  const link = await screen.findByRole('link', {
+    name: `View validators for proposer ${proposer}`,
+  });
+
+  expect(link).toHaveAttribute('href', '/validators');
+  expect(link).toHaveAttribute('title', proposer);
+  expect(link).toHaveTextContent(`${proposer.slice(0, 8)}…${proposer.slice(-8)}`);
+});

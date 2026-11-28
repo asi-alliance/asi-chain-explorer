@@ -181,6 +181,13 @@ const BlockDetailPage: React.FC = () => {
     return `${address.slice(0, 20)}...${address.slice(-20)}`;
   };
 
+  // Validator keys are 130 characters; a compact label keeps the summary card
+  // inside its border. The full key stays in the title and aria-label.
+  const shortenKey = (key: string) => {
+    if (!key || key.length <= 20) return key;
+    return `${key.slice(0, 8)}…${key.slice(-8)}`;
+  };
+
   const formatBlockSize = (value: string | number | null | undefined) => {
     const size = Number(value);
     if (!Number.isFinite(size) || size < 0) return 'N/A';
@@ -525,10 +532,17 @@ const BlockDetailPage: React.FC = () => {
             </Link>
           </h3>
         </div>
-        <div className="asi-card glass">
+        <div className="asi-card glass block-proposer-card">
           <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Proposer</p>
-          <h3 style={{ margin: 0 }}>
-            {truncateAddress(block.proposer)}
+          <h3>
+            <Link
+              className="mono block-proposer-link"
+              to="/validators"
+              title={block.proposer}
+              aria-label={`View validators for proposer ${block.proposer}`}
+            >
+              {shortenKey(block.proposer)}
+            </Link>
           </h3>
         </div>
         <div className="asi-card glass">
