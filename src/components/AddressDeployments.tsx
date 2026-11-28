@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { gql, useQuery } from '@apollo/client';
 import { AlertTriangle, ArrowUpRight, Inbox } from 'lucide-react';
@@ -6,7 +6,7 @@ import { formatLocalTime, formatRelativeTime } from '../utils/time';
 import { getBlockPath } from '../utils/blockPath';
 
 export const GET_ADDRESS_DEPLOYMENTS = gql`
-  query GetAddressDeployments($address: String!, $limit: Int!) {
+  query GetAddressDeployments($address: String!, $limit: Int!, $offset: Int!) {
     deployments(
       where: {
         deployer_address: { _eq: $address }
@@ -14,6 +14,7 @@ export const GET_ADDRESS_DEPLOYMENTS = gql`
       }
       order_by: { timestamp: desc }
       limit: $limit
+      offset: $offset
     ) {
       deploy_id
       deployment_type
@@ -21,6 +22,14 @@ export const GET_ADDRESS_DEPLOYMENTS = gql`
       block_number
       errored
       status
+    }
+    deployments_aggregate(
+      where: {
+        deployer_address: { _eq: $address }
+        _not: { transfers: {} }
+      }
+    ) {
+      aggregate { count }
     }
   }
 `;
@@ -43,11 +52,16 @@ const typeLabel = (value?: string) => value
   : 'Deployment';
 
 export default function AddressDeployments({ address }: { address: string }) {
-  const { data, loading, error } = useQuery<{ deployments: AddressDeployment[] }>(
+  const [limit, setLimit] = useState(LIMIT);
+  const { data, loading, error } = useQuery<{
+    deployments: AddressDeployment[];
+    deployments_aggregate?: { aggregate?: { count?: number } };
+  }>(
     GET_ADDRESS_DEPLOYMENTS,
-    { variables: { address, limit: LIMIT }, fetchPolicy: 'no-cache' }
+    { variables: { address, limit, offset: 0 }, fetchPolicy: 'no-cache' }
   );
   const rows = data?.deployments ?? [];
+  const total = data?.deployments_aggregate?.aggregate?.count ?? rows.length;
 
   return (
     <section className="asi-card address-history address-deployments" aria-labelledby="address-deployments-heading">
@@ -105,11 +119,20 @@ export default function AddressDeployments({ address }: { address: string }) {
               </tbody>
             </table>
           </div>
-          {rows.length >= LIMIT && (
-            <p className="address-history__subtitle" style={{ marginTop: '0.75rem' }}>
-              Showing the latest {LIMIT} contract deployments.
+          <div className="address-deployments__footer">
+            <p className="address-history__subtitle">
+              Showing {rows.length} of {total} contract deployments.
             </p>
-          )}
+            {rows.length < total && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setLimit(value => value + LIMIT)}
+              >
+                Load more
+              </button>
+            )}
+          </div>
         </>
       ) : (
         <div className="address-empty">

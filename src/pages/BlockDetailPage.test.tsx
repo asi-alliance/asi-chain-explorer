@@ -71,8 +71,12 @@ function renderHeight() {
         data: {
           height_total: { aggregate: { count: 2 } },
           height_finalized: { aggregate: { count: 2 } },
+          deployment_total: { aggregate: { count: 0 } },
         },
       });
+    }
+    if (operation.operationName === 'GetHeightDeployments') {
+      return Observable.of({ data: { deployments: [] } });
     }
     expect(operation.operationName).toBe('GetBlocksAtHeight');
     return Observable.of({ data: { blocks } });
@@ -232,8 +236,12 @@ test('applies the finalization filter before the sibling limit and uses aggregat
           data: {
             height_total: { aggregate: { count: 101 } },
             height_finalized: { aggregate: { count: 1 } },
+            deployment_total: { aggregate: { count: 0 } },
           },
         });
+      }
+      if (operation.operationName === 'GetHeightDeployments') {
+        return Observable.of({ data: { deployments: [] } });
       }
       seenFilter = operation.variables.filter;
       return Observable.of({
@@ -269,6 +277,9 @@ test('falls back to the loaded siblings when height aggregates are unavailable',
     }
     if (operation.operationName === 'GetHeightCounts') {
       return Observable.of({ errors: [{ message: 'blocks_aggregate is not available' }] });
+    }
+    if (operation.operationName === 'GetHeightDeployments') {
+      return Observable.of({ data: { deployments: [] } });
     }
     return Observable.of({ data: { blocks } });
   }));
@@ -362,6 +373,22 @@ test('lists transactions recorded in any sibling at the height', async () => {
         data: {
           height_total: { aggregate: { count: 2 } },
           height_finalized: { aggregate: { count: 2 } },
+          deployment_total: { aggregate: { count: 1 } },
+        },
+      });
+    }
+    if (operation.operationName === 'GetHeightDeployments') {
+      return Observable.of({
+        data: {
+          deployments: [
+            deployment({
+              deploy_id: transactionId,
+              deployment_type: 'asi_transfer',
+              transfers: [transfer],
+              block_hash: blocks[1].block_hash,
+              block_number: Number(blocks[1].block_number),
+            }),
+          ],
         },
       });
     }
@@ -402,4 +429,72 @@ test('links the proposer to validators with a compact key', async () => {
   expect(link).toHaveAttribute('href', '/validators');
   expect(link).toHaveAttribute('title', proposer);
   expect(link).toHaveTextContent(`${proposer.slice(0, 8)}…${proposer.slice(-8)}`);
+});
+
+test('loads more sibling blocks and shows the real height total', async () => {
+  const third = { ...blocks[0], block_hash: 'c'.repeat(64) };
+  renderHeightWith(new ApolloLink(operation => {
+    if (operation.operationName === 'GetLatestHeight') {
+      return Observable.of({ data: { blocks: [{ block_number: '72420', block_hash: 'd'.repeat(64) }] } });
+    }
+    if (operation.operationName === 'GetHeightCounts') {
+      return Observable.of({
+        data: {
+          height_total: { aggregate: { count: 3 } },
+          height_finalized: { aggregate: { count: 3 } },
+          deployment_total: { aggregate: { count: 0 } },
+        },
+      });
+    }
+    if (operation.operationName === 'GetHeightDeployments') {
+      return Observable.of({ data: { deployments: [] } });
+    }
+    if (operation.operationName === 'GetBlocksAtHeight') {
+      return Observable.of({
+        data: { blocks: operation.variables.offset === 0 ? blocks : [third] },
+      });
+    }
+    return Observable.of({ data: {} });
+  }));
+
+  expect(await screen.findByText('Showing 2 of 3 blocks at this height.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Load more siblings' }));
+
+  expect(await screen.findByText('Showing 3 of 3 blocks at this height.')).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: /Open block/ })).toHaveLength(3);
+});
+
+test('loads more transactions and shows the real deployment total', async () => {
+  const rows = Array.from({ length: 50 }, (_, index) => deployment({ deploy_id: `d${index}` }));
+  const extra = deployment({ deploy_id: 'extra' });
+  renderHeightWith(new ApolloLink(operation => {
+    if (operation.operationName === 'GetLatestHeight') {
+      return Observable.of({ data: { blocks: [{ block_number: '72420', block_hash: 'd'.repeat(64) }] } });
+    }
+    if (operation.operationName === 'GetHeightCounts') {
+      return Observable.of({
+        data: {
+          height_total: { aggregate: { count: 2 } },
+          height_finalized: { aggregate: { count: 2 } },
+          deployment_total: { aggregate: { count: 51 } },
+        },
+      });
+    }
+    if (operation.operationName === 'GetHeightDeployments') {
+      const all = [...rows, extra];
+      return Observable.of({
+        data: { deployments: all.slice(0, operation.variables.limit) },
+      });
+    }
+    if (operation.operationName === 'GetBlocksAtHeight') {
+      return Observable.of({ data: { blocks } });
+    }
+    return Observable.of({ data: {} });
+  }));
+
+  expect(await screen.findByText('Showing 50 of 51 deployments.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Load more transactions' }));
+
+  expect(await screen.findByText('Showing 51 of 51 deployments.')).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: 'Deployment' })).toHaveLength(51);
 });

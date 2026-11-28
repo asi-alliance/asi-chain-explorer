@@ -124,17 +124,17 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
   const [activities, setActivities] = useState<ActivityItem[]>([]);
 
   // Fetch real-time data using GraphQL queries with polling
-  const { data: blocksData, loading: blocksLoading } = useQuery<{ blocks: ActivityBlock[] }>(GET_LATEST_BLOCKS, {
+  const { data: blocksData, loading: blocksLoading, error: blocksError } = useQuery<{ blocks: ActivityBlock[] }>(GET_LATEST_BLOCKS, {
     variables: { limit: 5 },
     pollInterval: 3000, // Poll every 3 seconds
   });
 
-  const { data: transfersData, loading: transfersLoading } = useQuery<{ transfers: ActivityTransfer[] }>(GET_LATEST_TRANSFERS, {
+  const { data: transfersData, loading: transfersLoading, error: transfersError } = useQuery<{ transfers: ActivityTransfer[] }>(GET_LATEST_TRANSFERS, {
     variables: { limit: 5 },
     pollInterval: 3000,
   });
 
-  const { data: deploymentsData, loading: deploymentsLoading } = useQuery<{ deployments: ActivityDeployment[] }>(GET_LATEST_DEPLOYMENTS, {
+  const { data: deploymentsData, loading: deploymentsLoading, error: deploymentsError } = useQuery<{ deployments: ActivityDeployment[] }>(GET_LATEST_DEPLOYMENTS, {
     variables: { limit: 5 },
     pollInterval: 3000,
   });
@@ -144,6 +144,25 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
   const transfers = useMemo(() => transfersData?.transfers || [], [transfersData]);
   const deployments = useMemo(() => deploymentsData?.deployments || [], [deploymentsData]);
   const loading = blocksLoading || transfersLoading || deploymentsLoading;
+  const hasError = Boolean(blocksError || transfersError || deploymentsError);
+  const hasData = blocks.length > 0 || transfers.length > 0 || deployments.length > 0;
+  const connectionState = hasError
+    ? (hasData ? 'degraded' : 'offline')
+    : (loading && !hasData ? 'connecting' : 'live');
+  const connectionColor = connectionState === 'live'
+    ? '#10b981'
+    : connectionState === 'connecting'
+      ? '#9ca3af'
+      : connectionState === 'degraded'
+        ? '#f59e0b'
+        : '#ef4444';
+  const connectionText = connectionState === 'live'
+    ? 'Live'
+    : connectionState === 'connecting'
+      ? 'Connecting'
+      : connectionState === 'degraded'
+        ? 'Degraded'
+        : 'Offline';
 
   // Convert data to activity items
   useEffect(() => {
@@ -208,15 +227,9 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
     setActivities(sortedActivities);
   }, [blocks, transfers, deployments, maxItems]);
 
-  const getConnectionStatusColor = () => {
-    // Since connectionStatus is mocked as 'connected', always return connected color
-    return '#10b981';
-  };
+  const getConnectionStatusColor = () => connectionColor;
 
-  const getConnectionStatusText = () => {
-    // Since connectionStatus is mocked as 'connected', always return 'Live'
-    return 'Live';
-  };
+  const getConnectionStatusText = () => connectionText;
 
   return (
     <div className="asi-card live-activity" style={{ height }}>

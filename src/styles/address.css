@@ -449,6 +449,19 @@
     margin-bottom: 0;
 }
 
+.address-deployments__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.address-deployments__footer .address-history__subtitle {
+    margin: 0;
+}
+
 .address-history__header {
     display: flex;
     flex-wrap: wrap;

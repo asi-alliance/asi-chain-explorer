@@ -103,6 +103,7 @@ test('shows skeleton rows and cards while the overview loads', () => {
 
   expect(screen.getByRole('status', { name: 'Loading recent blocks' })).toBeInTheDocument();
   expect(document.querySelectorAll('.skeleton--stat')).toHaveLength(4);
+  expect(screen.getByText('Connecting…')).toBeInTheDocument();
 });
 
 test('shows explicit overview and block errors with Retry actions', () => {
@@ -177,6 +178,7 @@ test('keeps loaded blocks when a refresh fails', () => {
   expect(screen.getByRole('link', { name: /Active validators/ })).toHaveAttribute('href', '/validators');
   expect(screen.getByRole('link', { name: /Average block time/ })).toHaveAttribute('href', '/statistics');
   expect(screen.getByRole('link', { name: /Network status/ })).toHaveAttribute('href', '/statistics');
+  expect(screen.getByText('Updates paused')).toBeInTheDocument();
   expect(screen.getByText('Recent blocks could not be refreshed.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
   expect(refetchBlocks).toHaveBeenCalledTimes(1);

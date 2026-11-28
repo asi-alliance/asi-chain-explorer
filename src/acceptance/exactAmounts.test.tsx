@@ -240,6 +240,8 @@ test('a block height beyond 2^53 is requested exactly', async () => {
   await screen.findByText(/Block Not Found/);
   expect(requests.find(r => r.operation === 'GetBlocksAtHeight')?.variables).toEqual({
     filter: { block_number: { _eq: TWO_POW_53_PLUS_1 } },
+    limit: 100,
+    offset: 0,
   });
 });
 

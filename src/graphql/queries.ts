@@ -186,34 +186,27 @@ export const GET_BLOCK_SIZE = gql`
 
 export const GET_BLOCKS_AT_HEIGHT = gql`
   ${BLOCK_FRAGMENT}
-  ${DEPLOYMENT_FRAGMENT}
-  ${TRANSFER_FRAGMENT}
-  query GetBlocksAtHeight($filter: blocks_bool_exp!) {
+  query GetBlocksAtHeight($filter: blocks_bool_exp!, $limit: Int!, $offset: Int!) {
     blocks(
       where: $filter
       order_by: { block_hash: asc }
-      limit: 100
+      limit: $limit
+      offset: $offset
     ) {
       ...BlockFragment
       child_links {
         block_hash
         parent_index
       }
-      deployments {
-        ...DeploymentFragment
-        transfers {
-          ...TransferFragment
-        }
-      }
     }
   }
 `;
 
-// Optional aggregate: only an indexer with the public blocks aggregate
-// permission can answer this. It stays discoverable for schema validation and
-// the height page falls back to the loaded sibling list on an older schema.
+// Optional aggregates: only an indexer with the public blocks/deployments
+// aggregate permission can answer this. The height page falls back to the
+// loaded sibling list and page length on an older schema.
 export const GET_HEIGHT_COUNTS = gql`
-  query GetHeightCounts($blockNumber: bigint!) {
+  query GetHeightCounts($blockNumber: bigint!, $deploymentWhere: deployments_bool_exp!) {
     height_total: blocks_aggregate(
       where: { block_number: { _eq: $blockNumber } }
     ) {
@@ -226,6 +219,27 @@ export const GET_HEIGHT_COUNTS = gql`
       }
     ) {
       aggregate { count }
+    }
+    deployment_total: deployments_aggregate(where: $deploymentWhere) {
+      aggregate { count }
+    }
+  }
+`;
+
+export const GET_HEIGHT_DEPLOYMENTS = gql`
+  ${DEPLOYMENT_FRAGMENT}
+  ${TRANSFER_FRAGMENT}
+  query GetHeightDeployments($where: deployments_bool_exp!, $limit: Int!, $offset: Int!) {
+    deployments(
+      where: $where
+      order_by: { timestamp: desc }
+      limit: $limit
+      offset: $offset
+    ) {
+      ...DeploymentFragment
+      transfers {
+        ...TransferFragment
+      }
     }
   }
 `;

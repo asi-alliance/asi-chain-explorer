@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useLazyQuery, useQuery } from '@apollo/client';
 import TransactionTrackerImproved from './TransactionTrackerImproved';
@@ -88,6 +88,33 @@ test('links the deployer address in the transaction list', () => {
 
   const addressLink = screen.getAllByRole('link', { name: /^1111/ })[0];
   expect(addressLink).toHaveAttribute('href', `/address/${'1111' + 'a'.repeat(40)}`);
+});
+
+test('keeps the transaction search in the URL', async () => {
+  render(
+    <MemoryRouter initialEntries={['/transactions']}>
+      <TransactionTrackerImproved />
+      <LocationProbe />
+    </MemoryRouter>
+  );
+
+  fireEvent.change(screen.getByPlaceholderText('Search by ID, address, or block hash...'), {
+    target: { value: '1111abc' },
+  });
+
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/transactions?q=1111abc'));
+});
+
+test('restores a transaction search from the URL', () => {
+  render(
+    <MemoryRouter initialEntries={['/transactions?q=1111abc']}>
+      <TransactionTrackerImproved />
+    </MemoryRouter>
+  );
+
+  expect(screen.getByPlaceholderText('Search by ID, address, or block hash...')).toHaveValue('1111abc');
+  const searchDocument = (useLazyQuery as jest.Mock).mock.calls[0][0];
+  expect(JSON.stringify(searchDocument)).toContain('deployer_address');
 });
 
 test('keeps list tab switches out of browser history', () => {

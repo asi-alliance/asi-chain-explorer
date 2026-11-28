@@ -236,6 +236,13 @@ const HomePage: React.FC = () => {
     const networkStatusUnavailable = Boolean(recentBlocksError) && !recentBlocksData && blocks.length === 0;
     const blocksUnavailable = Boolean(blocksError) && !blocksQueryData;
     const blocksRefreshing = blocksLoading && Boolean(blocksQueryData);
+    const blocksLive = blocksUnavailable
+        ? { label: "Offline", color: "var(--alert-red)" }
+        : blocksError
+            ? { label: "Updates paused", color: "var(--warning-orange)" }
+            : blocksLoading && !blocksQueryData
+                ? { label: "Connecting…", color: "var(--text-tertiary)" }
+                : { label: "Live Updates", color: "var(--asi-lime)" };
 
     const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter") {
@@ -382,12 +389,13 @@ const HomePage: React.FC = () => {
                         >
                             <span
                                 className="status-indicator"
-                                style={{ background: "var(--asi-lime)" }}
+                                style={{ background: blocksLive.color }}
                             ></span>
                             <h3
-                                className="text-muted"  
+                                className="text-muted"
+                                style={{ color: blocksLive.color }}
                             >
-                                Live Updates
+                                {blocksLive.label}
                             </h3>
                         </div>
                     </div>

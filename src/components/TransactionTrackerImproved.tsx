@@ -2,7 +2,6 @@ import React, {
     useState,
     useEffect,
     useMemo,
-    useRef,
 } from "react";
 import { useQuery, gql, useLazyQuery } from "@apollo/client";
 import { useSearchParams } from "react-router-dom";
@@ -80,6 +79,7 @@ const SEARCH_TRANSACTIONS = gql`
             where: {
                 _or: [
                     { deployer: { _ilike: $query } }
+                    { deployer_address: { _ilike: $query } }
                     { deploy_id: { _ilike: $query } }
                     { block_hash: { _ilike: $query } }
                 ]
@@ -194,19 +194,20 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     onTransactionSelect,
     embedded = false,
 }) => {
-    const debounceRef = useRef<NodeJS.Timeout | undefined>(undefined);
     const [searchParams, setSearchParams] = useSearchParams();
+    const urlQuery = searchParams.get("q") ?? "";
     // State
     const [activeTab, setActiveTab] = useState<TransactionTab>(tabFromParam(searchParams.get("tab")));
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(20);
-    const [searchQuery, setSearchQuery] = useState("");
+    const [searchQuery, setSearchQuery] = useState(urlQuery);
 
     useEffect(() => {
         const tab = tabFromParam(searchParams.get("tab"));
         setActiveTab(previous => previous === tab ? previous : tab);
         setCurrentPage(1);
-    }, [searchParams]);
+        setSearchQuery(previous => previous === urlQuery ? previous : urlQuery);
+    }, [searchParams, urlQuery]);
 
     const selectTab = (tab: TransactionTab) => {
         setActiveTab(tab);
@@ -227,6 +228,14 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         searchTransactions,
         { data: transactionsSearchData, loading: areTransactionsSearching },
     ] = useLazyQuery(SEARCH_TRANSACTIONS);
+
+    useEffect(() => {
+        if (!urlQuery) return;
+        const timer = window.setTimeout(() => {
+            void searchTransactions({ variables: { query: `%${urlQuery}%` } });
+        }, 400);
+        return () => window.clearTimeout(timer);
+    }, [urlQuery, searchTransactions]);
 
     const totalDeployments = countsData?.deployments_aggregate?.aggregate?.count || 0;
     const contractDeployments = countsData?.contract_deployments?.aggregate?.count || 0;
@@ -278,25 +287,13 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         pollInterval: embedded ? 0 : 10000, // Poll every 10 seconds if not embedded
     });
 
-    const debouncedSearch = (value: string | number) => {      
-        if (debounceRef.current) {
-            clearTimeout(debounceRef.current);
-        }
-
-        debounceRef.current = setTimeout(() => {
-            searchTransactions({
-                variables: {
-                    query: `%${value}%`,
-                },
-            });
-        }, 500);
-    };
-
-
     const handleSearchQueryChange = (value: string) => {
-      setSearchQuery(value);
-      debouncedSearch(value);
-    }
+        setSearchQuery(value);
+        const next = new URLSearchParams(searchParams);
+        if (value) next.set("q", value);
+        else next.delete("q");
+        setSearchParams(next, { replace: true });
+    };
 
     const searchResults = useMemo(() => {
 

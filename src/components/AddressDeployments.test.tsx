@@ -28,6 +28,7 @@ test('lists contract deployments for the address and links them', () => {
         errored: false,
         status: 'included',
       }],
+      deployments_aggregate: { aggregate: { count: 1 } },
     },
     loading: false,
   });
@@ -40,11 +41,12 @@ test('lists contract deployments for the address and links them', () => {
 
   expect(screen.getByRole('heading', { name: 'Contract deployments' })).toBeInTheDocument();
   expect(screen.getByText('Smart Contract')).toBeInTheDocument();
+  expect(screen.getByText('Showing 1 of 1 contract deployments.')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '#42' })).toHaveAttribute('href', '/height/42');
   expect(screen.getByRole('link', { name: new RegExp(deployId.slice(0, 8)) }))
     .toHaveAttribute('href', `/transaction/${deployId}`);
   expect(useQuery).toHaveBeenCalledWith(
     GET_ADDRESS_DEPLOYMENTS,
-    expect.objectContaining({ variables: { address, limit: 50 } })
+    expect.objectContaining({ variables: { address, limit: 50, offset: 0 } })
   );
 });

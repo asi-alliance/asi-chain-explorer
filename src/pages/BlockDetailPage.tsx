@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
 import { AlertTriangle, ArrowRightLeft, ChevronRight, RefreshCw, Zap } from 'lucide-react';
-import { GET_BLOCK_DETAILS, GET_BLOCKS_AT_HEIGHT, GET_HEIGHT_COUNTS, GET_LATEST_HEIGHT, GET_BLOCK_SIZE } from '../graphql/queries';
+import { GET_BLOCK_DETAILS, GET_BLOCKS_AT_HEIGHT, GET_HEIGHT_COUNTS, GET_HEIGHT_DEPLOYMENTS, GET_LATEST_HEIGHT, GET_BLOCK_SIZE } from '../graphql/queries';
 import { Block, Deployment } from '../types';
 import { formatRelativeTime } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
@@ -61,6 +61,7 @@ const BlockDetailPage: React.FC = () => {
   const routeHeight = height ?? blockNumber;
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const [deploymentLimit, setDeploymentLimit] = useState(50);
   const statusFilter = searchParams.get('status') === 'finalized'
     ? 'finalized'
     : searchParams.get('status') === 'unfinalized' ? 'unfinalized' : 'all';
@@ -84,7 +85,7 @@ const BlockDetailPage: React.FC = () => {
     skip: !blockHash,
   });
   const heightResult = useQuery(GET_BLOCKS_AT_HEIGHT, {
-    variables: { filter: heightFilter },
+    variables: { filter: heightFilter, limit: 100, offset: 0 },
     skip: !routeHeight,
   });
   const latestHeightResult = useQuery<{ blocks: Array<{ block_number: string }> }>(GET_LATEST_HEIGHT);
@@ -92,13 +93,26 @@ const BlockDetailPage: React.FC = () => {
   // count its DAG siblings as well.
   const hashBlockNumber = (hashResult.data?.blocks || [])[0]?.block_number;
   const countHeight = routeHeight || (hashBlockNumber !== undefined ? String(hashBlockNumber) : '');
+  const deploymentFilter = {
+    block_number: { _eq: countHeight },
+    ...(statusFilter === 'finalized'
+      ? { block: { finalization_status: { _eq: 'finalized' } } }
+      : statusFilter === 'unfinalized'
+        ? { block: { finalization_status: { _neq: 'finalized' } } }
+        : {}),
+  };
   const heightCountsResult = useQuery<{
     height_total?: { aggregate?: { count?: number } };
     height_finalized?: { aggregate?: { count?: number } };
+    deployment_total?: { aggregate?: { count?: number } };
   }>(GET_HEIGHT_COUNTS, {
-    variables: { blockNumber: countHeight || '0' },
+    variables: { blockNumber: countHeight || '0', deploymentWhere: deploymentFilter },
     skip: !countHeight,
     errorPolicy: 'ignore',
+  });
+  const heightDeploymentsResult = useQuery<{ deployments: Deployment[] }>(GET_HEIGHT_DEPLOYMENTS, {
+    variables: { where: deploymentFilter, limit: deploymentLimit, offset: 0 },
+    skip: !routeHeight || Boolean(blockHash),
   });
 
   const activeResult = blockHash ? hashResult : heightResult;
@@ -284,17 +298,41 @@ const BlockDetailPage: React.FC = () => {
         ? formatDate(latestTimestamp)
         : `${formatDate(earliestTimestamp)} – ${formatDate(latestTimestamp)}`;
 
-    // Deployments are indexed per sibling block. Collect them so a height that
-    // users think of as one block still shows every transaction recorded there.
-    const heightDeployments = Array.from(
-      filteredSiblings
-        .flatMap((sibling) => (sibling.deployments || []).map((deployment) => ({ deployment, sibling })))
-        .reduce(
-          (items, item) => items.set(item.deployment.deploy_id, item),
-          new Map<string, { deployment: Deployment; sibling: Block }>()
-        )
-        .values()
-    ).sort((a, b) => Number(b.deployment.timestamp) - Number(a.deployment.timestamp));
+    const heightDeployments = heightDeploymentsResult.data?.deployments ?? [];
+    const hasExactHeightTotal = heightCountsResult.data?.height_total?.aggregate?.count !== undefined;
+    const filteredTotal = statusFilter === 'finalized'
+      ? finalizedTotal
+      : statusFilter === 'unfinalized'
+        ? Math.max(heightTotal - finalizedTotal, 0)
+        : heightTotal;
+    const siblingTotal = hasExactHeightTotal ? filteredTotal : matchingBlocks.length;
+    const hasMoreSiblings = hasExactHeightTotal
+      ? matchingBlocks.length < siblingTotal
+      : matchingBlocks.length >= 100;
+    const deploymentTotal = heightCountsResult.data?.deployment_total?.aggregate?.count
+      ?? heightDeployments.length;
+    const hasMoreDeployments = heightDeployments.length < deploymentTotal;
+
+    const loadMoreSiblings = () => {
+      const existing = new Set(matchingBlocks.map((sibling) => sibling.block_hash));
+      void heightResult.fetchMore({
+        variables: { offset: matchingBlocks.length, limit: 100 },
+        updateQuery: (previous, { fetchMoreResult }) => {
+          if (!fetchMoreResult) return previous;
+          return {
+            ...fetchMoreResult,
+            blocks: [
+              ...previous.blocks,
+              ...fetchMoreResult.blocks.filter((sibling: Block) => !existing.has(sibling.block_hash)),
+            ],
+          };
+        },
+      });
+    };
+
+    const loadMoreDeployments = () => {
+      setDeploymentLimit(value => value + 50);
+    };
 
     return (
       <>
@@ -350,10 +388,20 @@ const BlockDetailPage: React.FC = () => {
             </div>
           </div>
 
-          {matchingBlocks.length === 100 && (
+          {matchingBlocks.length > 0 && (
             <p className="height-overview__limit">
-              Showing the first 100 {statusFilter === 'all' ? 'blocks' : `${statusFilter} blocks`} at this height.
+              Showing {matchingBlocks.length.toLocaleString()} of {siblingTotal.toLocaleString()}{' '}
+              {statusFilter === 'all' ? 'blocks' : `${statusFilter} blocks`} at this height.
             </p>
+          )}
+          {hasMoreSiblings && (
+            <button
+              type="button"
+              className="btn btn-secondary height-overview__load-more"
+              onClick={() => void loadMoreSiblings()}
+            >
+              Load more siblings
+            </button>
           )}
 
           <div className="height-overview__legend">
@@ -427,13 +475,17 @@ const BlockDetailPage: React.FC = () => {
             <div className="height-deployments">
               <div className="height-deployments__head">
                 <h2>Transactions at this height</h2>
-                {heightDeployments.length > 0 && (
+                {deploymentTotal > 0 && (
                   <span className="height-deployments__count">
-                    {heightDeployments.length} {heightDeployments.length === 1 ? 'deployment' : 'deployments'}
+                    {deploymentTotal} {deploymentTotal === 1 ? 'deployment' : 'deployments'}
                   </span>
                 )}
               </div>
-              {heightDeployments.length === 0 ? (
+              {heightDeploymentsResult.loading && heightDeployments.length === 0 ? (
+                <p className="height-deployments__empty text-muted">Loading transactions...</p>
+              ) : heightDeploymentsResult.error && heightDeployments.length === 0 ? (
+                <p className="height-deployments__empty text-muted">Transactions at this height are unavailable.</p>
+              ) : heightDeployments.length === 0 ? (
                 <p className="height-deployments__empty text-muted">
                   No deployments in the {statusFilter === 'all' ? 'blocks' : `${statusFilter} blocks`} at this height.
                 </p>
@@ -443,8 +495,9 @@ const BlockDetailPage: React.FC = () => {
                     Transactions can be recorded in any sibling block at this height.
                   </p>
                   <ul className="height-deployments__list">
-                    {heightDeployments.slice(0, 50).map(({ deployment, sibling }) => {
+                    {heightDeployments.map((deployment) => {
                       const transfer = deployment.transfers?.[0];
+                      const blockHash = deployment.block_hash || '';
                       let amountText = `Transfer ${CURRENT_TOKEN}`;
                       if (transfer) {
                         try {
@@ -476,11 +529,11 @@ const BlockDetailPage: React.FC = () => {
                               </span>
                               <span aria-hidden="true">·</span>
                               <Link
-                                to={getBlockPath(sibling.block_hash, sibling.block_number)}
+                                to={getBlockPath(blockHash, deployment.block_number)}
                                 className="mono"
-                                title={`Block ${sibling.block_hash}`}
+                                title={blockHash ? `Block ${blockHash}` : `Height ${deployment.block_number}`}
                               >
-                                {sibling.block_hash.slice(0, 8)}…{sibling.block_hash.slice(-6)}
+                                {blockHash ? `${blockHash.slice(0, 8)}…${blockHash.slice(-6)}` : `#${deployment.block_number}`}
                               </Link>
                               <span aria-hidden="true">·</span>
                               <span title={formatDate(deployment.timestamp)}>
@@ -493,11 +546,20 @@ const BlockDetailPage: React.FC = () => {
                       );
                     })}
                   </ul>
-                  {heightDeployments.length > 50 && (
+                  <div className="height-deployments__footer">
                     <p className="height-deployments__hint text-muted">
-                      Showing the first 50 of {heightDeployments.length} deployments.
+                      Showing {heightDeployments.length} of {deploymentTotal} deployments.
                     </p>
-                  )}
+                    {hasMoreDeployments && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => void loadMoreDeployments()}
+                      >
+                        Load more transactions
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
             </div>
@@ -637,8 +699,9 @@ const BlockDetailPage: React.FC = () => {
           <dd className="mono">{block.pre_state_hash || 'N/A'}</dd>
           
           <dt>Proposer</dt>
-          <dd>
-            <span className="mono" style={{ fontSize: '11px' }}>{block.proposer}</span>
+          <dd className="mono detail-copy-row">
+            <span style={{ fontSize: '11px' }} title={block.proposer}>{shortenKey(block.proposer)}</span>
+            <CopyButton dataToCopy={block.proposer} label="Copy proposer" iconSize={13} />
           </dd>
           
           <dt>Timestamp</dt>

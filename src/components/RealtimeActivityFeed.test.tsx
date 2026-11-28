@@ -151,3 +151,28 @@ test('does not repeat a transfer as a deployment', async () => {
   expect(screen.queryByText('New Deployment')).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Open deployment/ })).not.toBeInTheDocument();
 });
+
+test.each([
+  ['offline', { data: undefined, loading: false, error: new Error('down') }, 'Offline'],
+  ['connecting', { data: undefined, loading: true }, 'Connecting'],
+  ['live', { data: undefined, loading: false }, 'Live'],
+])('reports the %s activity connection state', (_, result, label) => {
+  (useQuery as jest.Mock).mockReturnValue(result);
+  renderFeed();
+  expect(screen.getByText(label)).toBeInTheDocument();
+});
+
+test('reports a degraded activity connection when cached data survives an error', () => {
+  (useQuery as jest.Mock).mockReturnValue({
+    data: {
+      blocks: [{
+        block_number: '1', block_hash: 'a'.repeat(64), proposer: 'p',
+        timestamp: String(Date.now()), deployment_count: 0,
+      }],
+    },
+    loading: false,
+    error: new Error('down'),
+  });
+  renderFeed();
+  expect(screen.getByText('Degraded')).toBeInTheDocument();
+});
