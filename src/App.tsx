@@ -8,7 +8,6 @@ import LegacyBlockRedirect from "./components/LegacyBlockRedirect";
 import RouteFallback from "./components/RouteFallback";
 import RouteTitle from "./components/RouteTitle";
 import HomePage from "./pages/HomePage";
-import FeedbackForm from "./components/community/FeedbackForm";
 import "react-toastify/dist/ReactToastify.css";
 import "./styles/global.css";
 
@@ -87,7 +86,6 @@ function App({ client }: { client: ApolloClient<unknown> }) {
                     </Suspense>
                 </Layout>
             </Router>
-            <FeedbackForm />
             <ToastContainer
                 position="bottom-right"
                 autoClose={2500}
