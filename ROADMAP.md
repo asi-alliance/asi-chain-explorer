@@ -1,9 +1,10 @@
 # Explorer roadmap
 
-Current focus: PR #86 carries the layout, Live Activity, block-page and tab fixes on top of the PR #84 polish tracked in
+Current focus: PR #86 carries the layout, Live Activity, block-page, search and
+accessibility fixes on top of the PR #84 polish tracked in
 [asi-chain-explorer#83](https://github.com/asi-alliance/asi-chain-explorer/issues/83).
-This file records what PR #79, PR #84 and PR #86 ship and what remains; indexer health is now part of the Statistics dashboard.
-backend-dependent scope lives in
+This file records what PR #79, PR #84 and PR #86 ship and what remains; indexer
+health is now part of the Statistics dashboard. Backend-dependent scope lives in
 [asi-chain-indexer#66](https://github.com/asi-alliance/asi-chain-indexer/issues/66).
 
 ## Shipped in PR #79
@@ -134,17 +135,17 @@ Tracked in
       `N/A` on an indexer without migration 008 and for blocks indexed before
       that migration.
 - [x] The height overview applies `?status=finalized` and
-      `?status=unfinalized` in GraphQL before the 100-sibling limit and reads
-      exact sibling and finalized totals from `blocks_aggregate` when the
+      `?status=unfinalized` in GraphQL before the first 100-sibling page and
+      reads exact sibling and finalized totals from `blocks_aggregate` when the
       indexer exposes that public aggregate, with a loaded-sibling fallback.
+      PR #86 adds Load more beyond that first page.
 - [x] Search on the Contract deploys tab applies `_not: { transfers: {} }`
       before its 30-row limit, so newer transfer deploys cannot hide matching
       contract deploys.
 - [x] The validators table labels `validator_bonds` heights as the latest stake
       snapshot, because the indexer writes a row for each block even when stake
       is unchanged.
-- [x] CI uses `actions/checkout@v7` and `actions/setup-node@v7`; the suite has
-      417 tests in 39 suites.
+- [x] CI uses `actions/checkout@v7` and `actions/setup-node@v7`.
 
 ## Shipped in PR #86
 
@@ -201,11 +202,11 @@ Tracked in
 - The redundant "N deploys: X contract + Y with transfers" summary above the
   transaction-list tabs is removed; the tab labels carry the counts.
 - Regression tests cover activity links and dedupe, DAG height transactions,
-  the proposer link, tab history, the statistics total and 30-day/peak/freshness
-  behavior, address deployment links, address search, height and address Load
-  more, live connection states and keyboard tab navigation; the image contract
-  test covers the default, override and invalid address upstream; the suite has
-  439 tests in 40 suites.
+  the compact proposer and its copy action, tab history, the statistics total
+  and 30-day/peak/freshness behavior, address deployment links and Load more,
+  deployer-address search in every deploy tab, height Load more, live connection
+  states and keyboard tab navigation; the image contract test covers the default,
+  override and invalid address upstream; the suite has 441 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 

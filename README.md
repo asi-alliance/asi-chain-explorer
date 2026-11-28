@@ -50,9 +50,9 @@ The system indexes blockchain data including blocks, deployments, transfers, val
 
 ## Core Functionality
 - **Block Explorer**: Real-time block monitoring with detailed information, grouped by DAG height
-- **Height Overview**: A height can contain several sibling blocks; `/height/{height}` lists every sibling with finalization status, parent/child links, previous/next height navigation, a copy-height action and per-sibling block-hash copy buttons
-- **Search**: One header omnibox for heights, block hashes, deploy IDs, indexed transfers and vault addresses, with grouped results, a `Ctrl/Cmd+K` palette, recent searches and ASI amount-range filters on the Transfers tab
-- **Transaction Viewer**: Details with the executed fee in ASI (`phlo_cost × phlo_price`), one copyable transaction ID, a compact status tooltip, local absolute timestamps, relative age and `Genesis` labels for block-0 RChain mainnet records; deployment cards and transaction pages no longer repeat block-level Sequence Number and Shard ID metadata
+- **Height Overview**: A height can contain several sibling blocks; `/height/{height}` lists every sibling with finalization status, parent/child links, previous/next height navigation, a copy-height action and per-sibling block-hash copy buttons; siblings page 100 at a time and the deployments across the height page 50 at a time with **Load more** and exact aggregate totals
+- **Search**: One header omnibox for heights, block hashes, deploy IDs, indexed transfers and vault addresses, with grouped results, a `Ctrl/Cmd+K` palette, recent searches and ASI amount-range filters on the Transfers tab; `/transactions` searches deployer keys and vault addresses too, and keeps `?q=` in the URL
+- **Transaction Viewer**: Details with the executed fee in ASI (`phlo_cost × phlo_price`), one copyable transaction ID, a compact status tooltip, local absolute timestamps, relative age and `Genesis` labels for block-0 RChain mainnet records; deployment cards and transaction pages no longer repeat block-level Sequence Number and Shard ID metadata. Overview, Code, Transfers and Block Info form an ARIA tab set with arrow, Home and End keys
 - **CSV Export**: An `Export CSV` action at the bottom of Recent Blocks and the transaction tables downloads up to 5000 recent rows (`recent_blocks.csv`, `recent_deployments.csv` or `recent_transfers.csv`)
 - **Pending Deploys** (optional): Deploys in the validators' deploy buffers that no indexed block includes yet, updated live over the GraphQL WebSocket (Pending page). Shown only when the indexer reads validator buffers
 - **Native Transfer Calls**: Calls that a deploy started or completed, with pending, completed, rejected or coalesced status (Transfers tab of a deploy)
@@ -60,6 +60,10 @@ The system indexes blockchain data including blocks, deployments, transfers, val
 - **Network Statistics**: Network Dashboard with latest height, block time, TPS, validator and consensus cards, links into the height and validators pages, and explicit loading, retry and empty-range states
 - **Genesis Funding**: Complete visibility of initial token distribution
 - **Shareable views**: Home filters (`?q=`, `?finalized=0` for all blocks), the `/transactions` tabs (`?tab=contract`, `?tab=transfers`) and transaction detail tabs (`?tab=code`, `?tab=transfers`, `?tab=block`) live in the URL; every route also sets a descriptive browser title
+- **Live status**: Live Activity reports `Connecting`, `Live`, `Degraded` or `Offline`, and Recent Blocks reports `Connecting:`, `Live Updates`, `Updates paused` or `Offline`, from the actual query state instead of a fixed green badge
+- **Bounded lists**: Height siblings, height deployments and address contract deployments show the exact aggregate total and grow with **Load more**; Block Details keeps the full proposer key behind **Copy proposer**
+- **Address contract deployments**: `/address/{address}` lists non-transfer deploys submitted by the address, with a real total, Load more and links to the deploy and its height
+- **Accessibility**: Transaction tabs use `tablist`/`tab`/`tabpanel` roles with a roving tab stop and arrow/Home/End navigation; status badges and icon-only actions carry accessible names
 - **Finalized by default**: Recent Blocks starts with Finalized only checked; `?finalized=0` explicitly shows all blocks, and the browser title follows the selected view
 - **Validator links**: proposer addresses in Recent Blocks open the Validators page with the full public key in the tooltip and accessible name
 - **Mobile Recent Blocks**: below 600 px the Height column stays pinned while the table scrolls horizontally; the search, Clear and Finalized-only controls stack without horizontal overflow
@@ -383,17 +387,17 @@ resolves before nginx starts.
 
 - `/` - Home dashboard with network overview and Recent Blocks with a footer CSV export; finalized-only is the default, `?q=` preserves the search and `?finalized=0` shows all blocks
 - `/blocks` - Redirects to `/`; the home page is the block list
-- `/height/:height` - Height overview; the `?status=finalized` and `?status=unfinalized` filters run in GraphQL before the 100-sibling sample, and exact sibling/finalized totals come from public `blocks` aggregates when the indexer exposes them (older indexers fall back to the loaded sample)
-- `/block/hash/:blockHash` - Details for one specific block, including its size when the indexer exposes `blocks.block_size` (older indexers and blocks indexed before migration 008 show `N/A`), deployments and transfers; deploy IDs and transfer rows link to `/transaction/:id`
+- `/height/:height` - Height overview; the `?status=finalized` and `?status=unfinalized` filters run in GraphQL before the first 100-sibling page, siblings and transactions load with Load more, and exact sibling/finalized/deployment totals come from public `blocks` and `deployments` aggregates when the indexer exposes them (older indexers fall back to the loaded sample)
+- `/block/hash/:blockHash` - Details for one specific block, including its size when the indexer exposes `blocks.block_size` (older indexers and blocks indexed before migration 008 show `N/A`), deployments and transfers; deploy IDs and transfer rows link to `/transaction/:id`, and the full proposer key is available through **Copy proposer**
 - `/block/:blockNumber` - Legacy height URL; redirects to `/height/:blockNumber` and preserves the query string
-- `/transactions` - Non-overlapping All deploys, Contract deploys (no transfer events) and Transfers tabs with a footer CSV export; `?tab=contract` and `?tab=transfers` open a tab directly
+- `/transactions` - Non-overlapping All deploys, Contract deploys (no transfer events) and Transfers tabs with a footer CSV export; `?tab=contract` and `?tab=transfers` open a tab directly, and `?q=` searches deploy IDs, block hashes, deployer keys and vault addresses in every deploy tab
 - `/pending` - Deploys in the validators' deploy buffers that no indexed block includes yet (the navigation tab appears only when the indexer tracks pending deploys)
 - `/transaction/:transactionId` - Deploy details: executed fee in ASI, code, transfers with native transfer calls and block. Shows one copyable ID, a status tooltip, local and relative timestamps; block-0 records carry a Genesis label. `?tab=code`, `?tab=transfers` and `?tab=block` open a tab directly. A pending deploy shows its pending state until it is indexed.
 - `/validators` - Current validators with consensus health, stake-share bars, copyable keys, height links, the latest stake snapshot (labelled as a snapshot, not a new bond event), proposer counts over the latest 1,000 blocks and a separate inactive table
 - `/validator-history` - Bond set at a chosen height; the height links to the height overview, the proposer links to the validators page, and the block time carries an absolute-time tooltip
 - `/statistics` - Network Dashboard with height, block time, TPS, validators, consensus, indexer status, sync progress and the last indexed block
 - `/search` - Search results for a height, hash, deploy ID or address, with type tabs and copy/share actions
-- `/address/:address` - Spendable balance at the latest finalized block and indexed transfer history
+- `/address/:address` - Spendable balance at the latest finalized block, indexed transfer history with direction filters, pending submissions, and non-transfer contract deployments with a real total and Load more
 - `/indexer-status` - Redirects to `/statistics`; indexer health is part of the Network Dashboard
 - Any unknown path - 404 page with the chain search and recovery links
 
@@ -527,8 +531,8 @@ Docker builds accept the same build argument. Changing a display setting does no
 rescale tokens or upgrade a chain's denomination.
 
 Validation: `CI=true npm test -- --watchAll=false --runInBand`,
-`npx tsc --noEmit`, and `npm run build`. The suite currently has 417 tests
-in 39 suites.
+`npx tsc --noEmit`, and `npm run build`. The suite currently has 441 tests
+in 40 suites.
 The `Tests` workflow runs these checks on pull requests to `dev` and `main` and
 on pushes to `dev`. Its build runs with `CI=true`, so a lint warning fails the
 check. The Docker build does not set `CI`; run `CI=true npm run build` locally

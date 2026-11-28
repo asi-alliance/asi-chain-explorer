@@ -179,13 +179,13 @@ query GetEntityCounts {
       count
     }
   }
-  validators_aggregate {
-    aggregate {
-      count
-    }
-  }
 }
 ```
+
+The public role enables aggregates on `blocks`, `block_heights_view`,
+`deployments`, `transfers`, `transaction_history_view` and `pending_deploys`.
+`validators_aggregate` and `validator_bonds_aggregate` need admin access; fetch
+validators as rows and count them in the client.
 
 Recent blocks:
 
@@ -354,6 +354,8 @@ const BlockRow = memo(({ block }) => {
 Configure appropriate polling intervals based on data freshness requirements:
 
 ```typescript
+// GET_LATEST_BLOCKS is the light list query used by Home and Live Activity.
+// It returns no nested deployments; load block details separately when needed.
 useQuery(GET_LATEST_BLOCKS, { 
   pollInterval: 5000  // Poll every 5 seconds
 });
