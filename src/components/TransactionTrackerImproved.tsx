@@ -210,7 +210,8 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         const next = new URLSearchParams(searchParams);
         if (tab === "all") next.delete("tab");
         else next.set("tab", tab);
-        setSearchParams(next);
+        // Tabs are a view of the same list: do not add a history entry per tab.
+        setSearchParams(next, { replace: true });
     };
 
     // Fetch total counts
@@ -225,7 +226,6 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 
     const totalDeployments = countsData?.deployments_aggregate?.aggregate?.count || 0;
     const contractDeployments = countsData?.contract_deployments?.aggregate?.count || 0;
-    const transferDeployments = countsData?.transfer_deployments?.aggregate?.count || 0;
     const totalTransfers = countsData?.transfers_aggregate?.aggregate?.count || 0;
 
     const allSearchDeployments = useMemo(
@@ -422,12 +422,6 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 
     const heading = getHeading();
 
-    const deployPartition =
-        contractDeployments + transferDeployments === totalDeployments;
-    const deploySummary = deployPartition
-        ? `${totalDeployments} deploys: ${contractDeployments} contract + ${transferDeployments} with transfers`
-        : `${totalDeployments} deploys · ${transferDeployments} with transfers`;
-
     const tabs = [
         {
             tab: "all" as const,
@@ -508,18 +502,6 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                         </button>
                     ))}
                 </div>
-                {!searchQuery && (
-                    <span
-                        style={{
-                            marginLeft: "auto",
-                            paddingBottom: "0.75rem",
-                            color: "#9ca3af",
-                            fontSize: "0.875rem",
-                        }}
-                    >
-                        {deploySummary}
-                    </span>
-                )}
             </div>
 
             {/* Search Bar */}

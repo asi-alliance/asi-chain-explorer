@@ -147,7 +147,9 @@ const TransactionDetail: React.FC<{ transactionId?: string }> = ({ transactionId
     const next = new URLSearchParams(searchParams);
     if (tab === 'overview') next.delete('tab');
     else next.set('tab', tab);
-    setSearchParams(next);
+    // Tabs are a view of the same page: replacing the entry keeps the browser
+    // Back button on the page that led here instead of walking through tabs.
+    setSearchParams(next, { replace: true });
   };
 
   const { data, loading, error, refetch } = useQuery(GET_TRANSACTION_DETAILS, {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { PendingDeploysStatusProvider } from '../hooks/usePendingDeploysStatus';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useSubscription } from '@apollo/client';
 import TransactionDetailPage from './TransactionDetailPage';
 import { mockOperations, operationName, pendingStatusRows } from '../testing/apolloOperations';
@@ -19,6 +19,16 @@ jest.mock('react-router-dom', () => {
 });
 jest.mock('react-syntax-highlighter', () => ({ Prism: () => null }));
 jest.mock('react-syntax-highlighter/dist/esm/styles/prism', () => ({ vscDarkPlus: {} }), { virtual: true });
+
+function LocationProbe() {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname + location.search}</span>;
+}
+
+function HistoryBack() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>History back</button>;
+}
 
 const SIG = '3045022100' + 'ef'.repeat(30);
 const pending = {
@@ -199,6 +209,58 @@ test('shows when the deploy was first seen and warns when the indexer status is 
   act(() => { jest.advanceTimersByTime(5000); });
 
   expect(screen.getByRole('note', { name: 'Stale snapshot' })).toBeInTheDocument();
+});
+
+test('keeps detail tab switches out of browser history', async () => {
+  mockOperations({
+    GetTransactionDetails: () => ({
+      data: {
+        deployments: [{
+          __typename: 'deployments', deploy_id: SIG, sig: SIG, deployer: '04' + 'ab'.repeat(32),
+          term: 'new x in { x!(1) }', timestamp: '1762770000000', deployment_type: 'contract_call',
+          phlo_cost: '277155', phlo_price: '100000000000', phlo_limit: '1000000',
+          valid_after_block_number: '903', status: 'included', errored: false,
+          block_number: '904', block_hash: 'b'.repeat(64), created_at: '2026-11-11T00:00:00',
+          transfers: [],
+          block: {
+            __typename: 'blocks', block_number: 904, block_hash: 'b'.repeat(64),
+            token_decimals: 18, parent_links: [], timestamp: '1762770000000',
+            proposer: 'v', deployment_count: 1, state_hash: 's', finalization_status: 'finalized',
+            justifications: [], created_at: '2026-11-11T00:00:00',
+          },
+        }],
+      },
+      refetch: jest.fn(),
+    }),
+    WatchPendingDeploysStatus: () => ({ data: { indexer_state: pendingStatusRows() } }),
+    GetPendingDeploy: () => ({}),
+    GetDeploymentIndexed: () => ({}),
+    GetPendingDeploysStatus: () => ({}),
+    WatchPendingDeploy: () => ({ data: { pending_deploys: [] } }),
+    WatchDeploymentIndexed: () => ({ data: { deployments: [] } }),
+  });
+
+  render(
+    <MemoryRouter initialEntries={['/', `/transaction/${SIG}`]} initialIndex={1}>
+      <PendingDeploysStatusProvider>
+        <Routes>
+          <Route path="/" element={<p>home</p>} />
+          <Route path="/transaction/:transactionId" element={<TransactionDetailPage />} />
+        </Routes>
+        <LocationProbe />
+        <HistoryBack />
+      </PendingDeploysStatusProvider>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByRole('button', { name: 'Overview' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Code' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Transfers/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Block Info' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?tab=block'));
+
+  fireEvent.click(screen.getByRole('button', { name: 'History back' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/));
 });
 
 test('shows the executed deploy fee in ASI using the block decimals', async () => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useLazyQuery, useQuery } from '@apollo/client';
 import TransactionTrackerImproved from './TransactionTrackerImproved';
 
@@ -14,6 +14,16 @@ jest.mock('react-router-dom', () => {
   // CRA's Jest resolver predates react-router-dom's react-router/dom export.
   return jest.requireActual('react-router');
 });
+
+function LocationProbe() {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname + location.search}</span>;
+}
+
+function HistoryBack() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>History back</button>;
+}
 
 const deployments = Array.from({ length: 20 }, (_, index) => ({
   __typename: 'deployments',
@@ -65,11 +75,31 @@ test('splits deploys into non-overlapping all, contract and transfer tabs', () =
   expect(screen.getByRole('button', { name: 'Contract deploys (30)' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Transfers (21)' })).toBeInTheDocument();
   expect(
-    screen.getByText('51 deploys: 30 contract + 21 with transfers')
-  ).toBeInTheDocument();
+    screen.queryByText(/deploys: .* contract \+ .* with transfers/)
+  ).not.toBeInTheDocument();
   expect(screen.queryByText('72 total')).not.toBeInTheDocument();
   expect(screen.getByText('Showing 1-20 of 51')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Export recent deployments as CSV' })).toBeInTheDocument();
+});
+
+test('keeps list tab switches out of browser history', () => {
+  render(
+    <MemoryRouter initialEntries={['/', '/transactions']} initialIndex={1}>
+      <Routes>
+        <Route path="/" element={<p>home</p>} />
+        <Route path="/transactions" element={<TransactionTrackerImproved />} />
+      </Routes>
+      <LocationProbe />
+      <HistoryBack />
+    </MemoryRouter>
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Contract deploys (30)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Transfers (21)' }));
+  expect(screen.getByTestId('location')).toHaveTextContent('/transactions?tab=transfers');
+
+  fireEvent.click(screen.getByRole('button', { name: 'History back' }));
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
 });
 
 test('opens the transfers tab from the URL', () => {
