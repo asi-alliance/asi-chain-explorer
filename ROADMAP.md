@@ -79,8 +79,9 @@ health is now part of the Statistics dashboard. Backend-dependent scope lives in
 ## After PR #79
 
 - A positive wallet balance below the eight-decimal display precision reads
-  `<0.00000001 ASI`; the exact amount stays in the hover/focus tooltip and the
-  accessible description. A dotted underline marks a truncated balance.
+  `<0.00000001 ASI`. The balance is a button: it toggles the full token
+  precision, including trailing zeros, and exposes a copy action for the exact
+  amount.
 - Live Activity identifies DAG sibling blocks by hash, so blocks at one height
   no longer share a React key or read as duplicate rows.
 - A single search match reads `Showing 1 result`; later pages keep the absolute
@@ -214,7 +215,7 @@ Tracked in
   deployer-address search in every deploy tab, height Load more, live connection
   states, the Live Activity Retry state, linked pending/native addresses and
   keyboard tab navigation; the image contract test covers the default, override
-  and invalid address upstream; the suite has 447 tests in 40 suites.
+  and invalid address upstream; the suite has 449 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
