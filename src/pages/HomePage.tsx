@@ -214,106 +214,92 @@ const HomePage: React.FC = () => {
 
     return (
         <>
-            {/* Main Dashboard Grid */}
-            <div
-                style={{
-                    // display: 'grid',
-                    // gridTemplateColumns: '2fr 1fr',
-                    // gap: '2rem',
-                    // marginBottom: '2rem'
-                    display: "flex",
-                    flexWrap: "wrap",
-                    columnGap: "2rem",
-                    justifyContent: "center",
-                }}
-            >
-                {/* Left Column - Main Content */}
-                <div style={{ flex: "1 1 0", minWidth: 0 }}>
-                    {overviewError && (
-                        <div
-                            className={`data-state ${overviewUnavailable ? 'data-state--error' : 'data-state--warning'}`}
-                            role={overviewUnavailable ? 'alert' : 'status'}
-                        >
-                            <AlertTriangle size={16} aria-hidden="true" />
-                            <span>
-                                {overviewUnavailable
-                                    ? 'Network overview is unavailable.'
-                                    : 'Some overview data could not be refreshed.'}
-                            </span>
-                            <button type="button" className="btn btn-secondary data-state__retry" onClick={retryOverview}>
-                                <RefreshCw size={14} aria-hidden="true" /> Retry
-                            </button>
-                        </div>
-                    )}
-                    {/* Summary Cards Row */}
-                    <div className="summary-grid" aria-busy={overviewLoading}>
-                        <div className="asi-card glass">
-                            <h3
-                                className="text-muted"
-                                style={{ marginBottom: "0.5rem" }}
-                                title="Latest indexed block height"
-                            >
-                                Latest Height
-                            </h3>
-                            <h2 className="text-success" style={{ margin: 0 }}>
-                                {recentBlocksLoading && !recentBlocksData
-                                    ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                                    : latestBlockNumber === "-" ? "—" : latestBlockNumber}
-                            </h2>
-                        </div>
-                        <div className="asi-card glass">
-                            <h3
-                                className="text-muted"
-                                style={{ marginBottom: "0.5rem" }}
-                            >
-                                Active Validators
-                            </h3>
-                            <h2 style={{ margin: 0 }}>
-                                {statsLoading && !stats
-                                    ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                                    : stats?.active_validators || stats?.total_validators || "—"}
-                            </h2>
-                        </div>
-                        <div className="asi-card glass">
-                            <h3
-                                className="text-muted"
-                                style={{ marginBottom: "0.5rem" }}
-                            >
-                                Avg Block Time
-                            </h3>
-                            <h2 style={{ margin: 0 }}>
-                                {recentBlocksLoading && !recentBlocksData
-                                    ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                                    : avgBlockTime !== null ? `${(avgBlockTime as number).toFixed(1)}s` : "N/A"}
-                            </h2>
-                        </div>
-                        <div className="asi-card glass">
-                            <h3
-                                className="text-muted"
-                                style={{ marginBottom: "0.5rem" }}
-                            >
-                                Network Status
-                            </h3>
-                            <h2 className={recentNetworkActive ? "text-success" : "text-muted"} style={{ margin: 0 }}>
-                                {recentBlocksLoading && !recentBlocksData
-                                    ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                                    : networkStatusUnavailable ? "—" : recentNetworkActive ? "Active" : "Inactive"}
-                            </h2>
-                        </div>
-                    </div>
+            {overviewError && (
+                <div
+                    className={`data-state ${overviewUnavailable ? 'data-state--error' : 'data-state--warning'}`}
+                    role={overviewUnavailable ? 'alert' : 'status'}
+                >
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>
+                        {overviewUnavailable
+                            ? 'Network overview is unavailable.'
+                            : 'Some overview data could not be refreshed.'}
+                    </span>
+                    <button type="button" className="btn btn-secondary data-state__retry" onClick={retryOverview}>
+                        <RefreshCw size={14} aria-hidden="true" /> Retry
+                    </button>
                 </div>
+            )}
 
-                {/* Right Column - Real-time Activity Feed */}
-                <RealtimeActivityFeed
-                    maxItems={30}
-                    showConnectionStatus={false}
-                    compact={true}
-                    height="400px"
-                />
+            {/* Summary Cards Row */}
+            <div className="summary-grid" aria-busy={overviewLoading}>
+                <div className="asi-card glass">
+                    <h3
+                        className="text-muted"
+                        style={{ marginBottom: "0.5rem" }}
+                        title="Latest indexed block height"
+                    >
+                        Latest Height
+                    </h3>
+                    <h2 className="text-success" style={{ margin: 0 }}>
+                        {recentBlocksLoading && !recentBlocksData
+                            ? <span className="skeleton skeleton--stat" aria-hidden="true" />
+                            : latestBlockNumber === "-" ? "—" : latestBlockNumber}
+                    </h2>
+                </div>
+                <div className="asi-card glass">
+                    <h3
+                        className="text-muted"
+                        style={{ marginBottom: "0.5rem" }}
+                    >
+                        Active Validators
+                    </h3>
+                    <h2 style={{ margin: 0 }}>
+                        {statsLoading && !stats
+                            ? <span className="skeleton skeleton--stat" aria-hidden="true" />
+                            : stats?.active_validators || stats?.total_validators || "—"}
+                    </h2>
+                </div>
+                <div className="asi-card glass">
+                    <h3
+                        className="text-muted"
+                        style={{ marginBottom: "0.5rem" }}
+                    >
+                        Avg Block Time
+                    </h3>
+                    <h2 style={{ margin: 0 }}>
+                        {recentBlocksLoading && !recentBlocksData
+                            ? <span className="skeleton skeleton--stat" aria-hidden="true" />
+                            : avgBlockTime !== null ? `${(avgBlockTime as number).toFixed(1)}s` : "N/A"}
+                    </h2>
+                </div>
+                <div className="asi-card glass">
+                    <h3
+                        className="text-muted"
+                        style={{ marginBottom: "0.5rem" }}
+                    >
+                        Network Status
+                    </h3>
+                    <h2 className={recentNetworkActive ? "text-success" : "text-muted"} style={{ margin: 0 }}>
+                        {recentBlocksLoading && !recentBlocksData
+                            ? <span className="skeleton skeleton--stat" aria-hidden="true" />
+                            : networkStatusUnavailable ? "—" : recentNetworkActive ? "Active" : "Inactive"}
+                    </h2>
+                </div>
             </div>
 
-            {/* Recent Blocks Section */}
-            <section className="asi-card">
+            <div className="home-layout">
+                <aside className="home-rail" aria-label="Live activity">
+                    <RealtimeActivityFeed
+                        maxItems={30}
+                        showConnectionStatus={false}
+                        compact={true}
+                        height="clamp(360px, calc(100vh - 240px), 680px)"
+                    />
+                </aside>
+
+                {/* Recent Blocks Section */}
+                <section className="asi-card home-blocks">
                 <div className="section-header">
                     <div className="header-content-wrapper">
                         <div className="title">
@@ -626,7 +612,8 @@ const HomePage: React.FC = () => {
                         <RecentDataExporter entityToExport={ExportEntities.BLOCKS} />
                     </div>
                 )}
-            </section>
+                </section>
+            </div>
         </>
     );
 };

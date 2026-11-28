@@ -112,7 +112,7 @@ function deployment(overrides: Partial<DeploymentFixture> = {}): DeploymentFixtu
   };
 }
 
-function renderBlockWithDeployments(deployments: DeploymentFixture[]) {
+function renderBlockWithDeployments(deployments: DeploymentFixture[], heightTotal = 1) {
   const block = { ...blocks[0], deployments };
   const client = new ApolloClient({
     cache: new InMemoryCache(),
@@ -122,6 +122,14 @@ function renderBlockWithDeployments(deployments: DeploymentFixture[]) {
       }
       if (operation.operationName === 'GetBlockSize') {
         return Observable.of({ data: { blocks: [{ block_hash: block.block_hash, block_size: block.block_size }] } });
+      }
+      if (operation.operationName === 'GetHeightCounts') {
+        return Observable.of({
+          data: {
+            height_total: { aggregate: { count: heightTotal } },
+            height_finalized: { aggregate: { count: heightTotal } },
+          },
+        });
       }
       expect(operation.operationName).toBe('GetBlockDetails');
       return Observable.of({ data: { blocks: [block] } });
@@ -325,4 +333,60 @@ test('renders Valid After Block only when the indexer has a value, including zer
 
   expect(within(cards[0]).queryByText('Valid After Block')).not.toBeInTheDocument();
   expect(within(cards[1]).getByText('Valid After Block').nextElementSibling).toHaveTextContent('0');
+});
+
+test('lists transactions recorded in any sibling at the height', async () => {
+  const transactionId = 't'.repeat(130);
+  const transfer = {
+    __typename: 'transfers',
+    id: 50,
+    deploy_id: transactionId,
+    from_address: '1111from',
+    to_address: '1111to',
+    amount_asi: '100',
+    status: 'success',
+    created_at: new Date().toISOString(),
+  };
+  const withDeploy = {
+    ...blocks[1],
+    deployments: [
+      deployment({ deploy_id: transactionId, deployment_type: 'asi_transfer', transfers: [transfer] }),
+    ],
+  };
+  renderHeightWith(new ApolloLink(operation => {
+    if (operation.operationName === 'GetLatestHeight') {
+      return Observable.of({ data: { blocks: [{ block_number: '72420', block_hash: 'c'.repeat(64) }] } });
+    }
+    if (operation.operationName === 'GetHeightCounts') {
+      return Observable.of({
+        data: {
+          height_total: { aggregate: { count: 2 } },
+          height_finalized: { aggregate: { count: 2 } },
+        },
+      });
+    }
+    if (operation.operationName === 'GetBlocksAtHeight') {
+      return Observable.of({ data: { blocks: [blocks[0], withDeploy] } });
+    }
+    return Observable.of({ data: {} });
+  }));
+
+  expect(await screen.findByRole('heading', { name: 'Transactions at this height' })).toBeInTheDocument();
+  expect(screen.getByText('1 deployment')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '100 ASI' })).toHaveAttribute(
+    'href',
+    `/transaction/${transactionId}`
+  );
+});
+
+test('explains that a block with no deployments is one of several siblings', async () => {
+  renderBlockWithDeployments([], 3);
+
+  expect(await screen.findByRole('heading', { name: 'Block Details' })).toBeInTheDocument();
+  const notice = screen.getByRole('status');
+  expect(notice).toHaveTextContent('one of 3 sibling blocks at height #72418');
+  expect(within(notice).getByRole('link', { name: 'View all blocks at this height' })).toHaveAttribute(
+    'href',
+    '/height/72418'
+  );
 });

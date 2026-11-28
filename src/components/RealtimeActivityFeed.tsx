@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { motion } from 'framer-motion';
-import { AnimatePresence } from './AnimatePresenceWrapper';
-import { formatRelativeTime } from '../utils/time';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { formatLocalTime, formatRelativeTime } from '../utils/time';
 import { Activity, Clock, Zap, Database, TrendingUp } from 'lucide-react';
 import { useQuery } from '@apollo/client';
 import { GET_LATEST_BLOCKS, GET_LATEST_TRANSFERS, GET_LATEST_DEPLOYMENTS } from '../graphql/queries';
 import { CURRENT_TOKEN } from '../utils/constants';
+import { getBlockPath } from '../utils/blockPath';
 
 interface ActivityBlock {
   block_number: string | number;
@@ -17,6 +17,7 @@ interface ActivityBlock {
 
 interface ActivityTransfer {
   id: string | number;
+  deploy_id?: string;
   amount_asi?: string | number;
   from_address?: string;
   to_address?: string;
@@ -37,7 +38,9 @@ interface ActivityItem {
   title: string;
   description: string;
   timestamp: number;
-  data: ActivityBlock | ActivityTransfer | ActivityDeployment;
+  /** Entity page for this row; null only when the source row has no id. */
+  href: string | null;
+  ariaLabel: string;
   icon: React.ReactNode;
   color: string;
 }
@@ -65,6 +68,52 @@ function ActivitySkeleton() {
   );
 }
 
+function ActivityRow({ activity, compact }: { activity: ActivityItem; compact: boolean }) {
+  return (
+    <li className={`live-activity__row${compact ? ' live-activity__row--compact' : ''}`}>
+      <span
+        className="live-activity__icon"
+        style={{ color: activity.color, ...(compact ? {} : { backgroundColor: `${activity.color}20` }) }}
+        aria-hidden="true"
+      >
+        {activity.icon}
+      </span>
+      <div className="live-activity__body">
+        {activity.href ? (
+          <Link
+            to={activity.href}
+            className="live-activity__title"
+            aria-label={activity.ariaLabel}
+          >
+            {activity.title}
+          </Link>
+        ) : (
+          <span className="live-activity__title">{activity.title}</span>
+        )}
+        <div className="live-activity__description" title={activity.description}>
+          {activity.description}
+        </div>
+        <div className="live-activity__meta">
+          <Clock size={compact ? 10 : 12} aria-hidden="true" />
+          <span title={formatLocalTime(activity.timestamp)}>
+            {activity.timestamp && !isNaN(activity.timestamp)
+              ? formatRelativeTime(activity.timestamp)
+              : 'just now'}
+          </span>
+          {!compact && (
+            <>
+              <span aria-hidden="true">•</span>
+              <span style={{ color: activity.color }}>
+                {activity.type.charAt(0).toUpperCase() + activity.type.slice(1)}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
 const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
   maxItems = 50,
   showConnectionStatus = true,
@@ -72,25 +121,23 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
   height = '400px'
 }) => {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
-  // const [isAutoScroll, setIsAutoScroll] = useState(true);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  
+
   // Fetch real-time data using GraphQL queries with polling
   const { data: blocksData, loading: blocksLoading } = useQuery<{ blocks: ActivityBlock[] }>(GET_LATEST_BLOCKS, {
     variables: { limit: 5 },
     pollInterval: 3000, // Poll every 3 seconds
   });
-  
+
   const { data: transfersData, loading: transfersLoading } = useQuery<{ transfers: ActivityTransfer[] }>(GET_LATEST_TRANSFERS, {
     variables: { limit: 5 },
     pollInterval: 3000,
   });
-  
+
   const { data: deploymentsData, loading: deploymentsLoading } = useQuery<{ deployments: ActivityDeployment[] }>(GET_LATEST_DEPLOYMENTS, {
     variables: { limit: 5 },
     pollInterval: 3000,
   });
-  
+
   // Memoize the fallbacks: a new [] on every render re-ran the effect below in a loop.
   const blocks = useMemo(() => blocksData?.blocks || [], [blocksData]);
   const transfers = useMemo(() => transfersData?.transfers || [], [transfersData]);
@@ -111,7 +158,8 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         title: `Block #${block.block_number}`,
         description: `${hash ? `${hash.slice(0, 8)}… · ` : ''}Proposed by ${block.proposer?.slice(0, 8) || 'Unknown'}... with ${block.deployment_count || 0} deployments`,
         timestamp: Number(block.timestamp) || Date.now(),
-        data: block,
+        href: getBlockPath(block.block_hash, block.block_number),
+        ariaLabel: hash ? `Open block ${hash}` : `Open height ${block.block_number}`,
         icon: <Database size={16} />,
         color: '#10b981'
       });
@@ -119,13 +167,15 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
 
     // Add latest transfers
     transfers.slice(0, 5).forEach(transfer => {
+      const deployId = transfer.deploy_id ? String(transfer.deploy_id) : '';
       newActivities.push({
         id: `transfer-${transfer.id}`,
         type: 'transfer',
         title: `Transfer: ${transfer.amount_asi || '0'} ${CURRENT_TOKEN}`,
         description: `From ${transfer.from_address?.slice(0, 8) || 'Unknown'}... to ${transfer.to_address?.slice(0, 8) || 'Unknown'}...`,
-        timestamp: transfer.created_at ? Number(transfer.timestamp) || Date.now() : Date.now(),
-        data: transfer,
+        timestamp: Number(transfer.timestamp) || Date.now(),
+        href: deployId ? `/transaction/${encodeURIComponent(deployId)}?tab=transfers` : null,
+        ariaLabel: deployId ? `Open transaction ${deployId}` : 'Transfer',
         icon: <TrendingUp size={16} />,
         color: '#3b82f6'
       });
@@ -139,7 +189,8 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         title: `New Deployment`,
         description: `By ${deployment.deployer?.slice(0, 8) || 'Unknown'}... - ${deployment.deployment_type || 'Unknown type'}`,
         timestamp: Number(deployment.timestamp) || Date.now(),
-        data: deployment,
+        href: `/transaction/${encodeURIComponent(deployment.deploy_id)}`,
+        ariaLabel: `Open deployment ${deployment.deploy_id}`,
         icon: <Zap size={16} />,
         color: '#f59e0b'
       });
@@ -153,13 +204,6 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
     setActivities(sortedActivities);
   }, [blocks, transfers, deployments, maxItems]);
 
-  // Auto-scroll to bottom when new activities arrive
-  // useEffect(() => {
-  //   if (isAutoScroll && scrollContainerRef.current) {
-  //     scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
-  //   }
-  // }, [activities, isAutoScroll]);
-
   const getConnectionStatusColor = () => {
     // Since connectionStatus is mocked as 'connected', always return connected color
     return '#10b981';
@@ -170,245 +214,59 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
     return 'Live';
   };
 
-  if (compact) {
-    return (
-      <div className="asi-card live-activity" style={{ height }}>
-        <div className="section-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Activity size={20} />
-            <h1 style={{ margin: 0 }}>Live Activity</h1>
-          </div>
-          {showConnectionStatus && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <div 
-                className="status-indicator" 
-                style={{ 
-                  background: getConnectionStatusColor(),
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%'
-                }}
-              />
-              <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>
-                {getConnectionStatusText()}
-              </span>
-            </div>
-          )}
-        </div>
-        
-        <div 
-          ref={scrollContainerRef}
-          // onScroll={handleScroll}
-          style={{ 
-            height: 'calc(100% - 60px)', 
-            overflowY: 'auto',
-            padding: '1rem 0'
-          }}
-        >
-          {loading && activities.length === 0 && <ActivitySkeleton />}
-          <AnimatePresence>
-            {activities.map(activity => (
-              <motion.div
-                key={activity.id}
-                // initial={{ opacity: 0, x: -20 }}
-                // animate={{ opacity: 1, x: 0 }}
-                // exit={{ opacity: 0, x: 20 }}
-                // transition={{ duration: 0.3 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '0.75rem',
-                  padding: '0.5rem',
-                  marginBottom: '0.5rem',
-                  borderRadius: '8px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)'
-                }}
-              >
-                <div 
-                  style={{ 
-                    color: activity.color,
-                    marginTop: '2px',
-                    flexShrink: 0
-                  }}
-                >
-                  {activity.icon}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    className="text-3"
-                    style={{ 
-                      fontWeight: '500',
-                      marginBottom: '0.25rem',
-                      color: '#fff'
-                    }}
-                  >
-                    {activity.title}
-                  </div>
-                  <div
-                    className="text-3"
-                    style={{ 
-                      color: '#9ca3af',
-                      marginBottom: '0.25rem',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    {activity.description}
-                  </div>
-                  <div 
-                    className="text-3"
-                    style={{ 
-                      color: '#6b7280',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.25rem'
-                    }}
-                  >
-                    <Clock size={10} />
-                    {activity.timestamp && !isNaN(activity.timestamp) 
-                      ? formatRelativeTime(activity.timestamp)
-                      : 'Just now'}
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="asi-card live-activity" style={{ height }}>
-      <div className="section-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Activity size={24} />
+      <div className="section-header live-activity__header">
+        <div className="live-activity__heading">
+          <Activity size={compact ? 20 : 24} aria-hidden="true" />
           <div>
-            <h2 style={{ margin: 0 }}>Real-time Network Activity</h2>
-            <p style={{ margin: 0, fontSize: '0.875rem', color: '#9ca3af' }}>
-              Live updates from the ASI Chain network
-            </p>
+            <h2>Live Activity</h2>
+            {!compact && <p>Live updates from the ASI Chain network</p>}
           </div>
         </div>
         {showConnectionStatus && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div 
-              className="status-indicator" 
-              style={{ 
+          <div style={{ display: 'flex', alignItems: 'center', gap: compact ? '0.5rem' : '0.75rem' }}>
+            <div
+              className="status-indicator"
+              style={{
                 background: getConnectionStatusColor(),
-                width: '12px',
-                height: '12px',
+                width: compact ? '8px' : '12px',
+                height: compact ? '8px' : '12px',
                 borderRadius: '50%',
-                boxShadow: `0 0 10px ${getConnectionStatusColor()}`
+                boxShadow: compact ? undefined : `0 0 10px ${getConnectionStatusColor()}`
               }}
             />
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.875rem', fontWeight: '500' }}>
+            {compact ? (
+              <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>
                 {getConnectionStatusText()}
+              </span>
+            ) : (
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '0.875rem', fontWeight: 500 }}>
+                  {getConnectionStatusText()}
+                </div>
+                <div style={{ color: '#6b7280' }}>
+                  {activities.length} recent activities
+                </div>
               </div>
-              <div style={{ color: '#6b7280' }}>
-                {activities.length} recent activities
-              </div>
-            </div>
+            )}
           </div>
         )}
       </div>
-      
-      <div 
-        ref={scrollContainerRef}
-        // onScroll={handleScroll}
-        style={{ 
-          height: 'calc(100% - 100px)', 
-          overflowY: 'auto',
-          padding: '1rem 0'
-        }}
-      >
+
+      <div className="live-activity__scroll" aria-busy={loading && activities.length === 0}>
         {loading && activities.length === 0 && <ActivitySkeleton />}
-        <AnimatePresence>
-          {activities.map(activity => (
-            <motion.div
-              key={activity.id}
-              // initial={{ opacity: 0, y: -20 }}
-              // animate={{ opacity: 1, y: 0 }}
-              // exit={{ opacity: 0, y: 20 }}
-              // transition={{ duration: 0.4 }}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '1rem',
-                padding: '1rem',
-                marginBottom: '1rem',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                transition: 'all 0.2s ease'
-              }}
-              whileHover={{
-                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                borderColor: activity.color,
-                scale: 1.02
-              }}
-            >
-              <div 
-                style={{ 
-                  color: activity.color,
-                  padding: '0.5rem',
-                  borderRadius: '8px',
-                  backgroundColor: `${activity.color}20`,
-                  flexShrink: 0
-                }}
-              >
-                {activity.icon}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  className="text-3"
-                  style={{ 
-                    fontWeight: '600',
-                    marginBottom: '0.5rem',
-                    color: '#fff'
-                  }}
-                >
-                  {activity.title}
-                </div>
-                <div style={{ 
-                  fontSize: '0.875rem', 
-                  color: '#d1d5db',
-                  marginBottom: '0.75rem',
-                  lineHeight: '1.4'
-                }}>
-                  {activity.description}
-                </div>
-                <div style={{ 
-                  fontSize: '0.75rem', 
-                  color: '#9ca3af',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem'
-                }}>
-                  <Clock size={12} />
-                  {activity.timestamp && !isNaN(activity.timestamp) 
-                    ? formatRelativeTime(activity.timestamp)
-                    : 'just now'}
-                  <span style={{ margin: '0 0.5rem' }}>•</span>
-                  <span style={{ color: activity.color }}>
-                    {activity.type.charAt(0).toUpperCase() + activity.type.slice(1)}
-                  </span>
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        
+        {activities.length > 0 && (
+          <ul className="live-activity__list">
+            {activities.map(activity => (
+              <ActivityRow key={activity.id} activity={activity} compact={compact} />
+            ))}
+          </ul>
+        )}
+
         {!loading && activities.length === 0 && (
-          <div style={{ 
-            textAlign: 'center', 
-            padding: '3rem 1rem',
-            color: '#6b7280' 
-          }}>
-            <Activity size={48} style={{ marginBottom: '1rem', opacity: 0.3 }} />
+          <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#6b7280' }}>
+            <Activity size={48} style={{ marginBottom: '1rem', opacity: 0.3 }} aria-hidden="true" />
             <p>No recent activity</p>
             <p style={{ fontSize: '0.875rem' }}>
               New blocks, transfers, and deployments will appear here in real-time

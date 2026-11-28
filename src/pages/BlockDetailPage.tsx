@@ -1,14 +1,14 @@
 import React from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
-import { AlertTriangle, ChevronRight, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, ChevronRight, RefreshCw, Zap } from 'lucide-react';
 import { GET_BLOCK_DETAILS, GET_BLOCKS_AT_HEIGHT, GET_HEIGHT_COUNTS, GET_LATEST_HEIGHT, GET_BLOCK_SIZE } from '../graphql/queries';
 import { Block, Deployment } from '../types';
 import { formatRelativeTime } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
 import { getParentHashes } from '../utils/blockParent';
 import { heightInput } from '../utils/blockHeight';
-import { formatRaw, groupThousands } from '../utils/amounts';
+import { decimalText, formatRaw, groupThousands } from '../utils/amounts';
 import { getBlockPath } from '../utils/blockPath';
 import CopyButton from '../components/CopyButton';
 import ShareLinkButton from '../components/ShareLinkButton';
@@ -87,12 +87,16 @@ const BlockDetailPage: React.FC = () => {
     skip: !routeHeight,
   });
   const latestHeightResult = useQuery<{ blocks: Array<{ block_number: string }> }>(GET_LATEST_HEIGHT);
+  // The hash route has no height param, so take it from the loaded block to
+  // count its DAG siblings as well.
+  const hashBlockNumber = (hashResult.data?.blocks || [])[0]?.block_number;
+  const countHeight = routeHeight || (hashBlockNumber !== undefined ? String(hashBlockNumber) : '');
   const heightCountsResult = useQuery<{
     height_total?: { aggregate?: { count?: number } };
     height_finalized?: { aggregate?: { count?: number } };
   }>(GET_HEIGHT_COUNTS, {
-    variables: { blockNumber: routeHeight || '0' },
-    skip: !routeHeight,
+    variables: { blockNumber: countHeight || '0' },
+    skip: !countHeight,
     errorPolicy: 'ignore',
   });
 
@@ -272,6 +276,18 @@ const BlockDetailPage: React.FC = () => {
         ? formatDate(latestTimestamp)
         : `${formatDate(earliestTimestamp)} – ${formatDate(latestTimestamp)}`;
 
+    // Deployments are indexed per sibling block. Collect them so a height that
+    // users think of as one block still shows every transaction recorded there.
+    const heightDeployments = Array.from(
+      filteredSiblings
+        .flatMap((sibling) => (sibling.deployments || []).map((deployment) => ({ deployment, sibling })))
+        .reduce(
+          (items, item) => items.set(item.deployment.deploy_id, item),
+          new Map<string, { deployment: Deployment; sibling: Block }>()
+        )
+        .values()
+    ).sort((a, b) => Number(b.deployment.timestamp) - Number(a.deployment.timestamp));
+
     return (
       <>
         {staleNotice}
@@ -398,6 +414,84 @@ const BlockDetailPage: React.FC = () => {
               ))}
             </ol>
           )}
+
+          {filteredSiblings.length > 0 && (
+            <div className="height-deployments">
+              <div className="height-deployments__head">
+                <h2>Transactions at this height</h2>
+                {heightDeployments.length > 0 && (
+                  <span className="height-deployments__count">
+                    {heightDeployments.length} {heightDeployments.length === 1 ? 'deployment' : 'deployments'}
+                  </span>
+                )}
+              </div>
+              {heightDeployments.length === 0 ? (
+                <p className="height-deployments__empty text-muted">
+                  No deployments in the {statusFilter === 'all' ? 'blocks' : `${statusFilter} blocks`} at this height.
+                </p>
+              ) : (
+                <>
+                  <p className="height-deployments__hint text-muted">
+                    Transactions can be recorded in any sibling block at this height.
+                  </p>
+                  <ul className="height-deployments__list">
+                    {heightDeployments.slice(0, 50).map(({ deployment, sibling }) => {
+                      const transfer = deployment.transfers?.[0];
+                      let amountText = `Transfer ${CURRENT_TOKEN}`;
+                      if (transfer) {
+                        try {
+                          amountText = `${groupThousands(decimalText(transfer.amount_asi))} ${CURRENT_TOKEN}`;
+                        } catch {
+                          // Keep the generic label for an unparseable amount.
+                        }
+                      }
+                      const typeLabel = transfer
+                        ? 'Transfer'
+                        : deployment.deployment_type === 'asi_transfer' ? 'ASI transfer' : 'Deployment';
+                      return (
+                        <li key={deployment.deploy_id} className="height-deployment">
+                          <span className={`height-deployment__icon${transfer ? ' is-transfer' : ''}`} aria-hidden="true">
+                            {transfer ? <ArrowRightLeft size={14} /> : <Zap size={14} />}
+                          </span>
+                          <div className="height-deployment__body">
+                            <div className="height-deployment__title">
+                              <Link to={`/transaction/${encodeURIComponent(deployment.deploy_id)}`}>
+                                {transfer ? amountText : 'Deployment'}
+                              </Link>
+                              <span className="height-deployment__type">{typeLabel}</span>
+                            </div>
+                            <div className="height-deployment__meta">
+                              <span className="mono" title={deployment.deployer}>
+                                {truncateAddress(deployment.deployer)}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <Link
+                                to={getBlockPath(sibling.block_hash, sibling.block_number)}
+                                className="mono"
+                                title={`Block ${sibling.block_hash}`}
+                              >
+                                {sibling.block_hash.slice(0, 8)}…{sibling.block_hash.slice(-6)}
+                              </Link>
+                              <span aria-hidden="true">·</span>
+                              <span title={formatDate(deployment.timestamp)}>
+                                {formatTimestamp(deployment.timestamp)}
+                              </span>
+                            </div>
+                          </div>
+                          <ChevronRight size={16} aria-hidden="true" className="height-deployment__chevron" />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {heightDeployments.length > 50 && (
+                    <p className="height-deployments__hint text-muted">
+                      Showing the first 50 of {heightDeployments.length} deployments.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </section>
       </>
     );
@@ -458,6 +552,17 @@ const BlockDetailPage: React.FC = () => {
         <p className="text-muted" style={{ margin: '-0.5rem 0 1.5rem' }}>
           <Link to={getBlockPath(null, block.block_number)}>View all blocks at height #{block.block_number}</Link>
         </p>
+      )}
+
+      {blockHash && deploymentCount === 0 && heightTotal > 1 && (
+        <div className="data-state data-state--warning" role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>
+            This block is one of {heightTotal} sibling blocks at height #{block.block_number} and contains no deployments.
+            Transactions at this height can be recorded in any sibling block.{' '}
+            <Link to={getBlockPath(null, block.block_number)}>View all blocks at this height</Link>.
+          </span>
+        </div>
       )}
 
       {/* Block Details */}
