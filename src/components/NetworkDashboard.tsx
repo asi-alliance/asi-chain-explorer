@@ -142,7 +142,7 @@ export const formatMetric = (value: string | number | null | undefined): string 
     }
     // Below four-decimal precision, print an honest bound rather than 0.0000.
     if (Math.abs(numeric) < 0.0001) {
-        return "< 0.01";
+        return "< 0.0001";
     }
     if (Number.isInteger(numeric)) {
         return numeric.toLocaleString("en-US");
@@ -195,6 +195,17 @@ const NetworkDashboard: React.FC = () => {
         const lastBlock = stats?.blocks[0] ?? {};
         const buckets = stats?.get_network_metrics ?? [];
         const lastRecord = buckets[buckets.length - 1] ?? {};
+        // A transaction is a deployment. Transfers are one kind of deployment,
+        // so the range total counts every deploy, including transfers.
+        const deploymentTotal = buckets.reduce(
+            (sum: number, item: any) => sum + Number(item.deployments_count ?? 0),
+            0
+        );
+        const transferTotal = buckets.reduce(
+            (sum: number, item: any) => sum + Number(item.transfers_count ?? 0),
+            0
+        );
+        const rangeTps = deploymentTotal / Math.max(timeRange.value * 3600, 1);
         const network = stats?.network_stats[0];
         const blockNumber = lastBlock.block_number;
         // Heights are Hasura bigints; format the string exactly instead of
@@ -259,11 +270,12 @@ const NetworkDashboard: React.FC = () => {
                 loading: statsLoading,
             },
             {
-                title: "Transactions/sec",
-                value: formatMetric(lastRecord.avg_tps),
+                title: `Transactions (${timeRange.label})`,
+                value: deploymentTotal.toLocaleString("en-US"),
                 icon: <Zap size={20} />,
                 color: "#3b82f6",
-                description: "Network throughput",
+                description: `All deployments · ${transferTotal.toLocaleString("en-US")} transfers · ${formatMetric(rangeTps)} TPS`,
+                descriptionTitle: "A transaction is a deployment. This counts every deployment in the selected range, including transfers; TPS is the range average.",
                 loading: statsLoading,
             },
             {
@@ -319,7 +331,7 @@ const NetworkDashboard: React.FC = () => {
                 loading: indexerLoading,
             },
         ];
-    }, [stats, indexer, isStatsLoading]);
+    }, [stats, indexer, isStatsLoading, timeRange]);
 
     const chartsData = useMemo((): ChartPoint[] => {
         if (!stats) {
@@ -563,6 +575,9 @@ const NetworkDashboard: React.FC = () => {
                     <h3 style={{ marginBottom: "1rem" }}>
                         Performance Metrics
                     </h3>
+                    <p style={{ margin: "-0.5rem 0 1rem", color: "#6b7280", fontSize: "0.8rem" }}>
+                        Transactions per second counts every deployment, including transfers.
+                    </p>
                     {showSkeletons ? (
                         <ChartSkeleton label="Loading performance metrics" />
                     ) : !hasBuckets ? (

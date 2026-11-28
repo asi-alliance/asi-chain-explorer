@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
-import NetworkDashboard from './NetworkDashboard';
+import NetworkDashboard, { formatMetric } from './NetworkDashboard';
 import { useIndexerStatus } from '../hooks/useIndexerStatus';
 
 jest.mock('@apollo/client', () => ({
@@ -119,25 +119,16 @@ test('shows consensus health and links the latest height', () => {
   );
 });
 
-test('keeps tiny rates honest instead of rounding them to zero', () => {
-  (useQuery as jest.Mock).mockReturnValue(
-    queryResult({ data: statsData(), loading: false })
-  );
-  renderPage();
-
-  expect(screen.getByText('0.0019')).toBeInTheDocument();
-  expect(screen.getByText('3.5s')).toBeInTheDocument();
-});
-
-test('shows < 0.01 for rates below four-decimal precision', () => {
+test('shows all deployments in the selected range, including transfers', () => {
   (useQuery as jest.Mock).mockReturnValue(
     queryResult({
       data: statsData({
         get_network_metrics: [
+          bucket({ deployments_count: '74', transfers_count: '2' }),
           bucket({
-            avg_tps: '0.00001',
-            deployments_count: '0',
-            transfers_count: '0',
+            bucket_start: '2026-11-26T11:00:00Z',
+            deployments_count: '26',
+            transfers_count: '1',
           }),
         ],
       }),
@@ -146,7 +137,14 @@ test('shows < 0.01 for rates below four-decimal precision', () => {
   );
   renderPage();
 
-  expect(screen.getAllByText('< 0.01').length).toBeGreaterThan(0);
+  expect(screen.getByText('Transactions (1d)')).toBeInTheDocument();
+  expect(screen.getByText('100')).toBeInTheDocument();
+  expect(screen.getByText('All deployments · 3 transfers · 0.0012 TPS')).toBeInTheDocument();
+  expect(screen.getByText('3.5s')).toBeInTheDocument();
+});
+
+test('formats rates below four-decimal precision with an honest bound', () => {
+  expect(formatMetric(0.00001)).toBe('< 0.0001');
 });
 
 test('shows skeletons while the first response loads', () => {
