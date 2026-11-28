@@ -849,12 +849,7 @@ Exported at: ${new Date().toLocaleString()}
                   </div>
                 </div>
 
-                <div style={{
-                  padding: '0.5rem',
-                  borderRadius: '50%',
-                  backgroundColor: 'rgba(59, 130, 246, 0.2)',
-                  color: '#3b82f6'
-                }}>
+                <div className="transfer-direction-icon">
                   <TrendingUp size={16} />
                 </div>
 

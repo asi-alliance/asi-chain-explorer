@@ -84,6 +84,21 @@
     line-height: 1.2;
 }
 
+/* The trend icon between From and To must stay a circle: an inline svg inside
+   a padded div inherited the body line-height and stretched to 32x40. */
+.transfer-direction-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    background: rgba(59, 130, 246, 0.2);
+    color: #3b82f6;
+    line-height: 0;
+}
+
 .deploy-fee__note {
     color: var(--text-tertiary);
     font-size: 11.5px;
