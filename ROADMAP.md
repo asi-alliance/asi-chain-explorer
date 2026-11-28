@@ -196,13 +196,16 @@ Tracked in
   tiny rates use `< 0.0001` instead of the misleading `< 0.01`.
 - Transaction detail and transaction-list tabs replace the history entry, so
   Back returns to the previous page instead of walking through tab states.
+- Transaction tabs expose `tablist`, `tab` and `tabpanel` roles with
+  arrow/Home/End navigation and a roving tab stop instead of `aria-pressed`.
 - The redundant "N deploys: X contract + Y with transfers" summary above the
   transaction-list tabs is removed; the tab labels carry the counts.
 - Regression tests cover activity links and dedupe, DAG height transactions,
   the proposer link, tab history, the statistics total and 30-day/peak/freshness
   behavior, address deployment links, address search, height and address Load
-  more, and live connection states; the image contract test covers the default,
-  override and invalid address upstream; the suite has 437 tests in 40 suites.
+  more, live connection states and keyboard tab navigation; the image contract
+  test covers the default, override and invalid address upstream; the suite has
+  439 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 

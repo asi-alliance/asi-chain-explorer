@@ -444,6 +444,21 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         },
     ];
 
+    const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const order = tabs.map(({ tab }) => tab);
+        const current = order.indexOf(activeTab);
+        let next: number | null = null;
+        if (event.key === "ArrowRight") next = (current + 1) % order.length;
+        else if (event.key === "ArrowLeft") next = (current - 1 + order.length) % order.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = order.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        const tab = order[next];
+        selectTab(tab);
+        document.getElementById(`transaction-list-tab-${tab}`)?.focus();
+    };
+
     return (
         <div className={embedded ? "" : "asi-card"}>
             {/* Header */}
@@ -474,13 +489,23 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                     flexWrap: "wrap",
                 }}
             >
-                <div style={{ display: "flex", gap: "0.35rem" }}>
+                <div
+                    role="tablist"
+                    aria-label="Transaction list tabs"
+                    onKeyDown={handleTabKeyDown}
+                    style={{ display: "flex", gap: "0.35rem" }}
+                >
                     {tabs.map(({ tab, label, count, icon }) => (
                         <button
                             className="text-1"
+                            id={`transaction-list-tab-${tab}`}
                             key={tab}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === tab}
+                            aria-controls="transaction-list-panel"
+                            tabIndex={activeTab === tab ? 0 : -1}
                             onClick={() => selectTab(tab)}
-                            aria-pressed={activeTab === tab}
                             style={{
                                 display: "flex",
                                 alignItems: "center",
@@ -506,6 +531,11 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             </div>
 
             {/* Search Bar */}
+            <div
+                role="tabpanel"
+                id="transaction-list-panel"
+                aria-labelledby={`transaction-list-tab-${activeTab}`}
+            >
             <div style={{ marginBottom: "2rem" }}>
                 <SearchField
                     placeholder="Search by ID, address, or block hash..."
@@ -749,8 +779,10 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                     <RecentDataExporter entityToExport={heading.exportEntity} />
                 </div>
             )}
+            </div>
         </div>
     );
 };
 
 export default TransactionTrackerImproved;
+

@@ -153,6 +153,20 @@ const TransactionDetail: React.FC<{ transactionId?: string }> = ({ transactionId
     setSearchParams(next, { replace: true });
   };
 
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const current = DETAIL_TABS.indexOf(activeTab);
+    let next: number | null = null;
+    if (event.key === 'ArrowRight') next = (current + 1) % DETAIL_TABS.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + DETAIL_TABS.length) % DETAIL_TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = DETAIL_TABS.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    const tab = DETAIL_TABS[next];
+    selectTab(tab);
+    document.getElementById(`transaction-tab-${tab}`)?.focus();
+  };
+
   const { data, loading, error, refetch } = useQuery(GET_TRANSACTION_DETAILS, {
     variables: { deployId: transactionId },
     skip: !transactionId,
@@ -1115,20 +1129,29 @@ Exported at: ${new Date().toLocaleString()}
       </div>
 
       {/* Tab Navigation */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '0.5rem',
-        marginBottom: '2rem',
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        borderRadius: '12px',
-        padding: '0.5rem'
-      }}>
+      <div
+        role="tablist"
+        aria-label="Transaction detail tabs"
+        onKeyDown={handleTabKeyDown}
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+          marginBottom: '2rem',
+          backgroundColor: 'rgba(255, 255, 255, 0.05)',
+          borderRadius: '12px',
+          padding: '0.5rem'
+        }}>
         {tabs.map((tab) => (
           <button
             key={tab.key}
+            id={`transaction-tab-${tab.key}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            aria-controls="transaction-panel"
+            tabIndex={activeTab === tab.key ? 0 : -1}
             onClick={() => selectTab(tab.key as DetailTab)}
-            aria-pressed={activeTab === tab.key}
             style={{
               flex: 1,
               padding: '0.75rem 1rem',
@@ -1155,6 +1178,10 @@ Exported at: ${new Date().toLocaleString()}
       <AnimatePresence mode="wait">
         <motion.div
           key={activeTab}
+          id="transaction-panel"
+          role="tabpanel"
+          aria-labelledby={`transaction-tab-${activeTab}`}
+          tabIndex={0}
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -20 }}
@@ -1176,3 +1203,4 @@ Exported at: ${new Date().toLocaleString()}
 };
 
 export default TransactionDetailPage;
+

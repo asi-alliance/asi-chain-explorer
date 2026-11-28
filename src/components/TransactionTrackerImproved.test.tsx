@@ -72,9 +72,9 @@ afterEach(() => {
 test('splits deploys into non-overlapping all, contract and transfer tabs', () => {
   render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
 
-  expect(screen.getByRole('button', { name: 'All deploys (51)' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Contract deploys (30)' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Transfers (21)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Contract deploys (30)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Transfers (21)' })).toBeInTheDocument();
   expect(
     screen.queryByText(/deploys: .* contract \+ .* with transfers/)
   ).not.toBeInTheDocument();
@@ -129,8 +129,8 @@ test('keeps list tab switches out of browser history', () => {
     </MemoryRouter>
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Contract deploys (30)' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Transfers (21)' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Contract deploys (30)' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Transfers (21)' }));
   expect(screen.getByTestId('location')).toHaveTextContent('/transactions?tab=transfers');
 
   fireEvent.click(screen.getByRole('button', { name: 'History back' }));
@@ -140,14 +140,14 @@ test('keeps list tab switches out of browser history', () => {
 test('opens the transfers tab from the URL', () => {
   render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
 
-  expect(screen.getByRole('button', { name: 'Transfers (21)' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'All deploys (51)' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('tab', { name: 'Transfers (21)' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toHaveAttribute('aria-selected', 'false');
 });
 
 test('filters the contract tab to deploys without transfers', () => {
   render(<MemoryRouter initialEntries={['/transactions?tab=contract']}><TransactionTrackerImproved /></MemoryRouter>);
 
-  expect(screen.getByRole('button', { name: 'Contract deploys (30)' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('tab', { name: 'Contract deploys (30)' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByText('Showing 1-20 of 30')).toBeInTheDocument();
 
   const paginated = queryCalls.find((call) => call.name === 'GetPaginatedTransactions');
@@ -187,9 +187,26 @@ test('uses the contract-filtered search stream before its limit', () => {
   fireEvent.change(screen.getByPlaceholderText('Search by ID, address, or block hash...'), {
     target: { value: 'contract' },
   });
-  expect(screen.getByRole('button', { name: 'Contract deploys (1)' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Contract deploys (1)' }));
+  expect(screen.getByRole('tab', { name: 'Contract deploys (1)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Contract deploys (1)' }));
 
   expect(screen.getByText('1 matching contract deploys')).toBeInTheDocument();
   expect(screen.getByText('Deploy by 04ababab...')).toBeInTheDocument();
+});
+
+
+test('exposes the transaction tabs as an ARIA tablist and moves with the keyboard', () => {
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('tablist', { name: 'Transaction list tabs' })).toBeInTheDocument();
+  const all = screen.getByRole('tab', { name: 'All deploys (51)' });
+  expect(all).toHaveAttribute('aria-selected', 'true');
+
+  fireEvent.keyDown(all, { key: 'ArrowRight' });
+  const contract = screen.getByRole('tab', { name: 'Contract deploys (30)' });
+  expect(contract).toHaveAttribute('aria-selected', 'true');
+  expect(contract).toHaveFocus();
+
+  fireEvent.keyDown(contract, { key: 'ArrowLeft' });
+  expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toHaveAttribute('aria-selected', 'true');
 });

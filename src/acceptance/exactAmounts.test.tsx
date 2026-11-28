@@ -122,7 +122,7 @@ test('displays a deploy indexed between the empty detail read and the first incl
 
 test('deploy details keep exact 18-decimal, legacy 8-decimal, zero, smallest, 2^63, 10^19 and uint256 transfers', async () => {
   mountDeploy(op => (op === 'GetTransactionDetails' ? json({ deployments: [deployment()] }) : undefined));
-  fireEvent.click(await screen.findByRole('button', { name: /^Transfers/ }));
+  fireEvent.click(await screen.findByRole('tab', { name: /^Transfers/ }));
   // AnimatePresence mode="wait" mounts the tab after the overview exit animation.
   await screen.findByText('Transfer #7', undefined, { timeout: 3000 });
 
@@ -356,3 +356,4 @@ test.each([
   expect(screen.queryByText(/block #0/)).not.toBeInTheDocument();
   expect(screen.getByLabelText('Block:')).toBeDisabled();
 });
+

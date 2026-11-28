@@ -253,10 +253,10 @@ test('keeps detail tab switches out of browser history', async () => {
     </MemoryRouter>
   );
 
-  expect(await screen.findByRole('button', { name: 'Overview' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Code' }));
-  fireEvent.click(screen.getByRole('button', { name: /^Transfers/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Block Info' }));
+  expect(await screen.findByRole('tab', { name: 'Overview' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+  fireEvent.click(screen.getByRole('tab', { name: /^Transfers/ }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Block Info' }));
   await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?tab=block'));
 
   fireEvent.click(screen.getByRole('button', { name: 'History back' }));
@@ -318,4 +318,45 @@ test('labels RChain mainnet deployments in the genesis block', async () => {
   expect(await screen.findByText('Genesis deployment')).toBeInTheDocument();
   expect(screen.getByText(/Imported from RChain mainnet/)).toBeInTheDocument();
   expect(screen.queryByText(/over 7 years ago/)).not.toBeInTheDocument();
+});
+
+
+test('exposes the detail tabs as an ARIA tablist and moves with the keyboard', async () => {
+  renderLookup({
+    details: {
+      data: {
+        deployments: [{
+          __typename: 'deployments', deploy_id: SIG, deployer: '04' + 'ab'.repeat(32),
+          term: 'new x in { x!(1) }', timestamp: '1762770000000', deployment_type: 'contract_call',
+          phlo_cost: '277155', phlo_price: '100000000000', phlo_limit: '1000000',
+          valid_after_block_number: '903', status: 'included', errored: false,
+          block_number: '904', block_hash: 'b'.repeat(64), created_at: '2026-11-11T00:00:00',
+          transfers: [],
+          block: {
+            __typename: 'blocks', block_number: 904, block_hash: 'b'.repeat(64),
+            token_decimals: 18, parent_links: [], timestamp: '1762770000000',
+            proposer: 'v', deployment_count: 1, state_hash: 's', finalization_status: 'finalized',
+            justifications: [], created_at: '2026-11-11T00:00:00',
+          },
+        }],
+      },
+    },
+  });
+
+  const overview = await screen.findByRole('tab', { name: 'Overview' });
+  expect(screen.getByRole('tablist', { name: 'Transaction detail tabs' })).toBeInTheDocument();
+  expect(overview).toHaveAttribute('aria-selected', 'true');
+
+  fireEvent.keyDown(overview, { key: 'ArrowRight' });
+  const code = screen.getByRole('tab', { name: 'Code' });
+  expect(code).toHaveAttribute('aria-selected', 'true');
+  expect(code).toHaveFocus();
+
+  fireEvent.keyDown(code, { key: 'End' });
+  const block = screen.getByRole('tab', { name: 'Block Info' });
+  expect(block).toHaveAttribute('aria-selected', 'true');
+  expect(block).toHaveFocus();
+
+  fireEvent.keyDown(block, { key: 'ArrowRight' });
+  expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
 });
