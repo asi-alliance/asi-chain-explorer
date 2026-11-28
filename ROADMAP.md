@@ -232,11 +232,10 @@ them where deployed and keeps its capped fallback on older schemas:
 ## Next
 
 - [Explorer #80](https://github.com/asi-alliance/asi-chain-explorer/issues/80):
-  move the remaining polling pages, including Live Activity's three queries, to
-  GraphQL subscriptions. Replace the empty feed on a failed query with an
-  explicit error and Retry, and buffer new rows behind an "N new" action while
-  the list is being read.
-- Live Activity DAG grouping: a busy height can fill all five block slots with
+  evaluate GraphQL subscriptions for the remaining polling pages. Live Activity
+  already has explicit error/Retry, timer-based ages and a hidden-tab polling
+  pause; the remaining feed work is the "N new" buffer while the list is read.
+- Live Activity DAG grouping: a busy height can fill all block slots with
   siblings; group rows by height or order blocks by timestamp.
 - Optional `/activity` page with URL-backed All/Blocks/Transfers/Deploys
   filters and a longer virtualized history; the home card becomes a preview.
@@ -245,8 +244,17 @@ them where deployed and keeps its capped fallback on older schemas:
   long pending-list explainer stays removed; this is a separate, factual note
   on the detail page.
 - Address page: add labels for known validators, the faucet and bridge
-  contracts, and link addresses from the remaining text-only rows.
-- Statistics: add a per-bucket deployment/transfer breakdown and monitor
-  metrics-bucket retention and backfill, now that 30d and freshness are shown.
-- Accessibility: use the tab/tablist roles for transaction and list tabs, and
-  check keyboard focus order in the browser.
+  contracts. Remaining text-only addresses are activity/search descriptions
+  where the whole row is already a link, not table cells.
+- Statistics: monitor metrics-bucket retention and backfill, and consider a
+  slower or visibility-paused poll for the 30d range. Also make the block-time
+  definition explicit: Home averages recent blocks, while the Statistics card
+  uses the per-height metric.
+- Header `ConnectionStatus` is still fixed to `connected`; wire it to the real
+  query/subscription state or remove the indicator.
+- Unified error/Retry for the transaction list, address deployments and
+  transfers, and validator history, matching the pages that already have it.
+- Block Details still repeats Proposer, Time and Status from the summary cards;
+  remove those rows once their copy and detailed timestamp needs are covered.
+- Accessibility: desktop keyboard/focus audit beyond the tab sets, including
+  the unified error/Retry actions.
