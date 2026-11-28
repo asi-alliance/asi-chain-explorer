@@ -173,6 +173,10 @@ test('keeps loaded blocks when a refresh fails', () => {
 
   expect(screen.getByRole('link', { name: /Open height 7589/ })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /View validators for proposer/ })).toHaveAttribute('href', '/validators');
+  expect(screen.getByRole('link', { name: /Latest height 7589/ })).toHaveAttribute('href', '/height/7589');
+  expect(screen.getByRole('link', { name: /Active validators/ })).toHaveAttribute('href', '/validators');
+  expect(screen.getByRole('link', { name: /Average block time/ })).toHaveAttribute('href', '/statistics');
+  expect(screen.getByRole('link', { name: /Network status/ })).toHaveAttribute('href', '/statistics');
   expect(screen.getByText('Recent blocks could not be refreshed.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
   expect(refetchBlocks).toHaveBeenCalledTimes(1);

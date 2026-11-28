@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useQuery, gql } from "@apollo/client";
 import type { OperationVariables } from "@apollo/client";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, RefreshCw } from "lucide-react";
 import {
     GET_NETWORK_STATS,
     GET_LATEST_BLOCKS,
@@ -30,6 +30,44 @@ const GET_RECENT_BLOCKS = gql`
         }
     }
 `;
+
+function SummaryCard({
+    title,
+    titleAttr,
+    value,
+    valueClass,
+    to,
+    ariaLabel,
+    loading,
+}: {
+    title: string;
+    titleAttr?: string;
+    value: React.ReactNode;
+    valueClass?: string;
+    to?: string;
+    ariaLabel?: string;
+    loading?: boolean;
+}) {
+    const content = (
+        <>
+            <h3 className="text-muted" style={{ marginBottom: "0.5rem" }} title={titleAttr}>
+                {title}
+            </h3>
+            <h2 className={valueClass} style={{ margin: 0 }}>
+                {loading ? <span className="skeleton skeleton--stat" aria-hidden="true" /> : value}
+            </h2>
+            {to && <ArrowUpRight size={16} className="summary-card-link__arrow" aria-hidden="true" />}
+        </>
+    );
+
+    return to ? (
+        <Link to={to} className="asi-card glass summary-card-link" aria-label={ariaLabel}>
+            {content}
+        </Link>
+    ) : (
+        <div className="asi-card glass">{content}</div>
+    );
+}
 
 function RecentBlocksSkeleton() {
     return (
@@ -233,59 +271,37 @@ const HomePage: React.FC = () => {
 
             {/* Summary Cards Row */}
             <div className="summary-grid" aria-busy={overviewLoading}>
-                <div className="asi-card glass">
-                    <h3
-                        className="text-muted"
-                        style={{ marginBottom: "0.5rem" }}
-                        title="Latest indexed block height"
-                    >
-                        Latest Height
-                    </h3>
-                    <h2 className="text-success" style={{ margin: 0 }}>
-                        {recentBlocksLoading && !recentBlocksData
-                            ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                            : latestBlockNumber === "-" ? "—" : latestBlockNumber}
-                    </h2>
-                </div>
-                <div className="asi-card glass">
-                    <h3
-                        className="text-muted"
-                        style={{ marginBottom: "0.5rem" }}
-                    >
-                        Active Validators
-                    </h3>
-                    <h2 style={{ margin: 0 }}>
-                        {statsLoading && !stats
-                            ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                            : stats?.active_validators || stats?.total_validators || "—"}
-                    </h2>
-                </div>
-                <div className="asi-card glass">
-                    <h3
-                        className="text-muted"
-                        style={{ marginBottom: "0.5rem" }}
-                    >
-                        Avg Block Time
-                    </h3>
-                    <h2 style={{ margin: 0 }}>
-                        {recentBlocksLoading && !recentBlocksData
-                            ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                            : avgBlockTime !== null ? `${(avgBlockTime as number).toFixed(1)}s` : "N/A"}
-                    </h2>
-                </div>
-                <div className="asi-card glass">
-                    <h3
-                        className="text-muted"
-                        style={{ marginBottom: "0.5rem" }}
-                    >
-                        Network Status
-                    </h3>
-                    <h2 className={recentNetworkActive ? "text-success" : "text-muted"} style={{ margin: 0 }}>
-                        {recentBlocksLoading && !recentBlocksData
-                            ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                            : networkStatusUnavailable ? "—" : recentNetworkActive ? "Active" : "Inactive"}
-                    </h2>
-                </div>
+                <SummaryCard
+                    title="Latest Height"
+                    titleAttr="Latest indexed block height"
+                    value={latestBlockNumber === "-" ? "—" : latestBlockNumber}
+                    valueClass="text-success"
+                    to={latestBlockNumber !== "-" ? getBlockPath(null, latestBlockNumber) : undefined}
+                    ariaLabel={`Latest height ${latestBlockNumber}. Open height overview`}
+                    loading={recentBlocksLoading && !recentBlocksData}
+                />
+                <SummaryCard
+                    title="Active Validators"
+                    value={stats?.active_validators || stats?.total_validators || "—"}
+                    to="/validators"
+                    ariaLabel="Active validators. Open validators"
+                    loading={statsLoading && !stats}
+                />
+                <SummaryCard
+                    title="Avg Block Time"
+                    value={avgBlockTime !== null ? `${(avgBlockTime as number).toFixed(1)}s` : "N/A"}
+                    to="/statistics"
+                    ariaLabel="Average block time. Open statistics"
+                    loading={recentBlocksLoading && !recentBlocksData}
+                />
+                <SummaryCard
+                    title="Network Status"
+                    value={networkStatusUnavailable ? "—" : recentNetworkActive ? "Active" : "Inactive"}
+                    valueClass={recentNetworkActive ? "text-success" : "text-muted"}
+                    to="/statistics"
+                    ariaLabel="Network status. Open statistics"
+                    loading={recentBlocksLoading && !recentBlocksData}
+                />
             </div>
 
             <div className="home-layout">
