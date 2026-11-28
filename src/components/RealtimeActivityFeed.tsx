@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { formatLocalTime, formatRelativeTime } from '../utils/time';
-import { Activity, Clock, Zap, Database, TrendingUp } from 'lucide-react';
+import { Activity, Clock, Zap, Database, TrendingUp, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useQuery } from '@apollo/client';
 import { GET_LATEST_BLOCKS, GET_LATEST_TRANSFERS, GET_LATEST_DEPLOYMENTS } from '../graphql/queries';
 import { CURRENT_TOKEN } from '../utils/constants';
@@ -124,17 +124,32 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
   const [activities, setActivities] = useState<ActivityItem[]>([]);
 
   // Fetch real-time data using GraphQL queries with polling
-  const { data: blocksData, loading: blocksLoading, error: blocksError } = useQuery<{ blocks: ActivityBlock[] }>(GET_LATEST_BLOCKS, {
+  const {
+    data: blocksData,
+    loading: blocksLoading,
+    error: blocksError,
+    refetch: refetchBlocks,
+  } = useQuery<{ blocks: ActivityBlock[] }>(GET_LATEST_BLOCKS, {
     variables: { limit: 5 },
     pollInterval: 3000, // Poll every 3 seconds
   });
 
-  const { data: transfersData, loading: transfersLoading, error: transfersError } = useQuery<{ transfers: ActivityTransfer[] }>(GET_LATEST_TRANSFERS, {
+  const {
+    data: transfersData,
+    loading: transfersLoading,
+    error: transfersError,
+    refetch: refetchTransfers,
+  } = useQuery<{ transfers: ActivityTransfer[] }>(GET_LATEST_TRANSFERS, {
     variables: { limit: 5 },
     pollInterval: 3000,
   });
 
-  const { data: deploymentsData, loading: deploymentsLoading, error: deploymentsError } = useQuery<{ deployments: ActivityDeployment[] }>(GET_LATEST_DEPLOYMENTS, {
+  const {
+    data: deploymentsData,
+    loading: deploymentsLoading,
+    error: deploymentsError,
+    refetch: refetchDeployments,
+  } = useQuery<{ deployments: ActivityDeployment[] }>(GET_LATEST_DEPLOYMENTS, {
     variables: { limit: 5 },
     pollInterval: 3000,
   });
@@ -231,6 +246,12 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
 
   const getConnectionStatusText = () => connectionText;
 
+  const retryActivity = () => {
+    if (blocksError) void refetchBlocks();
+    if (transfersError) void refetchTransfers();
+    if (deploymentsError) void refetchDeployments();
+  };
+
   return (
     <div className="asi-card live-activity" style={{ height }}>
       <div className="section-header live-activity__header">
@@ -271,6 +292,21 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         )}
       </div>
 
+      {hasError && activities.length > 0 && (
+        <div className="live-activity__notice" role="status">
+          <AlertTriangle size={13} aria-hidden="true" />
+          <span>Some updates are unavailable.</span>
+          <button
+            type="button"
+            className="live-activity__notice-retry"
+            onClick={retryActivity}
+            aria-label="Retry live activity"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="live-activity__scroll" aria-busy={loading && activities.length === 0}>
         {loading && activities.length === 0 && <ActivitySkeleton />}
         {activities.length > 0 && (
@@ -282,13 +318,34 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         )}
 
         {!loading && activities.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#6b7280' }}>
-            <Activity size={48} style={{ marginBottom: '1rem', opacity: 0.3 }} aria-hidden="true" />
-            <p>No recent activity</p>
-            <p style={{ fontSize: '0.875rem' }}>
-              New blocks, transfers, and deployments will appear here in real-time
-            </p>
-          </div>
+          hasError ? (
+            <div className="live-activity__state" role="alert">
+              <span className="live-activity__state-icon">
+                <AlertTriangle size={20} aria-hidden="true" />
+              </span>
+              <p className="live-activity__state-title">Activity is unavailable</p>
+              <p className="live-activity__state-copy">
+                Blocks, transfers, and deployments could not be loaded.
+              </p>
+              <button
+                type="button"
+                className="live-activity__retry"
+                onClick={retryActivity}
+                aria-label="Retry live activity"
+              >
+                <RefreshCw size={13} aria-hidden="true" />
+                Retry
+              </button>
+            </div>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#6b7280' }}>
+              <Activity size={48} style={{ marginBottom: '1rem', opacity: 0.3 }} aria-hidden="true" />
+              <p>No recent activity</p>
+              <p style={{ fontSize: '0.875rem' }}>
+                New blocks, transfers, and deployments will appear here in real-time
+              </p>
+            </div>
+          )
         )}
       </div>
     </div>

@@ -265,6 +265,95 @@ p {
     font-size: 0.75rem;
 }
 
+.live-activity__state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 220px;
+    padding: 2rem 1rem;
+    text-align: center;
+}
+
+.live-activity__state-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 0.35rem;
+    border: 1px solid rgba(255, 77, 79, 0.28);
+    border-radius: 50%;
+    background: rgba(255, 77, 79, 0.09);
+    color: var(--alert-red);
+}
+
+.live-activity__state-title {
+    margin: 0;
+    color: var(--off-white);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.live-activity__state-copy {
+    max-width: 30ch;
+    margin: 0;
+    color: var(--text-tertiary);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.live-activity__retry,
+.live-activity__notice-retry {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid rgba(147, 226, 124, 0.45);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--asi-lime);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.live-activity__retry {
+    margin-top: 0.65rem;
+    padding: 0.4rem 0.8rem;
+}
+
+.live-activity__retry:hover,
+.live-activity__notice-retry:hover {
+    border-color: var(--asi-lime);
+    background: rgba(147, 226, 124, 0.1);
+}
+
+.live-activity__retry:focus-visible,
+.live-activity__notice-retry:focus-visible {
+    outline: 2px solid var(--asi-lime);
+    outline-offset: 2px;
+}
+
+.live-activity__notice {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.65rem;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.07);
+    color: var(--warning-orange);
+    font-size: 0.75rem;
+}
+
+.live-activity__notice-retry {
+    margin-left: auto;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.72rem;
+}
+
 .asi-card {
     background: var(--charcoal-700);
     border-radius: 8px;

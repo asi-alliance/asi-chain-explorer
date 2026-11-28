@@ -1,5 +1,5 @@
 import React, { Profiler } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
 import RealtimeActivityFeed from './RealtimeActivityFeed';
@@ -175,4 +175,41 @@ test('reports a degraded activity connection when cached data survives an error'
   });
   renderFeed();
   expect(screen.getByText('Degraded')).toBeInTheDocument();
+});
+test('shows a retry action when every activity query fails', () => {
+  const refetch = jest.fn();
+  (useQuery as jest.Mock).mockReturnValue({
+    data: undefined,
+    loading: false,
+    error: new Error('down'),
+    refetch,
+  });
+  renderFeed({ compact: true });
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Activity is unavailable');
+  expect(screen.queryByText('No recent activity')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry live activity' }));
+  expect(refetch).toHaveBeenCalledTimes(3);
+});
+
+test('keeps cached rows and retries when some activity queries fail', async () => {
+  const refetch = jest.fn();
+  const blocks = { blocks: [{
+    block_number: '1', block_hash: 'a'.repeat(64), proposer: 'p',
+    timestamp: String(Date.now()), deployment_count: 0,
+  }] };
+  (useQuery as jest.Mock).mockImplementation((query) => (
+    query === GET_LATEST_BLOCKS
+      ? { data: blocks, loading: false, refetch }
+      : { data: undefined, loading: false, error: new Error('down'), refetch }
+  ));
+  renderFeed({ compact: true });
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  });
+
+  expect(screen.getByText('Block #1')).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('Some updates are unavailable.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry live activity' }));
+  expect(refetch).toHaveBeenCalledTimes(2);
 });
