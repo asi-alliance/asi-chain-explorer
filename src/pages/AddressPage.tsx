@@ -9,6 +9,7 @@ import { getBlockPath } from '../utils/blockPath';
 import { CURRENT_TOKEN } from '../utils/constants';
 import AddressPendingDeploys from '../components/AddressPendingDeploys';
 import AddressTransferHistory, { Direction } from '../components/AddressTransferHistory';
+import AddressDeployments from '../components/AddressDeployments';
 import CopyButton from '../components/CopyButton';
 import '../styles/address.css';
 
@@ -219,8 +220,10 @@ function AddressView({ address }: { address: string }) {
 
       <AddressPendingDeploys address={address} />
 
-      <AddressTransferHistory key={revision} address={address} balanceHeight={balance?.height}
+      <AddressTransferHistory key={`history-${revision}`} address={address} balanceHeight={balance?.height}
         direction={direction} onDirectionChange={setDirection} />
+
+      <AddressDeployments key={`deployments-${revision}`} address={address} />
     </div>
   );
 }

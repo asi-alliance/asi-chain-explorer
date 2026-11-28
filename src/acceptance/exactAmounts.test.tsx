@@ -80,7 +80,9 @@ const transfer = (id: string, amount_dust: string, decimals: number) => ({
   amount_dust, amount_asi: numericText(amount_dust, decimals), status: 'success', created_at: '2026-11-01T00:00:00',
 });
 const deployment = (overrides: object = {}) => ({
-  __typename: 'deployments', deploy_id: DEPLOY_ID, deployer: '04' + 'cd'.repeat(32), term: 'new x in { Nil }',
+  __typename: 'deployments', deploy_id: DEPLOY_ID, deployer: '04' + 'cd'.repeat(32),
+  deployer_address: '1111' + 'a'.repeat(40),
+  term: 'new x in { Nil }',
   timestamp: '1762000000000', deployment_type: 'ASI Transfer', phlo_cost: INT64_MAX, phlo_price: UINT256_MAX,
   phlo_limit: TWO_POW_53_PLUS_1, valid_after_block_number: '0', status: 'included', block_number: TWO_POW_53_PLUS_1,
   block_hash: 'b'.repeat(64), sig: 'ab', sig_algorithm: 'secp256k1',

@@ -64,6 +64,7 @@ const GET_TRANSACTION_DETAILS = gql`
     deployments(where: { deploy_id: { _eq: $deployId } }) {
       deploy_id
       deployer
+      deployer_address
       term
       timestamp
       deployment_type
@@ -434,8 +435,13 @@ Exported at: ${new Date().toLocaleString()}
                 fontSize: '0.875rem',
                 wordBreak: 'break-all'
               }}>
-                {transaction.deployer}
-                <CopyButton dataToCopy={transaction.deployer} iconSize={14} />
+                {transaction.deployer_address ? (
+                  <WalletAddressLink address={transaction.deployer_address} />
+                ) : transaction.deployer}
+                <CopyButton
+                  dataToCopy={transaction.deployer_address || transaction.deployer}
+                  iconSize={14}
+                />
               </div>
             </div>
 

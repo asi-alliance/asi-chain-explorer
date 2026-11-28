@@ -22,6 +22,7 @@ import { formatLocalTime, formatRelativeTime, toMillis } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
 import RecentDataExporter, { ExportEntities } from "./RecentDataExporter";
 import SearchField from "./SearchField";
+import WalletAddressLink from "./WalletAddressLink";
 
 // GraphQL Queries
 const GET_TRANSACTION_COUNTS = gql`
@@ -88,6 +89,7 @@ const SEARCH_TRANSACTIONS = gql`
         ) {
             deploy_id
             deployer
+            deployer_address
             deployment_type
             block_number
             timestamp
@@ -117,6 +119,7 @@ const SEARCH_TRANSACTIONS = gql`
         ) {
             deploy_id
             deployer
+            deployer_address
             deployment_type
             block_number
             timestamp
@@ -144,6 +147,7 @@ const GET_PAGINATED_TRANSACTIONS = gql`
         ) {
             deploy_id
             deployer
+            deployer_address
             term
             timestamp
             deployment_type
@@ -596,6 +600,25 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                                                 ? "Genesis"
                                                 : formatRelativeTime(tx.displayTime)}
                                         </span>
+                                    </div>
+                                    <div
+                                        className="transaction-address"
+                                        onClick={(event) => event.stopPropagation()}
+                                    >
+                                        {tx.type === "deployment" ? (
+                                            tx.deployer_address ? (
+                                                <>
+                                                    Deployer{" "}
+                                                    <WalletAddressLink address={tx.deployer_address} short />
+                                                </>
+                                            ) : null
+                                        ) : (
+                                            <>
+                                                <WalletAddressLink address={tx.from_address} short />
+                                                <span aria-hidden="true">→</span>
+                                                <WalletAddressLink address={tx.to_address} short />
+                                            </>
+                                        )}
                                     </div>
                                 </div>
 

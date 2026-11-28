@@ -29,6 +29,7 @@ const deployments = Array.from({ length: 20 }, (_, index) => ({
   __typename: 'deployments',
   deploy_id: `deploy-${index}`,
   deployer: '04' + 'ab'.repeat(32),
+  deployer_address: '1111' + 'a'.repeat(40),
   term: 'Nil',
   timestamp: String(1762770000000 - index * 1000),
   deployment_type: 'contract_call',
@@ -80,6 +81,13 @@ test('splits deploys into non-overlapping all, contract and transfer tabs', () =
   expect(screen.queryByText('72 total')).not.toBeInTheDocument();
   expect(screen.getByText('Showing 1-20 of 51')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Export recent deployments as CSV' })).toBeInTheDocument();
+});
+
+test('links the deployer address in the transaction list', () => {
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  const addressLink = screen.getAllByRole('link', { name: /^1111/ })[0];
+  expect(addressLink).toHaveAttribute('href', `/address/${'1111' + 'a'.repeat(40)}`);
 });
 
 test('keeps list tab switches out of browser history', () => {

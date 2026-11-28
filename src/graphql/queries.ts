@@ -34,6 +34,7 @@ export const DEPLOYMENT_FRAGMENT = gql`
   fragment DeploymentFragment on deployments {
     deploy_id
     deployer
+    deployer_address
     term
     timestamp
     deployment_type

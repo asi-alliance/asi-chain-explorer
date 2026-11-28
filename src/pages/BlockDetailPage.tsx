@@ -12,6 +12,7 @@ import { decimalText, formatRaw, groupThousands } from '../utils/amounts';
 import { getBlockPath } from '../utils/blockPath';
 import CopyButton from '../components/CopyButton';
 import ShareLinkButton from '../components/ShareLinkButton';
+import WalletAddressLink from '../components/WalletAddressLink';
 import '../styles/height.css';
 
 function HeightSkeleton() {
@@ -469,7 +470,9 @@ const BlockDetailPage: React.FC = () => {
                             </div>
                             <div className="height-deployment__meta">
                               <span className="mono" title={deployment.deployer}>
-                                {truncateAddress(deployment.deployer)}
+                                {deployment.deployer_address
+                                  ? <WalletAddressLink address={deployment.deployer_address} short />
+                                  : truncateAddress(deployment.deployer)}
                               </span>
                               <span aria-hidden="true">·</span>
                               <Link
@@ -841,14 +844,14 @@ const BlockDetailPage: React.FC = () => {
                             From
                           </dt>
                           <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                            {transferDetails.from}
+                            <WalletAddressLink address={transferDetails.from} short />
                           </dd>
                           
                           <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
                             To
                           </dt>
                           <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                            {transferDetails.to}
+                            <WalletAddressLink address={transferDetails.to} short />
                           </dd>
                           
                           <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
@@ -880,8 +883,10 @@ const BlockDetailPage: React.FC = () => {
                       <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
                         Deployer
                       </dt>
-                      <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                        {deploy.deployer}
+                      <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }} title={deploy.deployer}>
+                        {deploy.deployer_address
+                          ? <WalletAddressLink address={deploy.deployer_address} short />
+                          : deploy.deployer}
                       </dd>
                       
                       <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
@@ -938,11 +943,15 @@ const BlockDetailPage: React.FC = () => {
                           <dd style={{ fontSize: '13px', margin: 0 }}>
                             {deploy.transfers.map((transfer) => (
                               <div key={transfer.id} style={{ marginBottom: '0.35rem' }}>
+                                <WalletAddressLink address={transfer.from_address} short />
+                                <span aria-hidden="true"> → </span>
+                                <WalletAddressLink address={transfer.to_address} short />
                                 <Link
                                   className="height-link"
                                   to={`/transaction/${encodeURIComponent(deploy.deploy_id)}?tab=transfers`}
+                                  title="Open the transfer transaction"
                                 >
-                                  {truncateAddress(transfer.from_address)} → {truncateAddress(transfer.to_address)}
+                                  {' '}tx
                                 </Link>
                                 <span className="text-muted">
                                   {' '}

@@ -31,6 +31,7 @@ function show(path: string, transfers: { id: string; [key: string]: unknown }[] 
     cache: new InMemoryCache(),
     link: link ?? new ApolloLink(({ operationName }) => Observable.of({ data: operationName === 'AddressHistoryBounds'
       ? { newest: transfers.slice(0, 1).map(({ id }) => ({ id })), indexer_state: cursor === null ? [] : [{ value: cursor }] }
+      : operationName === 'GetAddressDeployments' ? { deployments: [] }
       : { transfers } })),
   });
   return render(<ApolloProvider client={client}><MemoryRouter initialEntries={[path]}>
@@ -208,6 +209,7 @@ function historySource(rows: HistoryRow[], height: () => string) {
   const boundsRead = jest.fn(() => ({ newest: [{ id: rows[rows.length - 1].id }], indexer_state: [{ value: height() }] }));
   const link = new ApolloLink(({ operationName, variables }) => {
     if (operationName === 'AddressHistoryBounds') return Observable.of({ data: boundsRead() });
+    if (operationName === 'GetAddressDeployments') return Observable.of({ data: { deployments: [] } });
     const visible = rows.filter(row => matches(row, variables.where)).sort((a, b) =>
       Number(b.block_number) - Number(a.block_number) || Number(BigInt(b.id) - BigInt(a.id)));
     return Observable.of({ data: { transfers: visible.slice(0, variables.limit) } });

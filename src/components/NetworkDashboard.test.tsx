@@ -44,6 +44,7 @@ jest.mock('framer-motion', () => {
 
 const bucket = (overrides: Record<string, string> = {}) => ({
   bucket_start: '2026-11-26T10:00:00Z',
+  bucket_end: '2026-11-26T10:10:00Z',
   avg_block_time_seconds: '3.5',
   avg_tps: '0.00194444444444444444',
   deployments_count: '74',
@@ -147,13 +148,64 @@ test('formats rates below four-decimal precision with an honest bound', () => {
   expect(formatMetric(0.00001)).toBe('< 0.0001');
 });
 
+test('requests the 30-day range', () => {
+  const variables: any[] = [];
+  (useQuery as jest.Mock).mockImplementation((query, options) => {
+    if (query.definitions?.[0]?.name?.value === 'GetStats') variables.push(options.variables);
+    return queryResult({ data: statsData(), loading: false });
+  });
+  renderPage();
+
+  fireEvent.click(screen.getByRole('button', { name: '30d' }));
+
+  expect(variables).toContainEqual({ hours: 720, divisions: 10 });
+});
+
+test('shows peak TPS and the metrics freshness', () => {
+  const now = Date.now();
+  (useQuery as jest.Mock).mockReturnValue(
+    queryResult({
+      data: statsData({
+        get_network_metrics: [
+          bucket({ avg_tps: '0.001', bucket_end: new Date(now - 60_000).toISOString() }),
+          bucket({
+            bucket_start: '2026-11-26T11:00:00Z',
+            avg_tps: '0.004',
+            bucket_end: new Date(now - 20_000).toISOString(),
+          }),
+        ],
+      }),
+      loading: false,
+    })
+  );
+  renderPage();
+
+  expect(screen.getByText('Peak TPS')).toBeInTheDocument();
+  expect(screen.getByText('0.004')).toBeInTheDocument();
+  expect(screen.getByText(/Metrics through/)).toBeInTheDocument();
+  expect(screen.queryByText(/pre-aggregation is stale/)).not.toBeInTheDocument();
+});
+
+test('marks a stale metrics pre-aggregation', () => {
+  const stale = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+  (useQuery as jest.Mock).mockReturnValue(
+    queryResult({
+      data: statsData({ get_network_metrics: [bucket({ bucket_end: stale })] }),
+      loading: false,
+    })
+  );
+  renderPage();
+
+  expect(screen.getByText(/pre-aggregation is stale/)).toBeInTheDocument();
+});
+
 test('shows skeletons while the first response loads', () => {
   (useQuery as jest.Mock).mockReturnValue(
     queryResult({ data: undefined, loading: true })
   );
   const { container } = renderPage();
 
-  expect(container.querySelectorAll('.skeleton--stat')).toHaveLength(5);
+  expect(container.querySelectorAll('.skeleton--stat')).toHaveLength(6);
   expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
 });
 

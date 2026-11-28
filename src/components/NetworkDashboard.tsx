@@ -6,7 +6,7 @@ import {
     formatTime,
 } from "../utils/calculateBlockTime";
 import { groupThousands } from "../utils/amounts";
-import { formatLocalTime, formatRelativeTime } from "../utils/time";
+import { formatLocalTime, formatRelativeTime, toMillis } from "../utils/time";
 import { useIndexerStatus } from "../hooks/useIndexerStatus";
 import {
     Activity,
@@ -61,6 +61,7 @@ const GET_STATS = gql`
             args: { p_range_hours: $hours, p_divisions: $divisions }
         ) {
             bucket_start
+            bucket_end
             avg_block_time_seconds
             avg_tps
             deployments_count
@@ -97,6 +98,7 @@ enum TimeRanges {
     SIX_HOURS = 6,
     ONE_DAY = 24,
     ONE_WEEK = 168,
+    THIRTY_DAYS = 720,
 }
 
 const timeValues: Record<TimeRanges, ITimeSet> = {
@@ -122,6 +124,12 @@ const timeValues: Record<TimeRanges, ITimeSet> = {
         value: TimeRanges.ONE_WEEK,
         label: "7d",
         divisions: 7,
+        formatter: formatDate,
+    },
+    [TimeRanges.THIRTY_DAYS]: {
+        value: TimeRanges.THIRTY_DAYS,
+        label: "30d",
+        divisions: 10,
         formatter: formatDate,
     },
 };
@@ -191,6 +199,11 @@ const NetworkDashboard: React.FC = () => {
     const statsUnavailable = Boolean(statsError) && !stats;
     const indexer = useIndexerStatus();
 
+    const metricsBuckets = stats?.get_network_metrics ?? [];
+    const metricsThrough = metricsBuckets[metricsBuckets.length - 1]?.bucket_end;
+    const metricsStale = Boolean(metricsThrough)
+        && Date.now() - toMillis(metricsThrough) > 30 * 60 * 1000;
+
     const keyMetrics = useMemo((): MetricCard[] => {
         const lastBlock = stats?.blocks[0] ?? {};
         const buckets = stats?.get_network_metrics ?? [];
@@ -206,6 +219,11 @@ const NetworkDashboard: React.FC = () => {
             0
         );
         const rangeTps = deploymentTotal / Math.max(timeRange.value * 3600, 1);
+        const peakBucket = buckets.reduce(
+            (peak: any, item: any) => Number(item.avg_tps) > Number(peak?.avg_tps ?? -1) ? item : peak,
+            buckets[0]
+        );
+        const peakTps = Number(peakBucket?.avg_tps ?? 0);
         const network = stats?.network_stats[0];
         const blockNumber = lastBlock.block_number;
         // Heights are Hasura bigints; format the string exactly instead of
@@ -276,6 +294,17 @@ const NetworkDashboard: React.FC = () => {
                 color: "#3b82f6",
                 description: `All deployments · ${transferTotal.toLocaleString("en-US")} transfers · ${formatMetric(rangeTps)} TPS`,
                 descriptionTitle: "A transaction is a deployment. This counts every deployment in the selected range, including transfers; TPS is the range average.",
+                loading: statsLoading,
+            },
+            {
+                title: "Peak TPS",
+                value: formatMetric(peakTps),
+                icon: <Gauge size={20} />,
+                color: "#3b82f6",
+                description: peakBucket?.bucket_end
+                    ? `Bucket ending ${formatLocalTime(peakBucket.bucket_end)}`
+                    : "No activity in this range",
+                descriptionTitle: "Highest bucket average in the selected range",
                 loading: statsLoading,
             },
             {
@@ -378,6 +407,19 @@ const NetworkDashboard: React.FC = () => {
                     </h1>
                     <p style={{ margin: 0, color: "#9ca3af" }}>
                         Real-time ASI Chain network monitoring and analytics
+                    </p>
+                    <p
+                        style={{
+                            margin: "0.35rem 0 0",
+                            color: metricsStale ? "#f59e0b" : "#6b7280",
+                            fontSize: "0.78rem",
+                        }}
+                        title="network_metrics_buckets is refreshed by the indexer. A value older than 30 minutes means the pre-aggregation is stale."
+                    >
+                        {metricsThrough
+                            ? `Metrics through ${formatLocalTime(metricsThrough)} (${formatRelativeTime(metricsThrough)})`
+                            : "Metrics freshness unavailable"}
+                        {metricsStale ? " · pre-aggregation is stale" : ""}
                     </p>
                 </div>
 
@@ -601,6 +643,7 @@ const NetworkDashboard: React.FC = () => {
                                     label={{
                                         value:
                                             timeRange.value === TimeRanges.ONE_WEEK
+                                                || timeRange.value === TimeRanges.THIRTY_DAYS
                                                 ? "Date"
                                                 : "Time",
                                         position: "insideBottomLeft",
@@ -686,6 +729,7 @@ const NetworkDashboard: React.FC = () => {
                                     label={{
                                         value:
                                             timeRange.value === TimeRanges.ONE_WEEK
+                                                || timeRange.value === TimeRanges.THIRTY_DAYS
                                                 ? "Date"
                                                 : "Time",
                                         position: "insideBottomLeft",

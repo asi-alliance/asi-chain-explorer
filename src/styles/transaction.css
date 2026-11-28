@@ -99,6 +99,25 @@
     line-height: 0;
 }
 
+.transaction-address {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.2rem;
+    color: var(--text-tertiary);
+    font-size: 0.8rem;
+}
+
+.transaction-address a {
+    color: var(--asi-pulse-blue);
+    text-decoration: none;
+}
+
+.transaction-address a:hover {
+    text-decoration: underline;
+}
+
 .deploy-fee__note {
     color: var(--text-tertiary);
     font-size: 11.5px;
