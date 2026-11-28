@@ -1,9 +1,9 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { AlertTriangle, ArrowLeft, CheckCircle2, RefreshCw, Wallet } from 'lucide-react';
 import { getPublicConfig } from '../runtimeConfig';
-import { compactDecimal, formatRaw, groupThousands, validateDecimals } from '../utils/amounts';
+import { compactDecimal, fixedDecimal, formatRaw, groupThousands, validateDecimals } from '../utils/amounts';
 import { isVaultAddress } from '../utils/addressPath';
 import { getBlockPath } from '../utils/blockPath';
 import { CURRENT_TOKEN } from '../utils/constants';
@@ -15,6 +15,7 @@ import '../styles/address.css';
 
 interface BalanceSnapshot {
   amount: string;
+  decimals: number;
   hash: string;
   height: number;
 }
@@ -81,10 +82,11 @@ function useAddressBalance(address: string, revision: number): BalanceState {
             !Number.isSafeInteger(row.block_number) || row.block_number < 0) {
           throw new Error('Malformed balance response');
         }
-        const amount = formatRaw(row.balance, validateDecimals(row.token_decimals));
+        const decimals = validateDecimals(row.token_decimals);
+        const amount = formatRaw(row.balance, decimals);
         if (!active) return;
         setState({
-          balance: { amount, hash: row.block_hash, height: row.block_number },
+          balance: { amount, decimals, hash: row.block_hash, height: row.block_number },
           error: '',
           loading: false,
           refreshing: false,
@@ -117,8 +119,13 @@ function useAddressBalance(address: string, revision: number): BalanceState {
 function AddressView({ address }: { address: string }) {
   const [direction, setDirection] = useState<Direction>('all');
   const [revision, setRevision] = useState(0);
+  const [expanded, setExpanded] = useState(false);
   const { balance, error, loading, refreshing, updatedAt } = useAddressBalance(address, revision);
   const busy = loading || refreshing;
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [address, revision]);
 
   // A browser may restore this document from its back/forward cache after the
   // balance was last read. Refresh it instead of showing a stale snapshot.
@@ -130,12 +137,11 @@ function AddressView({ address }: { address: string }) {
     return () => window.removeEventListener('pageshow', refreshAfterRestore);
   }, []);
 
-  const exactBalanceId = useId();
-  const exactBalanceText = balance ? groupThousands(balance.amount) : '';
-  const exactBalance = balance ? `${exactBalanceText} ${CURRENT_TOKEN}` : '';
   const compactBalance = balance ? compactDecimal(balance.amount) : '';
-  const truncated = balance ? compactBalance !== exactBalanceText : false;
-
+  const fullBalanceText = balance ? groupThousands(fixedDecimal(balance.amount, balance.decimals)) : '';
+  const fullBalance = balance ? `${fullBalanceText} ${CURRENT_TOKEN}` : '';
+  const copyBalance = balance ? fixedDecimal(balance.amount, balance.decimals) : '';
+  const visibleBalance = expanded ? fullBalance : `${compactBalance} ${CURRENT_TOKEN}`;
   return (
     <div className="address-page">
       <nav className="address-breadcrumb" aria-label="Breadcrumb">
@@ -181,14 +187,23 @@ function AddressView({ address }: { address: string }) {
           )}
           {balance ? (
             <div className="address-balance__value">
-              <span className={truncated ? 'address-precision' : undefined}
-                data-exact={truncated ? exactBalance : undefined}
-                aria-describedby={truncated ? exactBalanceId : undefined}
-                tabIndex={truncated ? 0 : undefined}>
-                {compactBalance} {CURRENT_TOKEN}
-              </span>
-              {truncated && (
-                <span id={exactBalanceId} className="address-sr">{exactBalance}</span>
+              <button
+                type="button"
+                className="address-balance__toggle"
+                onClick={() => setExpanded(value => !value)}
+                aria-expanded={expanded}
+                title={expanded ? 'Show compact balance' : 'Show full balance'}
+              >
+                {visibleBalance}
+              </button>
+              {expanded && (
+                <CopyButton
+                  dataToCopy={copyBalance}
+                  label="Copy exact balance"
+                  toastMessage="Balance copied"
+                  iconSize={15}
+                  className="address-balance__copy"
+                />
               )}
             </div>
           ) : loading ? (

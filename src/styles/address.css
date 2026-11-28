@@ -170,6 +170,10 @@
 }
 
 .address-balance__value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.75rem;
     margin: 0.55rem 0 0.65rem;
     font-size: clamp(1.8rem, 4.5vw, 2.6rem);
     font-weight: 700;
@@ -179,68 +183,59 @@
     overflow-wrap: anywhere;
 }
 
-/* The balance is cut to eight decimals; hover or focus reveals the exact value. */
-.asi-card.address-balance {
-    overflow: visible;
-}
-
-.address-precision {
-    position: relative;
-    display: inline-block;
-    cursor: help;
-    text-decoration: underline dotted var(--text-tertiary);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.18em;
-}
-
-.address-precision:hover,
-.address-precision:focus {
-    text-decoration-color: var(--asi-lime);
-}
-
-.address-precision::after {
-    content: attr(data-exact);
-    position: absolute;
-    left: 0;
-    bottom: calc(100% + 8px);
-    z-index: 20;
-    max-width: min(90vw, 560px);
-    padding: 6px 10px;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    background: var(--deep-space);
-    color: var(--off-white);
-    font-size: 0.82rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    line-height: 1.4;
-    white-space: nowrap;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(4px);
-    transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
-    pointer-events: none;
-}
-
-.address-precision:hover::after,
-.address-precision:focus::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-}
-
-/* Exact balance for screen readers; the visible text keeps the compact form. */
-.address-sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+/* Clicking the balance toggles the full token precision. */
+.address-balance__toggle {
+    max-width: 100%;
     padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
     border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.address-balance__toggle:hover {
+    color: var(--asi-lime);
+}
+
+.address-balance__toggle:focus-visible {
+    outline: 2px solid var(--asi-lime);
+    outline-offset: 4px;
+    border-radius: 3px;
+}
+
+.address-balance__copy {
+    position: static !important;
+    top: auto;
+    right: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    color: var(--text-secondary);
+    transform: none !important;
+}
+
+.address-balance__value .copy-container {
+    display: inline-flex;
+    align-self: center;
+}
+
+.address-balance__copy:hover {
+    border-color: var(--asi-lime);
+    color: var(--asi-lime);
+}
+
+.address-balance__copy:focus-visible {
+    outline: 2px solid var(--asi-lime);
+    outline-offset: 2px;
 }
 
 .address-foot {
