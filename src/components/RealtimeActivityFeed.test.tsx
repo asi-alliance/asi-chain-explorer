@@ -213,3 +213,55 @@ test('keeps cached rows and retries when some activity queries fail', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Retry live activity' }));
   expect(refetch).toHaveBeenCalledTimes(2);
 });
+test('requests up to ten rows from each activity stream', () => {
+  (useQuery as jest.Mock).mockReturnValue({ data: undefined, loading: false });
+  renderFeed({ compact: true });
+
+  const limits = (useQuery as jest.Mock).mock.calls.slice(-3).map(([, options]) => options.variables.limit);
+  expect(limits).toEqual([10, 10, 10]);
+});
+
+test('refreshes relative times without new activity data', () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+  try {
+    const blocksData = { blocks: [{
+      block_number: '1', block_hash: 'a'.repeat(64), proposer: 'p',
+      timestamp: String(Date.now()), deployment_count: 0,
+    }] };
+    const emptyResult = { data: undefined, loading: false };
+    (useQuery as jest.Mock).mockImplementation((query) => (
+      query === GET_LATEST_BLOCKS
+        ? { data: blocksData, loading: false }
+        : emptyResult
+    ));
+    renderFeed({ compact: true });
+
+    expect(screen.getByText('just now')).toBeInTheDocument();
+    act(() => { jest.advanceTimersByTime(25_000); });
+    expect(screen.getByText('a minute ago')).toBeInTheDocument();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('pauses polling while the tab is hidden and resumes when visible', () => {
+  const visibility = jest.spyOn(document, 'visibilityState', 'get');
+  try {
+    visibility.mockReturnValue('visible');
+    (useQuery as jest.Mock).mockReturnValue({ data: undefined, loading: false });
+    renderFeed({ compact: true });
+    const intervals = () => (useQuery as jest.Mock).mock.calls.slice(-3).map(([, options]) => options.pollInterval);
+    expect(intervals()).toEqual([3000, 3000, 3000]);
+
+    visibility.mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(intervals()).toEqual([0, 0, 0]);
+
+    visibility.mockReturnValue('visible');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(intervals()).toEqual([3000, 3000, 3000]);
+  } finally {
+    visibility.mockRestore();
+  }
+});

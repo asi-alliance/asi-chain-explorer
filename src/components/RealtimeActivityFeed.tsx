@@ -6,6 +6,12 @@ import { useQuery } from '@apollo/client';
 import { GET_LATEST_BLOCKS, GET_LATEST_TRANSFERS, GET_LATEST_DEPLOYMENTS } from '../graphql/queries';
 import { CURRENT_TOKEN } from '../utils/constants';
 import { getBlockPath } from '../utils/blockPath';
+import { useNow } from '../hooks/useNow';
+import { usePageVisible } from '../hooks/usePageVisible';
+
+const ACTIVITY_QUERY_LIMIT = 10;
+const ACTIVITY_POLL_MS = 3000;
+const NOW_REFRESH_MS = 10_000;
 
 interface ActivityBlock {
   block_number: string | number;
@@ -69,7 +75,7 @@ function ActivitySkeleton() {
   );
 }
 
-function ActivityRow({ activity, compact }: { activity: ActivityItem; compact: boolean }) {
+function ActivityRow({ activity, compact, now }: { activity: ActivityItem; compact: boolean; now: number }) {
   return (
     <li className={`live-activity__row${compact ? ' live-activity__row--compact' : ''}`}>
       <span
@@ -98,7 +104,7 @@ function ActivityRow({ activity, compact }: { activity: ActivityItem; compact: b
           <Clock size={compact ? 10 : 12} aria-hidden="true" />
           <span title={formatLocalTime(activity.timestamp)}>
             {activity.timestamp && !isNaN(activity.timestamp)
-              ? formatRelativeTime(activity.timestamp)
+              ? formatRelativeTime(activity.timestamp, now)
               : 'just now'}
           </span>
           {!compact && (
@@ -116,12 +122,15 @@ function ActivityRow({ activity, compact }: { activity: ActivityItem; compact: b
 }
 
 const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
-  maxItems = 50,
+  maxItems = 30,
   showConnectionStatus = true,
   compact = false,
   height = '400px'
 }) => {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const now = useNow(NOW_REFRESH_MS);
+  const visible = usePageVisible();
+  const pollInterval = visible ? ACTIVITY_POLL_MS : 0;
 
   // Fetch real-time data using GraphQL queries with polling
   const {
@@ -130,8 +139,8 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
     error: blocksError,
     refetch: refetchBlocks,
   } = useQuery<{ blocks: ActivityBlock[] }>(GET_LATEST_BLOCKS, {
-    variables: { limit: 5 },
-    pollInterval: 3000, // Poll every 3 seconds
+    variables: { limit: ACTIVITY_QUERY_LIMIT },
+    pollInterval,
   });
 
   const {
@@ -140,8 +149,8 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
     error: transfersError,
     refetch: refetchTransfers,
   } = useQuery<{ transfers: ActivityTransfer[] }>(GET_LATEST_TRANSFERS, {
-    variables: { limit: 5 },
-    pollInterval: 3000,
+    variables: { limit: ACTIVITY_QUERY_LIMIT },
+    pollInterval,
   });
 
   const {
@@ -150,8 +159,8 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
     error: deploymentsError,
     refetch: refetchDeployments,
   } = useQuery<{ deployments: ActivityDeployment[] }>(GET_LATEST_DEPLOYMENTS, {
-    variables: { limit: 5 },
-    pollInterval: 3000,
+    variables: { limit: ACTIVITY_QUERY_LIMIT },
+    pollInterval,
   });
 
   // Memoize the fallbacks: a new [] on every render re-ran the effect below in a loop.
@@ -185,7 +194,7 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
 
     // Add latest blocks. A DAG height can contain several sibling blocks, so
     // the hash, not the height, identifies the activity row.
-    blocks.slice(0, 5).forEach(block => {
+    blocks.slice(0, ACTIVITY_QUERY_LIMIT).forEach(block => {
       const hash = block.block_hash ? String(block.block_hash) : '';
       newActivities.push({
         id: `block-${hash || block.block_number}`,
@@ -201,7 +210,7 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
     });
 
     // Add latest transfers
-    transfers.slice(0, 5).forEach(transfer => {
+    transfers.slice(0, ACTIVITY_QUERY_LIMIT).forEach(transfer => {
       const deployId = transfer.deploy_id ? String(transfer.deploy_id) : '';
       newActivities.push({
         id: `transfer-${transfer.id}`,
@@ -219,7 +228,7 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
     // Add latest deployments. A transfer is itself a deployment; the transfer
     // stream already renders it with amount and parties, so skip the generic
     // deployment row for those deploys.
-    deployments.slice(0, 5).forEach(deployment => {
+    deployments.slice(0, ACTIVITY_QUERY_LIMIT).forEach(deployment => {
       if (deployment.transfers && deployment.transfers.length > 0) return;
       newActivities.push({
         id: `deployment-${deployment.deploy_id}`,
@@ -312,7 +321,7 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         {activities.length > 0 && (
           <ul className="live-activity__list">
             {activities.map(activity => (
-              <ActivityRow key={activity.id} activity={activity} compact={compact} />
+              <ActivityRow key={activity.id} activity={activity} compact={compact} now={now} />
             ))}
           </ul>
         )}
