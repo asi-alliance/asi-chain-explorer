@@ -203,6 +203,12 @@ Tracked in
   `Transactions (1d/6h/7d/1h)`, showing the transfer subset and the range
   average TPS. The performance chart states that TPS counts every deployment;
   tiny rates use `< 0.0001` instead of the misleading `< 0.01`.
+- Statistics polling slows to 10s, 30s and 60s for 1d, 7d and 30d, and pauses
+  while the tab is hidden.
+- Live Activity groups DAG siblings at one height into a single `Height #...`
+  row that links to the height overview.
+- Transaction, address-deployment, address-transfer and validator-history
+  failures show an explicit Retry instead of an empty list or a bare error.
 - Transaction detail and transaction-list tabs replace the history entry, so
   Back returns to the previous page instead of walking through tab states.
 - Transaction tabs expose `tablist`, `tab` and `tabpanel` roles with
@@ -213,9 +219,10 @@ Tracked in
   the compact proposer and its copy action, tab history, the statistics total
   and 30-day/peak/freshness behavior, address deployment links and Load more,
   deployer-address search in every deploy tab, height Load more, live connection
-  states, the Live Activity Retry state, linked pending/native addresses and
-  keyboard tab navigation; the image contract test covers the default, override
-  and invalid address upstream; the suite has 449 tests in 40 suites.
+  states, the Live Activity Retry state and height grouping, linked pending/native
+  addresses, unified error/Retry states and keyboard tab navigation; the image
+  contract test covers the default, override and invalid address upstream; the
+  suite has 453 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
@@ -234,10 +241,9 @@ them where deployed and keeps its capped fallback on older schemas:
 
 - [Explorer #80](https://github.com/asi-alliance/asi-chain-explorer/issues/80):
   evaluate GraphQL subscriptions for the remaining polling pages. Live Activity
-  already has explicit error/Retry, timer-based ages and a hidden-tab polling
-  pause; the remaining feed work is the "N new" buffer while the list is read.
-- Live Activity DAG grouping: a busy height can fill all block slots with
-  siblings; group rows by height or order blocks by timestamp.
+  already has explicit error/Retry, timer-based ages, hidden-tab pause and DAG
+  height grouping; the remaining feed work is the "N new" buffer while the list
+  is read.
 - Optional `/activity` page with URL-backed All/Blocks/Transfers/Deploys
   filters and a longer virtualized history; the home card becomes a preview.
 - [Explorer #85](https://github.com/asi-alliance/asi-chain-explorer/issues/85):
@@ -247,15 +253,12 @@ them where deployed and keeps its capped fallback on older schemas:
 - Address page: add labels for known validators, the faucet and bridge
   contracts. Remaining text-only addresses are activity/search descriptions
   where the whole row is already a link, not table cells.
-- Statistics: monitor metrics-bucket retention and backfill, and consider a
-  slower or visibility-paused poll for the 30d range. Also make the block-time
-  definition explicit: Home averages recent blocks, while the Statistics card
-  uses the per-height metric.
+- Statistics: monitor metrics-bucket retention and backfill, and make the
+  block-time definition explicit: Home averages recent blocks, while the
+  Statistics card uses the per-height metric.
 - Header `ConnectionStatus` is still fixed to `connected`; wire it to the real
   query/subscription state or remove the indicator.
-- Unified error/Retry for the transaction list, address deployments and
-  transfers, and validator history, matching the pages that already have it.
 - Block Details still repeats Proposer, Time and Status from the summary cards;
   remove those rows once their copy and detailed timestamp needs are covered.
 - Accessibility: desktop keyboard/focus audit beyond the tab sets, including
-  the unified error/Retry actions.
+  the new retry controls.
