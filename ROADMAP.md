@@ -179,6 +179,14 @@ Tracked in
   than 30 minutes old.
 - Home overview cards link to the latest height, validators and statistics
   views, with a hover/focus treatment and an arrow.
+- Transaction search accepts vault addresses through `deployer_address` and is
+  stored in `?q=`, so the search survives a refresh and can be shared.
+- Live Activity and Recent Blocks labels reflect connecting, live, paused or
+  offline instead of a fixed green "Live".
+- Height siblings and transactions page 100 and 50 at a time with Load more and
+  exact aggregate totals; the Block Details proposer is compact with a copy
+  action.
+- Contract deployments on the address page show the exact total and Load more.
 - Statistics replaces "Transactions/sec" with the selected-range total,
   `Transactions (1d/6h/7d/1h)`, showing the transfer subset and the range
   average TPS. The performance chart states that TPS counts every deployment;
@@ -189,9 +197,9 @@ Tracked in
   transaction-list tabs is removed; the tab labels carry the counts.
 - Regression tests cover activity links and dedupe, DAG height transactions,
   the proposer link, tab history, the statistics total and 30-day/peak/freshness
-  behavior, and address deployment links; the image contract test covers the
-  default, override and invalid address upstream; the suite has 429 tests in
-  40 suites.
+  behavior, address deployment links, address search, height and address Load
+  more, and live connection states; the image contract test covers the default,
+  override and invalid address upstream; the suite has 437 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
@@ -211,8 +219,8 @@ them where deployed and keeps its capped fallback on older schemas:
 - [Explorer #80](https://github.com/asi-alliance/asi-chain-explorer/issues/80):
   move the remaining polling pages, including Live Activity's three queries, to
   GraphQL subscriptions. Replace the empty feed on a failed query with an
-  explicit error and Retry, make the "Live" indicator reflect the connection,
-  and buffer new rows behind an "N new" action while the list is being read.
+  explicit error and Retry, and buffer new rows behind an "N new" action while
+  the list is being read.
 - Live Activity DAG grouping: a busy height can fill all five block slots with
   siblings; group rows by height or order blocks by timestamp.
 - Optional `/activity` page with URL-backed All/Blocks/Transfers/Deploys
@@ -221,9 +229,6 @@ them where deployed and keeps its capped fallback on older schemas:
   explain the earliest possible proposal height on pending deploy details. The
   long pending-list explainer stays removed; this is a separate, factual note
   on the detail page.
-- Block page: paginate the aggregated height transactions beyond the current
-  50-row cap and the sibling list beyond 100; keep the full proposer key behind
-  a copy action in Block Details.
 - Address page: add labels for known validators, the faucet and bridge
   contracts, and link addresses from the remaining text-only rows.
 - Statistics: add a per-bucket deployment/transfer breakdown and monitor
