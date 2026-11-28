@@ -107,6 +107,7 @@ const SEARCH_TRANSACTIONS = gql`
                     {
                         _or: [
                             { deployer: { _ilike: $query } }
+                            { deployer_address: { _ilike: $query } }
                             { deploy_id: { _ilike: $query } }
                             { block_hash: { _ilike: $query } }
                         ]

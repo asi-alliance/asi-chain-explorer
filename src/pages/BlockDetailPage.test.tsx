@@ -498,3 +498,15 @@ test('loads more transactions and shows the real deployment total', async () => 
   expect(await screen.findByText('Showing 51 of 51 deployments.')).toBeInTheDocument();
   expect(screen.getAllByRole('link', { name: 'Deployment' })).toHaveLength(51);
 });
+
+test('copies the full proposer key from Block Details', async () => {
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  mockToastSuccess.mockClear();
+  renderBlockWithDeployments([]);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy proposer' }));
+
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(blocks[0].proposer));
+  expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+});

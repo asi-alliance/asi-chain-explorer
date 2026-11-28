@@ -114,7 +114,9 @@ test('restores a transaction search from the URL', () => {
 
   expect(screen.getByPlaceholderText('Search by ID, address, or block hash...')).toHaveValue('1111abc');
   const searchDocument = (useLazyQuery as jest.Mock).mock.calls[0][0];
-  expect(JSON.stringify(searchDocument)).toContain('deployer_address');
+  const serialized = JSON.stringify(searchDocument);
+  expect(serialized).toContain('deployer_address');
+  expect(serialized.slice(serialized.indexOf('contract_deployments'))).toContain('deployer_address');
 });
 
 test('keeps list tab switches out of browser history', () => {
