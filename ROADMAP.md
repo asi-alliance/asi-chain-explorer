@@ -1,8 +1,8 @@
 # Explorer roadmap
 
-Current focus: PR #84 carries the frontend polish tracked in
+Current focus: PR #86 carries the layout, Live Activity, block-page and tab fixes on top of the PR #84 polish tracked in
 [asi-chain-explorer#83](https://github.com/asi-alliance/asi-chain-explorer/issues/83).
-This file records what PR #79 and PR #84 ship and what remains; indexer health is now part of the Statistics dashboard.
+This file records what PR #79, PR #84 and PR #86 ship and what remains; indexer health is now part of the Statistics dashboard.
 backend-dependent scope lives in
 [asi-chain-indexer#66](https://github.com/asi-alliance/asi-chain-indexer/issues/66).
 
@@ -146,6 +146,35 @@ Tracked in
 - [x] CI uses `actions/checkout@v7` and `actions/setup-node@v7`; the suite has
       417 tests in 39 suites.
 
+## Shipped in PR #86
+
+- The content container is 1440px. Overview cards occupy one full-width row;
+  at 1400px and wider Live Activity sits in a sticky rail beside Recent Blocks,
+  and below 1400px it stays above the blocks.
+- Every Live Activity row is a real link: a block opens its exact DAG sibling,
+  a transfer opens the transaction transfers tab, and a deployment opens the
+  transaction page. Rows use a stretched title link and a visible focus ring.
+- Live Activity does not repeat a transfer as both "Transfer" and
+  "New Deployment"; a deploy that emitted transfers is represented once with
+  the transfer amount and parties.
+- The DAG height overview lists transactions from every visible sibling block
+  and links each transaction and its source block.
+- A specific sibling block with no deployments explains that it is one of N
+  siblings and links to the height overview.
+- The block summary proposer is a compact 8+8 key with the full key in the
+  title and an accessible link to the validators page.
+- Statistics replaces "Transactions/sec" with the selected-range total,
+  `Transactions (1d/6h/7d/1h)`, showing the transfer subset and the range
+  average TPS. The performance chart states that TPS counts every deployment;
+  tiny rates use `< 0.0001` instead of the misleading `< 0.01`.
+- Transaction detail and transaction-list tabs replace the history entry, so
+  Back returns to the previous page instead of walking through tab states.
+- The redundant "N deploys: X contract + Y with transfers" summary above the
+  transaction-list tabs is removed; the tab labels carry the counts.
+- Regression tests cover activity links and dedupe, DAG height transactions,
+  the proposer link, tab history and the statistics total; the suite has
+  424 tests in 39 suites.
+
 ## Blocked by the indexer / Hasura
 
 Tracked in
@@ -161,9 +190,26 @@ them where deployed and keeps its capped fallback on older schemas:
 
 ## Next
 
+- [Explorer #80](https://github.com/asi-alliance/asi-chain-explorer/issues/80):
+  move the remaining polling pages, including Live Activity's three queries, to
+  GraphQL subscriptions. Replace the empty feed on a failed query with an
+  explicit error and Retry, make the "Live" indicator reflect the connection,
+  and buffer new rows behind an "N new" action while the list is being read.
+- Live Activity DAG grouping: a busy height can fill all five block slots with
+  siblings; group rows by height or order blocks by timestamp.
+- Optional `/activity` page with URL-backed All/Blocks/Transfers/Deploys
+  filters and a longer virtualized history; the home card becomes a preview.
 - [Explorer #85](https://github.com/asi-alliance/asi-chain-explorer/issues/85):
   explain the earliest possible proposal height on pending deploy details. The
   long pending-list explainer stays removed; this is a separate, factual note
   on the detail page.
-- [Explorer #80](https://github.com/asi-alliance/asi-chain-explorer/issues/80):
-  move the remaining polling pages to GraphQL subscriptions.
+- Block page: link parent and child hashes, link deployer and transfer
+  addresses through `WalletAddressLink`, and paginate the aggregated height
+  transactions beyond the current 50-row cap.
+- Address page: add the address's contract deployments alongside transfer
+  history, link addresses from block rows, and add labels for known validators,
+  the faucet and bridge contracts.
+- Statistics: add a 30-day range and a clearly labelled peak TPS for reports;
+  show the metrics-bucket freshness so a stale pre-aggregation is visible.
+- Accessibility: use the tab/tablist roles for transaction and list tabs, and
+  check keyboard focus order in the browser.
