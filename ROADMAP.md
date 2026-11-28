@@ -183,11 +183,14 @@ Tracked in
 - Transaction search accepts vault addresses through `deployer_address` and is
   stored in `?q=`, so the search survives a refresh and can be shared.
 - Live Activity and Recent Blocks labels reflect connecting, live, paused or
-  offline instead of a fixed green "Live".
+  offline instead of a fixed green "Live"; a failed feed shows an explicit
+  unavailable state with Retry.
 - Height siblings and transactions page 100 and 50 at a time with Load more and
   exact aggregate totals; the Block Details proposer is compact with a copy
   action.
 - Contract deployments on the address page show the exact total and Load more.
+- Pending deploy details and list rows, plus native transfer lifecycle From/To
+  cells, link vault addresses to `/address/{address}`.
 - The home block table and Live Activity use a light `GET_LATEST_BLOCKS`
   without nested deployments; the latest transfer and deployment feeds select
   only rendered fields. The block detail page keeps its deployments.
@@ -205,8 +208,9 @@ Tracked in
   the compact proposer and its copy action, tab history, the statistics total
   and 30-day/peak/freshness behavior, address deployment links and Load more,
   deployer-address search in every deploy tab, height Load more, live connection
-  states and keyboard tab navigation; the image contract test covers the default,
-  override and invalid address upstream; the suite has 441 tests in 40 suites.
+  states, the Live Activity Retry state, linked pending/native addresses and
+  keyboard tab navigation; the image contract test covers the default, override
+  and invalid address upstream; the suite has 443 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
