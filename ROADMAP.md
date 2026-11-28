@@ -177,6 +177,8 @@ Tracked in
 - Statistics adds a 30-day range, Peak TPS for the highest bucket, and a
   metrics freshness line that warns when `network_metrics_buckets` is more
   than 30 minutes old.
+- Home overview cards link to the latest height, validators and statistics
+  views, with a hover/focus treatment and an arrow.
 - Statistics replaces "Transactions/sec" with the selected-range total,
   `Transactions (1d/6h/7d/1h)`, showing the transfer subset and the range
   average TPS. The performance chart states that TPS counts every deployment;
