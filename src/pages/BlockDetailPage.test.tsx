@@ -510,3 +510,15 @@ test('copies the full proposer key from Block Details', async () => {
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(blocks[0].proposer));
   expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
 });
+
+test('keeps the height copy on the summary card without repeating the row', async () => {
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  renderBlockWithDeployments([]);
+
+  const details = (await screen.findByRole('heading', { name: 'Block Details' })).closest('section') as HTMLElement;
+  expect(within(details).queryByText('Height')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Copy height' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(String(blocks[0].block_number)));
+});

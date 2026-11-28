@@ -591,11 +591,14 @@ const BlockDetailPage: React.FC = () => {
       <div className="summary-grid mb-3">
         <div className="asi-card glass">
           <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Height</p>
-          <h3 className="text-success" style={{ margin: 0 }}>
-            <Link to={getBlockPath(null, block.block_number)}>
-              {block.block_number.toLocaleString()}
-            </Link>
-          </h3>
+          <div className="detail-copy-row">
+            <h3 className="text-success" style={{ margin: 0 }}>
+              <Link to={getBlockPath(null, block.block_number)}>
+                {block.block_number.toLocaleString()}
+              </Link>
+            </h3>
+            <CopyButton dataToCopy={String(block.block_number)} label="Copy height" iconSize={13} />
+          </div>
         </div>
         <div className="asi-card glass block-proposer-card">
           <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Proposer</p>
@@ -653,12 +656,6 @@ const BlockDetailPage: React.FC = () => {
           gap: 'var(--spacing-sm) var(--spacing-lg)',
           margin: 0 
         }}>
-          <dt>Height</dt>
-          <dd className="block-number detail-copy-row">
-            <Link to={getBlockPath(null, block.block_number)}>{block.block_number.toLocaleString()}</Link>
-            <CopyButton dataToCopy={String(block.block_number)} label="Copy height" iconSize={13} />
-          </dd>
-          
           <dt>Block Hash</dt>
           <dd className="mono detail-copy-row">
             <span className="detail-hash">{block.block_hash}</span>
