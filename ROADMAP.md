@@ -190,7 +190,10 @@ Tracked in
   relative ages fresh with `useNow`, and pauses polling in a hidden tab.
 - Height siblings and transactions page 100 and 50 at a time with Load more and
   exact aggregate totals; the Block Details proposer is compact with a copy
-  action.
+  action. Deployment pages advance the offset with a deploy-ID tie-breaker
+  instead of growing the first request.
+- Address contract deployments use the same next-page offset and append only
+  unseen deploy IDs.
 - The block summary keeps the height copy action; Block Details no longer
   repeats Height, so the same value is not shown twice.
 - Contract deployments on the address page show the exact total and Load more.
@@ -204,7 +207,10 @@ Tracked in
   average TPS. The performance chart states that TPS counts every deployment;
   tiny rates use `< 0.0001` instead of the misleading `< 0.01`.
 - Statistics polling slows to 10s, 30s and 60s for 1d, 7d and 30d, and pauses
-  while the tab is hidden.
+  while the tab is hidden. A range whose first active bucket starts late is
+  labelled `Transactions (…, partial)` and shows the first covered time.
+- Live Activity filters transfer deployments before its ten-row limit and shows
+  `Updates paused` when a successful Home search stops block polling.
 - Live Activity groups DAG siblings at one height into a single `Height #...`
   row that links to the height overview.
 - Transaction, address-deployment, address-transfer and validator-history
@@ -220,9 +226,10 @@ Tracked in
   and 30-day/peak/freshness behavior, address deployment links and Load more,
   deployer-address search in every deploy tab, height Load more, live connection
   states, the Live Activity Retry state and height grouping, linked pending/native
-  addresses, unified error/Retry states and keyboard tab navigation; the image
-  contract test covers the default, override and invalid address upstream; the
-  suite has 453 tests in 40 suites.
+  addresses, unified error/Retry states, offset pagination, partial metrics
+  coverage and keyboard tab navigation; the image contract test covers the
+  default, override and invalid address upstream; the suite has 456 tests in 40
+  suites.
 
 ## Blocked by the indexer / Hasura
 
