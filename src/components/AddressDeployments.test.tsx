@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
 import AddressDeployments, { GET_ADDRESS_DEPLOYMENTS } from './AddressDeployments';
@@ -51,7 +51,7 @@ test('lists contract deployments for the address and links them', () => {
   );
 });
 
-test('shows the exact contract-deployment total and loads more rows', () => {
+test('shows the exact contract-deployment total and loads the next page', async () => {
   const all = Array.from({ length: 51 }, (_, index) => ({
     deploy_id: `${String(index).padStart(3, '0')}${'b'.repeat(127)}`,
     deployment_type: 'smart_contract',
@@ -60,13 +60,20 @@ test('shows the exact contract-deployment total and loads more rows', () => {
     errored: false,
     status: 'included',
   }));
-  (useQuery as jest.Mock).mockImplementation((_query, options: any) => ({
-    data: {
-      deployments: all.slice(0, options.variables.limit),
-      deployments_aggregate: { aggregate: { count: all.length } },
-    },
-    loading: false,
-  }));
+  const pages = new Map<number, { data: any; loading: boolean }>();
+  (useQuery as jest.Mock).mockImplementation((_query, options: any) => {
+    const offset = options.variables.offset;
+    if (!pages.has(offset)) {
+      pages.set(offset, {
+        data: {
+          deployments: all.slice(offset, offset + options.variables.limit),
+          deployments_aggregate: { aggregate: { count: all.length } },
+        },
+        loading: false,
+      });
+    }
+    return pages.get(offset);
+  });
 
   render(
     <MemoryRouter>
@@ -77,10 +84,10 @@ test('shows the exact contract-deployment total and loads more rows', () => {
   expect(screen.getByText('Showing 50 of 51 contract deployments.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
-  expect(screen.getByText('Showing 51 of 51 contract deployments.')).toBeInTheDocument();
+  expect(await screen.findByText('Showing 51 of 51 contract deployments.')).toBeInTheDocument();
   expect(useQuery).toHaveBeenLastCalledWith(
     GET_ADDRESS_DEPLOYMENTS,
-    expect.objectContaining({ variables: { address, limit: 100, offset: 0 } })
+    expect.objectContaining({ variables: { address, limit: 50, offset: 50 } })
   );
 });
 test('shows a retry action when contract deployments fail', () => {
@@ -102,3 +109,4 @@ test('shows a retry action when contract deployments fail', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(refetch).toHaveBeenCalledTimes(1);
 });
+

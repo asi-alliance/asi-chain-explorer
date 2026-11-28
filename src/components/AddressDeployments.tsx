@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { gql, useQuery } from '@apollo/client';
 import { AlertTriangle, ArrowUpRight, Inbox } from 'lucide-react';
@@ -12,7 +12,7 @@ export const GET_ADDRESS_DEPLOYMENTS = gql`
         deployer_address: { _eq: $address }
         _not: { transfers: {} }
       }
-      order_by: { timestamp: desc }
+      order_by: [{ timestamp: desc }, { deploy_id: desc }]
       limit: $limit
       offset: $offset
     ) {
@@ -52,16 +52,44 @@ const typeLabel = (value?: string) => value
   : 'Deployment';
 
 export default function AddressDeployments({ address }: { address: string }) {
-  const [limit, setLimit] = useState(LIMIT);
+  const [offset, setOffset] = useState(0);
+  const [rows, setRows] = useState<AddressDeployment[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestedOffset = useRef(0);
   const { data, loading, error, refetch } = useQuery<{
     deployments: AddressDeployment[];
     deployments_aggregate?: { aggregate?: { count?: number } };
   }>(
     GET_ADDRESS_DEPLOYMENTS,
-    { variables: { address, limit, offset: 0 }, fetchPolicy: 'no-cache' }
+    { variables: { address, limit: LIMIT, offset }, fetchPolicy: 'no-cache' }
   );
-  const rows = data?.deployments ?? [];
+
+  useEffect(() => {
+    if (!data?.deployments) return;
+    setRows(previous => {
+      if (requestedOffset.current === 0) return data.deployments;
+      const seen = new Set(previous.map(row => row.deploy_id));
+      return [...previous, ...data.deployments.filter(row => !seen.has(row.deploy_id))];
+    });
+    setLoadingMore(false);
+  }, [data]);
+
   const total = data?.deployments_aggregate?.aggregate?.count ?? rows.length;
+
+  const loadMore = () => {
+    if (loadingMore || rows.length >= total) return;
+    requestedOffset.current = rows.length;
+    setOffset(rows.length);
+    setLoadingMore(true);
+  };
+
+  const retry = () => {
+    requestedOffset.current = 0;
+    setOffset(0);
+    setRows([]);
+    setLoadingMore(false);
+    void refetch({ address, limit: LIMIT, offset: 0 });
+  };
 
   return (
     <section className="asi-card address-history address-deployments" aria-labelledby="address-deployments-heading">
@@ -72,7 +100,7 @@ export default function AddressDeployments({ address }: { address: string }) {
         </div>
       </div>
 
-      {loading ? (
+      {loading && rows.length === 0 ? (
         <p className="address-loading" role="status">
           <span className="loading" aria-hidden="true" /> Loading contract deployments:
         </p>
@@ -81,7 +109,7 @@ export default function AddressDeployments({ address }: { address: string }) {
           <AlertTriangle size={16} aria-hidden="true" />
           <span>Contract deployments are unavailable.</span>
           <button type="button" className="btn btn-secondary address-retry"
-            onClick={() => void refetch()}>Retry</button>
+            onClick={retry}>Retry</button>
         </div>
       ) : rows.length ? (
         <>
@@ -129,9 +157,10 @@ export default function AddressDeployments({ address }: { address: string }) {
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setLimit(value => value + LIMIT)}
+                onClick={loadMore}
+                disabled={loadingMore}
               >
-                Load more
+                {loadingMore ? 'Loading…' : 'Load more'}
               </button>
             )}
           </div>

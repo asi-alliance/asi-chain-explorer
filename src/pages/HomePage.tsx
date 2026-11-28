@@ -242,7 +242,9 @@ const HomePage: React.FC = () => {
             ? { label: "Updates paused", color: "var(--warning-orange)" }
             : blocksLoading && !blocksQueryData
                 ? { label: "Connecting…", color: "var(--text-tertiary)" }
-                : { label: "Live Updates", color: "var(--asi-lime)" };
+                : isSearching
+                    ? { label: "Updates paused", color: "var(--warning-orange)" }
+                    : { label: "Live Updates", color: "var(--asi-lime)" };
 
     const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter") {

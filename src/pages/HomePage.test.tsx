@@ -190,3 +190,13 @@ test('labels the block status legend instead of relying on colour', () => {
   expect(within(legend).getByText('Confirmed')).toBeInTheDocument();
   expect(within(legend).getByText('Unfinalized')).toBeInTheDocument();
 });
+test('shows paused updates for a successful block search', () => {
+  render(
+    <MemoryRouter initialEntries={['/?q=123']}>
+      <HomePage />
+    </MemoryRouter>
+  );
+
+  expect(screen.getByText('Updates paused')).toBeInTheDocument();
+  expect(screen.queryByText('Live Updates')).not.toBeInTheDocument();
+});

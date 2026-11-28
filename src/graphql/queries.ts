@@ -232,7 +232,7 @@ export const GET_HEIGHT_DEPLOYMENTS = gql`
   query GetHeightDeployments($where: deployments_bool_exp!, $limit: Int!, $offset: Int!) {
     deployments(
       where: $where
-      order_by: { timestamp: desc }
+      order_by: [{ timestamp: desc }, { deploy_id: desc }]
       limit: $limit
       offset: $offset
     ) {
@@ -296,6 +296,7 @@ export const GET_LATEST_TRANSFERS = gql`
 export const GET_LATEST_DEPLOYMENTS = gql`
   query GetLatestDeployments($limit: Int = 5) {
     deployments(
+      where: { _not: { transfers: {} } }
       limit: $limit
       order_by: { timestamp: desc }
     ) {

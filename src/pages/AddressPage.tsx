@@ -238,7 +238,7 @@ function AddressView({ address }: { address: string }) {
       <AddressTransferHistory key={`history-${revision}`} address={address} balanceHeight={balance?.height}
         direction={direction} onDirectionChange={setDirection} />
 
-      <AddressDeployments key={`deployments-${revision}`} address={address} />
+      <AddressDeployments key={`deployments-${address}-${revision}`} address={address} />
     </div>
   );
 }

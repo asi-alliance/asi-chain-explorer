@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
 import { AlertTriangle, ArrowRightLeft, ChevronRight, RefreshCw, Zap } from 'lucide-react';
@@ -61,7 +61,9 @@ const BlockDetailPage: React.FC = () => {
   const routeHeight = height ?? blockNumber;
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [deploymentLimit, setDeploymentLimit] = useState(50);
+  const [deploymentOffset, setDeploymentOffset] = useState(0);
+  const [heightDeployments, setHeightDeployments] = useState<Deployment[]>([]);
+  const requestedDeploymentOffset = useRef(0);
   const statusFilter = searchParams.get('status') === 'finalized'
     ? 'finalized'
     : searchParams.get('status') === 'unfinalized' ? 'unfinalized' : 'all';
@@ -111,9 +113,25 @@ const BlockDetailPage: React.FC = () => {
     errorPolicy: 'ignore',
   });
   const heightDeploymentsResult = useQuery<{ deployments: Deployment[] }>(GET_HEIGHT_DEPLOYMENTS, {
-    variables: { where: deploymentFilter, limit: deploymentLimit, offset: 0 },
+    variables: { where: deploymentFilter, limit: 50, offset: deploymentOffset },
     skip: !routeHeight || Boolean(blockHash),
   });
+
+  useEffect(() => {
+    const page = heightDeploymentsResult.data?.deployments;
+    if (!page) return;
+    setHeightDeployments(previous => {
+      if (requestedDeploymentOffset.current === 0) return page;
+      const seen = new Set(previous.map((deployment) => deployment.deploy_id));
+      return [...previous, ...page.filter((deployment) => !seen.has(deployment.deploy_id))];
+    });
+  }, [heightDeploymentsResult.data]);
+
+  useEffect(() => {
+    requestedDeploymentOffset.current = 0;
+    setDeploymentOffset(0);
+    setHeightDeployments([]);
+  }, [countHeight, statusFilter]);
 
   const activeResult = blockHash ? hashResult : heightResult;
   const { data, loading, error } = activeResult;
@@ -298,7 +316,6 @@ const BlockDetailPage: React.FC = () => {
         ? formatDate(latestTimestamp)
         : `${formatDate(earliestTimestamp)} – ${formatDate(latestTimestamp)}`;
 
-    const heightDeployments = heightDeploymentsResult.data?.deployments ?? [];
     const hasExactHeightTotal = heightCountsResult.data?.height_total?.aggregate?.count !== undefined;
     const filteredTotal = statusFilter === 'finalized'
       ? finalizedTotal
@@ -331,7 +348,9 @@ const BlockDetailPage: React.FC = () => {
     };
 
     const loadMoreDeployments = () => {
-      setDeploymentLimit(value => value + 50);
+      if (heightDeploymentsResult.loading || heightDeployments.length >= deploymentTotal) return;
+      requestedDeploymentOffset.current = heightDeployments.length;
+      setDeploymentOffset(heightDeployments.length);
     };
 
     return (

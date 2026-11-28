@@ -465,6 +465,7 @@ test('loads more sibling blocks and shows the real height total', async () => {
 });
 
 test('loads more transactions and shows the real deployment total', async () => {
+  const offsets: number[] = [];
   const rows = Array.from({ length: 50 }, (_, index) => deployment({ deploy_id: `d${index}` }));
   const extra = deployment({ deploy_id: 'extra' });
   renderHeightWith(new ApolloLink(operation => {
@@ -481,9 +482,10 @@ test('loads more transactions and shows the real deployment total', async () => 
       });
     }
     if (operation.operationName === 'GetHeightDeployments') {
+      offsets.push(operation.variables.offset);
       const all = [...rows, extra];
       return Observable.of({
-        data: { deployments: all.slice(0, operation.variables.limit) },
+        data: { deployments: all.slice(operation.variables.offset, operation.variables.offset + operation.variables.limit) },
       });
     }
     if (operation.operationName === 'GetBlocksAtHeight') {
@@ -496,6 +498,7 @@ test('loads more transactions and shows the real deployment total', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Load more transactions' }));
 
   expect(await screen.findByText('Showing 51 of 51 deployments.')).toBeInTheDocument();
+  expect(offsets).toEqual([0, 50]);
   expect(screen.getAllByRole('link', { name: 'Deployment' })).toHaveLength(51);
 });
 
@@ -522,3 +525,4 @@ test('keeps the height copy on the summary card without repeating the row', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Copy height' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(String(blocks[0].block_number)));
 });
+

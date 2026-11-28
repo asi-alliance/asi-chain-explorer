@@ -2,6 +2,7 @@ import React, { Profiler } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
+import { print } from 'graphql';
 import RealtimeActivityFeed from './RealtimeActivityFeed';
 import { GET_LATEST_BLOCKS, GET_LATEST_DEPLOYMENTS, GET_LATEST_TRANSFERS } from '../graphql/queries';
 
@@ -259,4 +260,7 @@ test('pauses polling while the tab is hidden and resumes when visible', () => {
   } finally {
     visibility.mockRestore();
   }
+});
+test('filters transfer deployments before the activity limit', () => {
+  expect(print(GET_LATEST_DEPLOYMENTS)).toMatch(/where:\s*\{_not:\s*\{transfers:\s*\{\}\}\}/);
 });

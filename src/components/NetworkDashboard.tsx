@@ -214,6 +214,17 @@ const NetworkDashboard: React.FC = () => {
     const metricsThrough = metricsBuckets[metricsBuckets.length - 1]?.bucket_end;
     const metricsStale = Boolean(metricsThrough)
         && Date.now() - toMillis(metricsThrough) > 30 * 60 * 1000;
+    const metricsRangeStart = Date.now() - timeRange.value * 60 * 60 * 1000;
+    const firstActiveMetrics = metricsBuckets.find((bucket: any) => (
+        Number(bucket.deployments_count) > 0 || Number(bucket.transfers_count) > 0
+    ));
+    const metricsCoverageStart = firstActiveMetrics?.bucket_start
+        ? toMillis(firstActiveMetrics.bucket_start)
+        : NaN;
+    const expectedBucketMs = timeRange.value * 60 * 60 * 1000 / timeRange.divisions;
+    const metricsCoveragePartial = Number.isFinite(metricsRangeStart)
+        && Number.isFinite(metricsCoverageStart)
+        && metricsCoverageStart - metricsRangeStart > Math.max(expectedBucketMs * 1.5, 60 * 60 * 1000);
 
     const keyMetrics = useMemo((): MetricCard[] => {
         const lastBlock = stats?.blocks[0] ?? {};
@@ -299,7 +310,7 @@ const NetworkDashboard: React.FC = () => {
                 loading: statsLoading,
             },
             {
-                title: `Transactions (${timeRange.label})`,
+                title: `Transactions (${timeRange.label}${metricsCoveragePartial ? ', partial' : ''})`,
                 value: deploymentTotal.toLocaleString("en-US"),
                 icon: <Zap size={20} />,
                 color: "#3b82f6",
@@ -371,7 +382,7 @@ const NetworkDashboard: React.FC = () => {
                 loading: indexerLoading,
             },
         ];
-    }, [stats, indexer, isStatsLoading, timeRange]);
+    }, [stats, indexer, isStatsLoading, timeRange, metricsCoveragePartial]);
 
     const chartsData = useMemo((): ChartPoint[] => {
         if (!stats) {
@@ -432,6 +443,15 @@ const NetworkDashboard: React.FC = () => {
                             : "Metrics freshness unavailable"}
                         {metricsStale ? " · pre-aggregation is stale" : ""}
                     </p>
+                    {metricsCoveragePartial && (
+                        <p
+                            role="status"
+                            style={{ margin: "0.25rem 0 0", color: "#f59e0b", fontSize: "0.78rem" }}
+                            title="The selected range starts before the first metrics bucket with activity. Totals and TPS for earlier periods are incomplete."
+                        >
+                            Metrics start {formatLocalTime(firstActiveMetrics?.bucket_start)}; earlier activity is not included in this range.
+                        </p>
+                    )}
                 </div>
 
                 <div

@@ -385,3 +385,22 @@ test('slows polling for large ranges and pauses it in a hidden tab', () => {
     visibility.mockRestore();
   }
 });
+test('marks a metrics range as partial when coverage starts late', () => {
+  const now = Date.now();
+  const start = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const active = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+  (useQuery as jest.Mock).mockReturnValue(queryResult({
+    data: statsData({
+      get_network_metrics: [
+        bucket({ bucket_start: start, bucket_end: active, deployments_count: '0', transfers_count: '0', avg_tps: '0' }),
+        bucket({ bucket_start: active, bucket_end: new Date(now).toISOString() }),
+      ],
+    }),
+    loading: false,
+  }));
+  renderPage();
+  fireEvent.click(screen.getByRole('button', { name: '30d' }));
+
+  expect(screen.getByText('Transactions (30d, partial)')).toBeInTheDocument();
+  expect(screen.getByText(/Metrics start/)).toBeInTheDocument();
+});
