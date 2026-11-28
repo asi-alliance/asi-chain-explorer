@@ -165,6 +165,14 @@ Tracked in
   title and an accessible link to the validators page.
 - The From -> To transfer icon is a fixed 32px circle instead of a 32x40
   ellipse caused by the inherited line height.
+- Block deployment cards and the transaction list link deployer and transfer
+  addresses through `WalletAddressLink`; the transaction page deployer is an
+  address link too.
+- The address page adds a Contract deployments table for deploys by
+  `deployer_address` that emitted no transfer events.
+- Statistics adds a 30-day range, Peak TPS for the highest bucket, and a
+  metrics freshness line that warns when `network_metrics_buckets` is more
+  than 30 minutes old.
 - Statistics replaces "Transactions/sec" with the selected-range total,
   `Transactions (1d/6h/7d/1h)`, showing the transfer subset and the range
   average TPS. The performance chart states that TPS counts every deployment;
@@ -174,8 +182,8 @@ Tracked in
 - The redundant "N deploys: X contract + Y with transfers" summary above the
   transaction-list tabs is removed; the tab labels carry the counts.
 - Regression tests cover activity links and dedupe, DAG height transactions,
-  the proposer link, tab history and the statistics total; the suite has
-  424 tests in 39 suites.
+  the proposer link, tab history, the statistics total and 30-day/peak/freshness
+  behavior, and address deployment links; the suite has 429 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
@@ -205,13 +213,12 @@ them where deployed and keeps its capped fallback on older schemas:
   explain the earliest possible proposal height on pending deploy details. The
   long pending-list explainer stays removed; this is a separate, factual note
   on the detail page.
-- Block page: link parent and child hashes, link deployer and transfer
-  addresses through `WalletAddressLink`, and paginate the aggregated height
-  transactions beyond the current 50-row cap.
-- Address page: add the address's contract deployments alongside transfer
-  history, link addresses from block rows, and add labels for known validators,
-  the faucet and bridge contracts.
-- Statistics: add a 30-day range and a clearly labelled peak TPS for reports;
-  show the metrics-bucket freshness so a stale pre-aggregation is visible.
+- Block page: paginate the aggregated height transactions beyond the current
+  50-row cap and the sibling list beyond 100; keep the full proposer key behind
+  a copy action in Block Details.
+- Address page: add labels for known validators, the faucet and bridge
+  contracts, and link addresses from the remaining text-only rows.
+- Statistics: add a per-bucket deployment/transfer breakdown and monitor
+  metrics-bucket retention and backfill, now that 30d and freshness are shown.
 - Accessibility: use the tab/tablist roles for transaction and list tabs, and
   check keyboard focus order in the browser.
