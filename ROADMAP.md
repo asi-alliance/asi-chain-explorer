@@ -185,6 +185,8 @@ Tracked in
 - Live Activity and Recent Blocks labels reflect connecting, live, paused or
   offline instead of a fixed green "Live"; a failed feed shows an explicit
   unavailable state with Retry.
+- Live Activity requests 10 blocks, 10 transfers and 10 deployments, keeps
+  relative ages fresh with `useNow`, and pauses polling in a hidden tab.
 - Height siblings and transactions page 100 and 50 at a time with Load more and
   exact aggregate totals; the Block Details proposer is compact with a copy
   action.
@@ -212,7 +214,7 @@ Tracked in
   deployer-address search in every deploy tab, height Load more, live connection
   states, the Live Activity Retry state, linked pending/native addresses and
   keyboard tab navigation; the image contract test covers the default, override
-  and invalid address upstream; the suite has 444 tests in 40 suites.
+  and invalid address upstream; the suite has 447 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
