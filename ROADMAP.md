@@ -216,7 +216,10 @@ Tracked in
 - Live Activity filters transfer deployments before its ten-row limit and shows
   `Updates paused` when a successful Home search stops block polling.
 - Live Activity groups DAG siblings at one height into a single `Height #...`
-  row that links to the height overview.
+  row that links to the height overview. New rows wait behind an `N new` action
+  while the list is scrolled.
+- Home pauses its statistics, recent-block and block-list polling in a hidden
+  tab and refetches them when the tab returns.
 - Transaction, address-deployment, address-transfer and validator-history
   failures show an explicit Retry instead of an empty list or a bare error.
 - Transaction detail and transaction-list tabs replace the history entry, so
@@ -233,7 +236,7 @@ Tracked in
   addresses, unified error/Retry states, offset pagination, partial metrics
   coverage, the earliest pending proposal and keyboard tab navigation; the
   image contract test covers the default, override and invalid address upstream;
-  the suite has 457 tests in 40 suites.
+  the suite has 459 tests in 40 suites.
 
 ## Blocked by the indexer / Hasura
 
@@ -252,9 +255,9 @@ them where deployed and keeps its capped fallback on older schemas:
 
 - [Explorer #80](https://github.com/asi-alliance/asi-chain-explorer/issues/80):
   evaluate GraphQL subscriptions for the remaining polling pages. Live Activity
-  already has explicit error/Retry, timer-based ages, hidden-tab pause and DAG
-  height grouping; the remaining feed work is the "N new" buffer while the list
-  is read.
+  already has explicit error/Retry, timer-based ages, hidden-tab pause, DAG
+  height grouping and the `N new` buffer; the remaining feed work is the
+  subscription path.
 - Optional `/activity` page with URL-backed All/Blocks/Transfers/Deploys
   filters and a longer virtualized history; the home card becomes a preview.
 - Address page: add labels for known validators, the faucet and bridge

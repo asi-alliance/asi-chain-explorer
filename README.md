@@ -57,10 +57,10 @@ The system indexes blockchain data including blocks, deployments, transfers, val
 - **Pending Deploys** (optional): Deploys in the validators' deploy buffers that no indexed block includes yet, updated live over the GraphQL WebSocket (Pending page). Shown only when the indexer reads validator buffers; deploy details state the earliest possible proposal height
 - **Native Transfer Calls**: Calls that a deploy started or completed, with pending, completed, rejected or coalesced status (Transfers tab of a deploy)
 - **Validator Dashboard**: Current validators with stake distribution; inactive validators are listed separately and are not counted in totals
-- **Network Statistics**: Network Dashboard with latest height, block time, TPS, validator and consensus cards, links into the height and validators pages, and explicit loading, retry and empty-range states; polling slows to 10s/30s/60s for 1d/7d/30d and pauses in a hidden tab; a range whose first active bucket starts late is labelled partial and shows the first covered time
+- **Network Statistics**: Network Dashboard with latest height, block time, TPS, validator and consensus cards, links into the height and validators pages, and explicit loading, retry and empty-range states; polling slows to 10s/30s/60s for 1d/7d/30d and pauses in a hidden tab; a range whose first active bucket starts late is labelled partial and shows the first covered time. Home pauses its stats, recent-block and block-list polls in a hidden tab and refreshes them on return
 - **Genesis Funding**: Complete visibility of initial token distribution
 - **Shareable views**: Home filters (`?q=`, `?finalized=0` for all blocks), the `/transactions` tabs (`?tab=contract`, `?tab=transfers`) and transaction detail tabs (`?tab=code`, `?tab=transfers`, `?tab=block`) live in the URL; every route also sets a descriptive browser title
-- **Live status**: Live Activity reports `Connecting`, `Live`, `Degraded` or `Offline`, and Recent Blocks reports `Connecting:`, `Live Updates`, `Updates paused` or `Offline`, from the actual query state instead of a fixed green badge; a failed feed shows **Activity is unavailable** with a compact Retry, relative ages refresh on a timer, up to 30 activities are kept, polling pauses in a hidden tab, and DAG siblings at one height share a single `Height #...` row
+- **Live status**: Live Activity reports `Connecting`, `Live`, `Degraded` or `Offline`, and Recent Blocks reports `Connecting:`, `Live Updates`, `Updates paused` or `Offline`, from the actual query state instead of a fixed green badge; a failed feed shows **Activity is unavailable** with a compact Retry, relative ages refresh on a timer, up to 30 activities are kept, polling pauses in a hidden tab, new rows wait behind an `N new` action while the list is scrolled, and DAG siblings at one height share a single `Height #...` row
 - **Bounded lists**: Height siblings, height deployments and address contract deployments show the exact aggregate total and grow with **Load more**; the deployment lists advance the offset by 50 rows with a deploy-ID tie-breaker instead of growing the first request; Block Details keeps the full proposer key behind **Copy proposer**, while the height copy action stays on the summary card
 - **Address contract deployments**: `/address/{address}` lists non-transfer deploys submitted by the address, with a real total, Load more and links to the deploy and its height
 - **Accessibility**: Transaction tabs use `tablist`/`tab`/`tabpanel` roles with a roving tab stop and arrow/Home/End navigation; status badges and icon-only actions carry accessible names; pending-deploy and native-transfer addresses link to the address page
@@ -532,7 +532,7 @@ Docker builds accept the same build argument. Changing a display setting does no
 rescale tokens or upgrade a chain's denomination.
 
 Validation: `CI=true npm test -- --watchAll=false --runInBand`,
-`npx tsc --noEmit`, and `npm run build`. The suite currently has 457 tests
+`npx tsc --noEmit`, and `npm run build`. The suite currently has 459 tests
 in 40 suites.
 The `Tests` workflow runs these checks on pull requests to `dev` and `main` and
 on pushes to `dev`. Its build runs with `CI=true`, so a lint warning fails the
@@ -562,5 +562,6 @@ It runs on pull requests to `dev`, on pushes to `dev` and once a day, against
 indexer `dev`. A manual run can select another indexer branch, tag or commit and
 set `require_block_size` to make the paired schema check strict, including
 `blocks.block_size` and the public aggregate permissions.
+
 
 
