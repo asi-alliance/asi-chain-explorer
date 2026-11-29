@@ -264,3 +264,41 @@ test('pauses polling while the tab is hidden and resumes when visible', () => {
 test('filters transfer deployments before the activity limit', () => {
   expect(print(GET_LATEST_DEPLOYMENTS)).toMatch(/where:\s*\{_not:\s*\{transfers:\s*\{\}\}\}/);
 });
+test('buffers new rows while the activity list is scrolled', async () => {
+  const now = Date.now();
+  const first = { blocks: [{
+    block_number: '1', block_hash: 'a'.repeat(64), proposer: 'p1', timestamp: String(now), deployment_count: 0,
+  }] };
+  const next = { blocks: [
+    { block_number: '2', block_hash: 'b'.repeat(64), proposer: 'p2', timestamp: String(now + 1000), deployment_count: 0 },
+    ...first.blocks,
+  ] };
+  let blocks = first;
+  const empty = { transfers: [] };
+  const noDeployments = { deployments: [] };
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    if (query === GET_LATEST_BLOCKS) return { data: blocks, loading: false };
+    if (query === GET_LATEST_TRANSFERS) return { data: empty, loading: false };
+    if (query === GET_LATEST_DEPLOYMENTS) return { data: noDeployments, loading: false };
+    return { data: undefined };
+  });
+  const view = render(
+    <MemoryRouter>
+      <RealtimeActivityFeed compact />
+    </MemoryRouter>
+  );
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  expect(screen.getByText('Block #1')).toBeInTheDocument();
+
+  const scroll = view.container.querySelector('.live-activity__scroll') as HTMLElement;
+  scroll.scrollTop = 100;
+  blocks = next;
+  view.rerender(<MemoryRouter><RealtimeActivityFeed compact /></MemoryRouter>);
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+
+  expect(screen.queryByText('Block #2')).not.toBeInTheDocument();
+  const newButton = screen.getByRole('button', { name: 'Show 1 new activities' });
+  fireEvent.click(newButton);
+  expect(screen.getByText('Block #2')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /new activities/ })).not.toBeInTheDocument();
+});

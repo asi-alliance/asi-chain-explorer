@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { useLazyQuery, useQuery } from '@apollo/client';
 import HomePage from './HomePage';
@@ -200,4 +200,30 @@ test('shows paused updates for a successful block search', () => {
   expect(screen.getByText('Updates paused')).toBeInTheDocument();
   expect(screen.queryByText('Live Updates')).not.toBeInTheDocument();
 });
+test('pauses Home polling in a hidden tab and refreshes when visible', () => {
+  const refetchStats = jest.fn();
+  const refetchRecent = jest.fn();
+  const refetchBlocks = jest.fn();
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = operationName(query);
+    const refetch = name === 'GetNetworkStats' ? refetchStats
+      : name === 'GetRecentBlocks' ? refetchRecent : refetchBlocks;
+    return { data: { blocks: [], network_stats: [] }, loading: false, refetch };
+  });
+  const visibility = jest.spyOn(document, 'visibilityState', 'get');
+  try {
+    visibility.mockReturnValue('hidden');
+    renderHome();
+    const calls = (useQuery as jest.Mock).mock.calls;
+    expect(calls.length).toBeGreaterThanOrEqual(3);
+    expect(calls.every(([, options]) => options.pollInterval === 0)).toBe(true);
 
+    visibility.mockReturnValue('visible');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(refetchStats).toHaveBeenCalledTimes(1);
+    expect(refetchRecent).toHaveBeenCalledTimes(1);
+    expect(refetchBlocks).toHaveBeenCalledTimes(1);
+  } finally {
+    visibility.mockRestore();
+  }
+});

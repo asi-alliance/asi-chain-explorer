@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { formatLocalTime, formatRelativeTime } from '../utils/time';
-import { Activity, Clock, Zap, Database, TrendingUp, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Activity, Clock, Zap, Database, TrendingUp, AlertTriangle, RefreshCw, ArrowUp } from 'lucide-react';
 import { useQuery } from '@apollo/client';
 import { GET_LATEST_BLOCKS, GET_LATEST_TRANSFERS, GET_LATEST_DEPLOYMENTS } from '../graphql/queries';
 import { CURRENT_TOKEN } from '../utils/constants';
@@ -128,6 +128,10 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
   height = '400px'
 }) => {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [pendingActivities, setPendingActivities] = useState<ActivityItem[] | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const activitiesRef = useRef<ActivityItem[]>([]);
   const now = useNow(NOW_REFRESH_MS);
   const visible = usePageVisible();
   const pollInterval = visible ? ACTIVITY_POLL_MS : 0;
@@ -189,6 +193,10 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         : 'Offline';
 
   // Convert data to activity items
+  useEffect(() => {
+    activitiesRef.current = activities;
+  }, [activities]);
+
   useEffect(() => {
     const newActivities: ActivityItem[] = [];
 
@@ -278,8 +286,32 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
       .sort((a, b) => b.timestamp - a.timestamp)
       .slice(0, maxItems);
 
-    setActivities(sortedActivities);
+    const current = activitiesRef.current;
+    const currentIds = new Set(current.map(activity => activity.id));
+    const newCount = sortedActivities.filter(activity => !currentIds.has(activity.id)).length;
+    const atTop = (scrollRef.current?.scrollTop ?? 0) <= 8;
+
+    if (sortedActivities.length === 0) {
+      setActivities([]);
+      setPendingActivities(null);
+      setPendingCount(0);
+    } else if (current.length === 0 || atTop) {
+      setActivities(sortedActivities);
+      setPendingActivities(null);
+      setPendingCount(0);
+    } else if (newCount > 0) {
+      setPendingActivities(sortedActivities);
+      setPendingCount(newCount);
+    }
   }, [blocks, transfers, deployments, maxItems]);
+
+  const showPending = () => {
+    if (!pendingActivities) return;
+    setActivities(pendingActivities);
+    setPendingActivities(null);
+    setPendingCount(0);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  };
 
   const getConnectionStatusColor = () => connectionColor;
 
@@ -331,6 +363,17 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         )}
       </div>
 
+      {pendingCount > 0 && (
+        <button
+          type="button"
+          className="live-activity__new"
+          onClick={showPending}
+          aria-label={`Show ${pendingCount} new activities`}
+        >
+          <ArrowUp size={13} aria-hidden="true" /> {pendingCount} new
+        </button>
+      )}
+
       {hasError && activities.length > 0 && (
         <div className="live-activity__notice" role="status">
           <AlertTriangle size={13} aria-hidden="true" />
@@ -346,7 +389,7 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         </div>
       )}
 
-      <div className="live-activity__scroll" aria-busy={loading && activities.length === 0}>
+      <div className="live-activity__scroll" ref={scrollRef} aria-busy={loading && activities.length === 0}>
         {loading && activities.length === 0 && <ActivitySkeleton />}
         {activities.length > 0 && (
           <ul className="live-activity__list">

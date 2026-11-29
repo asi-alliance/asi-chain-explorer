@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery, gql } from "@apollo/client";
 import type { OperationVariables } from "@apollo/client";
 import { Link, useSearchParams } from "react-router-dom";
@@ -16,6 +16,7 @@ import RealtimeActivityFeed from "../components/RealtimeActivityFeed";
 import RecentDataExporter, { ExportEntities } from "../components/RecentDataExporter";
 import SearchField from "../components/SearchField";
 import { getBlockPath } from "../utils/blockPath";
+import { usePageVisible } from "../hooks/usePageVisible";
 import { heightInput } from "../utils/blockHeight";
 import { searchPattern } from "../utils/search";
 // import { useRealtimeBlocks } from '../services/websocketService';
@@ -106,6 +107,8 @@ const HomePage: React.FC = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const [searchQuery, setSearchQuery] = useState(urlQuery);
     const blocksPerPage = 20;
+    const visible = usePageVisible();
+    const wasVisible = useRef(visible);
 
     useEffect(() => {
         setSearchQuery(urlQuery);
@@ -134,7 +137,7 @@ const HomePage: React.FC = () => {
         error: statsError,
         refetch: refetchStats,
     } = useQuery(GET_NETWORK_STATS, {
-        pollInterval: 3000, // Poll every 3 seconds
+        pollInterval: visible ? 3000 : 0,
     });
 
     // Get recent blocks for calculating average block time
@@ -144,7 +147,7 @@ const HomePage: React.FC = () => {
         error: recentBlocksError,
         refetch: refetchRecentBlocks,
     } = useQuery(GET_RECENT_BLOCKS, {
-        pollInterval: 5000, // Poll every 5 seconds
+        pollInterval: visible ? 5000 : 0,
     });
 
     // Get paginated blocks with polling - use search query if present.
@@ -198,8 +201,17 @@ const HomePage: React.FC = () => {
         variables: queryVariables,
         // Only a text search pauses polling: its results do not change, while
         // the finalized-only filter keeps showing new finalized blocks.
-        pollInterval: isSearching ? 0 : 2000,
+        pollInterval: isSearching || !visible ? 0 : 2000,
     });
+
+    useEffect(() => {
+        if (visible && !wasVisible.current) {
+            void refetchStats();
+            void refetchRecentBlocks();
+            if (!isSearching) void refetchBlocks();
+        }
+        wasVisible.current = visible;
+    }, [visible, isSearching, refetchStats, refetchRecentBlocks, refetchBlocks]);
 
     const stats = statsData?.network_stats?.[0] as NetworkStats;
     // The lookahead row only decides whether Next is available.
@@ -645,4 +657,5 @@ const HomePage: React.FC = () => {
 };
 
 export default HomePage;
+
 
