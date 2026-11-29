@@ -183,6 +183,11 @@ Tracked in
   views, with a hover/focus treatment and an arrow.
 - Transaction search accepts vault addresses through `deployer_address` and is
   stored in `?q=`, so the search survives a refresh and can be shared.
+- The header height result uses `blocks_aggregate` for the exact sibling count.
+- Transaction search tabs use public aggregates for exact counts and the footer
+  says `Showing 30 of N` when the row list is capped.
+- `/search` adds Best match ordering: exact IDs first, then prefixes, then
+  substrings across the newest 200 matches per type.
 - Live Activity and Recent Blocks labels reflect connecting, live, paused or
   offline instead of a fixed green "Live"; a failed feed shows an explicit
   unavailable state with Retry.
@@ -236,7 +241,7 @@ Tracked in
   addresses, unified error/Retry states, offset pagination, partial metrics
   coverage, the earliest pending proposal and keyboard tab navigation; the
   image contract test covers the default, override and invalid address upstream;
-  the suite has 459 tests in 40 suites.
+  the suite has 462 tests in 40 suites.
 
 ## Available with indexer #70
 
@@ -245,9 +250,8 @@ merged at `e2bb2aa`. The explorer can use `blocks_aggregate`,
 `block_heights_view`, the public deployment/transfer aggregates and the
 prefix/trigram search indexes without another indexer code change.
 
-- Remove the remaining `6+` height label and the 30-row search-tab count cap
-  using the public aggregates.
-- Add ranked unified search using the existing prefix and `pg_trgm` indexes.
+- The explorer now consumes those objects: exact height counts, exact search-tab
+  totals, and Best match ranking over the newest matches per type.
 - Metrics-bucket seeding/backfill and `deployment_action` backfill remain
   indexer operations, not explorer code.
 
@@ -270,4 +274,5 @@ prefix/trigram search indexes without another indexer code change.
   remove those rows once their copy and detailed timestamp needs are covered.
 - Accessibility: desktop keyboard/focus audit beyond the tab sets, including
   the new retry controls.
+
 
