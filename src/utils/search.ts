@@ -5,6 +5,7 @@ import { heightInput } from './blockHeight';
 
 export type SearchType = 'all' | 'blocks' | 'transfers' | 'deployments';
 export type SearchOrder = 'asc' | 'desc' | 'match';
+export type SearchMatchStage = 'exact' | 'prefix' | 'substring';
 export type SearchStream = Exclude<SearchType, 'all'>;
 export interface SearchFilters {
   minAmount?: string;
@@ -116,6 +117,55 @@ export function searchVariables(query: string, limit: number, order: 'asc' | 'de
   };
 }
 
+/**
+ * Variables for one Best-match stage. Exact matches are fetched first, then
+ * prefixes and finally substrings, so an older exact ID is not hidden by newer
+ * substring matches. Each stage is bounded by the caller's remaining row count.
+ */
+export function searchMatchVariables(query: string, limit: number, order: 'asc' | 'desc',
+  stream: SearchStream, stage: SearchMatchStage, filters: SearchFilters = {}) {
+  const value = query.trim();
+  const exactHeight = heightInput(value);
+  const disabled = { _or: [] };
+  const pattern = stage === 'exact'
+    ? value
+    : stage === 'prefix'
+      ? `${escapeLikePattern(value)}%`
+      : `%${escapeLikePattern(value)}%`;
+  const operator = stage === 'exact' ? '_eq' : stage === 'prefix' ? '_like' : '_ilike';
+  const fields = (names: string[]) => names.map(name => ({ [name]: { [operator]: pattern } }));
+  const exactHeightFilter = { _or: [{ block_number: { _eq: exactHeight } }] };
+  const textOrHeight = (names: string[]) => {
+    if (exactHeight !== null) return stage === 'exact' ? exactHeightFilter : disabled;
+    if (!value) return disabled;
+    return { _or: fields(names) };
+  };
+  const amountFilters = [
+    filters.minAmount ? { amount_asi: { _gte: filters.minAmount } } : null,
+    filters.maxAmount ? { amount_asi: { _lte: filters.maxAmount } } : null,
+  ].filter(Boolean) as object[];
+  const transferText = stream === 'transfers' ? textOrHeight([
+    'deploy_id', 'from_address', 'to_address',
+  ]) : disabled;
+  const transferFilter = amountFilters.length && stream === 'transfers'
+    ? { _and: [...(transferText === disabled ? [] : [transferText]), ...amountFilters] }
+    : transferText;
+  const textStageInactive = stage !== 'exact' && (!value || exactHeight !== null);
+
+  return {
+    limit,
+    offset: 0,
+    order,
+    blocks: stream === 'blocks'
+      ? textOrHeight(['block_hash', 'proposer'])
+      : disabled,
+    transfers: textStageInactive ? disabled : transferFilter,
+    deployments: stream === 'deployments'
+      ? textOrHeight(['deploy_id', 'deployer', 'deployer_address'])
+      : disabled,
+  };
+}
+
 /** Shorten a long protocol identifier for a one-line result row. */
 function shortIdentifier(value: unknown, head = 10, tail = 8): string {
   const text = String(value ?? '');
@@ -179,14 +229,29 @@ function rankedResults(rows: SearchResult[], query: string): SearchResult[] {
 }
 
 export async function loadSearchPage(
-  fetchStream: (stream: SearchStream, offset: number, limit: number, cursor?: SearchCursor) => Promise<SearchResult[]>,
+  fetchStream: (stream: SearchStream, offset: number, limit: number, cursor?: SearchCursor,
+    stage?: SearchMatchStage) => Promise<SearchResult[]>,
   page: number, order: SearchOrder, type: SearchType, signal: AbortSignal,
   checkpoints: SearchCheckpoints = new Map(), query = '',
 ): Promise<SearchPage> {
   if (order === 'match') {
     const streams: SearchStream[] = type === 'all' ? ['blocks', 'transfers', 'deployments'] : [type];
-    const rows = (await Promise.all(streams.map(stream => fetchStream(stream, 0, SEARCH_BATCH_SIZE))))
-      .flat();
+    const rows: SearchResult[] = [];
+    for (const stream of streams) {
+      const collected: SearchResult[] = [];
+      const seen = new Set<string>();
+      for (const stage of ['exact', 'prefix', 'substring'] as const) {
+        const remaining = SEARCH_PAGE_SIZE - collected.length;
+        if (remaining <= 0) break;
+        const batch = await fetchStream(stream, 0, remaining, undefined, stage);
+        for (const row of batch) {
+          if (seen.has(row.id)) continue;
+          seen.add(row.id);
+          collected.push(row);
+        }
+      }
+      rows.push(...collected);
+    }
     if (signal.aborted) throw new DOMException('Search cancelled', 'AbortError');
     return { rows: rankedResults(rows, query).slice(0, SEARCH_PAGE_SIZE), hasMore: false };
   }

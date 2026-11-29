@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { GET_PENDING_DEPLOY } from '../graphql/queries';
 import { addressPath, isVaultAddress } from '../utils/addressPath';
 import { heightInput } from '../utils/blockHeight';
-import { SEARCH_BATCH_SIZE, SEARCH_PAGE_SIZE as PAGE_SIZE, SearchOrder, SearchType } from '../utils/search';
+import { SEARCH_PAGE_SIZE as PAGE_SIZE, SearchOrder, SearchType } from '../utils/search';
 import { useSearchResults } from '../hooks/useSearchResults';
 import { useRecentSearches } from '../hooks/useRecentSearches';
 import CopyButton from '../components/CopyButton';
@@ -239,7 +239,7 @@ const SearchResultsPage: React.FC = () => {
           </p>
           {order === 'match' && rows.length > 0 && (
             <p className="search-results__match-note">
-              Ranked across the latest {SEARCH_BATCH_SIZE} matches per type; exact IDs come first.
+              Ranked exact → prefix → substring; up to {PAGE_SIZE} matches per type.
             </p>
           )}
           {rows.length === 0 ? <p className="search-results__empty">

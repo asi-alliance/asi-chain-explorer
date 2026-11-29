@@ -1,4 +1,4 @@
-import { HEIGHT_ONLY_PATTERN, loadSearchPage, SearchCheckpoints, SearchCursor, SearchResult, SearchStream, searchResults, searchVariables } from './search';
+import { HEIGHT_ONLY_PATTERN, loadSearchPage, SearchCheckpoints, SearchCursor, SearchResult, SearchStream, searchMatchVariables, searchResults, searchVariables } from './search';
 
 test('searches deploy IDs and both addresses with exact precision', () => {
   const variables = searchVariables('1111abc', 20, 'desc', 'all');
@@ -207,4 +207,11 @@ test('best-match order puts exact IDs before prefix and substring matches', asyn
 
   expect(page.rows.map(row => row.data.block_hash)).toEqual(['alpha', 'alphabet', 'xalpha']);
   expect(page.hasMore).toBe(false);
+});
+test('builds bounded exact, prefix and substring match filters', () => {
+  for (const [stage, token] of [['exact', '_eq'], ['prefix', '_like'], ['substring', '_ilike']] as const) {
+    const variables = searchMatchVariables('abc', 20, 'desc', 'deployments', stage);
+    expect(JSON.stringify(variables.deployments)).toContain(token);
+  }
+  expect(searchMatchVariables('abc', 5, 'desc', 'blocks', 'exact').limit).toBe(5);
 });

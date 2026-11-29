@@ -1,6 +1,6 @@
 import { useApolloClient } from '@apollo/client';
 import { useEffect, useRef, useState } from 'react';
-import { loadSearchPage, SEARCH_INDEX, SearchCheckpoints, SearchFilters, SearchOrder, SearchPage, searchResults, SearchType, searchVariables } from '../utils/search';
+import { loadSearchPage, SEARCH_INDEX, SearchCheckpoints, SearchFilters, SearchMatchStage, SearchOrder, SearchPage, searchMatchVariables, searchResults, SearchType, searchVariables } from '../utils/search';
 
 interface SearchState extends SearchPage {
   key: string;
@@ -27,10 +27,12 @@ export function useSearchResults(query: string, page: number, order: SearchOrder
     const controller = new AbortController();
     setState({ key, rows: [], hasMore: false, loading: active, error: null });
     if (active) {
-      void loadSearchPage(async (stream, offset, limit, cursor) => {
+      void loadSearchPage(async (stream, offset, limit, cursor, stage: SearchMatchStage | undefined) => {
         const { data } = await client.query({
           query: SEARCH_INDEX,
-          variables: searchVariables(query, limit, order === 'match' ? 'desc' : order, stream, offset, cursor, { minAmount, maxAmount }),
+          variables: stage
+            ? searchMatchVariables(query, limit, 'desc', stream, stage, { minAmount, maxAmount })
+            : searchVariables(query, limit, order === 'match' ? 'desc' : order, stream, offset, cursor, { minAmount, maxAmount }),
           fetchPolicy: 'no-cache',
           // Reject HTTP-200 GraphQL errors instead of paging an empty or partial stream.
           errorPolicy: 'none',
