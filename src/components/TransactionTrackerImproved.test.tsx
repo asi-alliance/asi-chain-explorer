@@ -236,3 +236,43 @@ test('shows a retryable error instead of an empty transaction list', () => {
   fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
   expect(refetch).toHaveBeenCalledTimes(1);
 });
+test('uses aggregate totals for search tabs and the footer', async () => {
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = query.definitions?.[0]?.name?.value;
+    if (name === 'GetTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 51 } },
+          contract_deployments: { aggregate: { count: 30 } },
+          transfer_deployments: { aggregate: { count: 21 } },
+          transfers_aggregate: { aggregate: { count: 21 } },
+        },
+        loading: false,
+      };
+    }
+    if (name === 'SearchTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 120 } },
+          contract_deployments_aggregate: { aggregate: { count: 7 } },
+          transfers_aggregate: { aggregate: { count: 8 } },
+        },
+        loading: false,
+      };
+    }
+    return { data: { deployments, transfers: [] }, loading: false };
+  });
+  (useLazyQuery as jest.Mock).mockReturnValue([
+    jest.fn(),
+    {
+      data: { deployments: [deployments[0]], contract_deployments: [], transfers: [] },
+      loading: false,
+    },
+  ]);
+  render(<MemoryRouter initialEntries={['/transactions?q=test']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('tab', { name: 'All deploys (120)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Contract deploys (7)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Transfers (8)' })).toBeInTheDocument();
+  expect(await screen.findByText('Showing 1 of 120 matching deploys')).toBeInTheDocument();
+});

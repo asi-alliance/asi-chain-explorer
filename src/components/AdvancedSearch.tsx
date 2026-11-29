@@ -102,6 +102,10 @@ const QUICK_SEARCH = gql`
                 deploy_id
             }
         }
+
+        height_blocks: blocks_aggregate(where: { block_number: { _eq: $height } }) {
+            aggregate { count }
+        }
     }
 `;
 
@@ -154,6 +158,7 @@ interface QuickSearchData {
     transfers?: QuickTransfer[];
     deployments?: QuickDeployment[];
     pending_deploys?: QuickPendingDeploy[];
+    height_blocks?: { aggregate?: { count?: number } };
 }
 
 type ResultType = "height" | "pending" | "block" | "transaction" | "transfer";
@@ -257,14 +262,17 @@ function buildResults(data: QuickSearchData | undefined, query: string): QuickRe
     // A numeric query is a height, not a block identifier: one height can hold
     // several DAG siblings, so send the user to the height page first.
     const exactHeight = heightInput(query.trim());
-    // The public schema does not expose blocks_aggregate. The quick query asks
-    // for six rows, so a full batch means "six or more", not an exact count.
+    // The public blocks aggregate gives the exact height count. Keep the loaded
+    // sample as a fallback for schemas that do not expose the aggregate.
     const loadedBlocks = data?.blocks?.length ?? 0;
-    const heightMeta = loadedBlocks > 0
-        ? loadedBlocks >= 6
-            ? "6+ blocks at this height"
-            : `${loadedBlocks} block${loadedBlocks === 1 ? "" : "s"} at this height`
-        : "View all blocks at this height";
+    const heightTotal = data?.height_blocks?.aggregate?.count;
+    const heightMeta = heightTotal !== undefined
+        ? heightTotal > 0
+            ? `${heightTotal} block${heightTotal === 1 ? "" : "s"} at this height`
+            : "View all blocks at this height"
+        : loadedBlocks > 0
+            ? `${loadedBlocks} block${loadedBlocks === 1 ? "" : "s"} at this height`
+            : "View all blocks at this height";
     const heightResults: QuickResult[] = exactHeight === null ? [] : [{
         key: `height:${exactHeight}`,
         type: "height",

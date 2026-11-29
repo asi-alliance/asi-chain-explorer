@@ -236,6 +236,12 @@
     font-size: 12.5px;
 }
 
+.search-results__match-note {
+    margin: -0.4rem 0 0.75rem;
+    color: var(--text-tertiary);
+    font-size: 12px;
+}
+
 .search-results__empty {
     margin: 0;
     padding: 22px 0;

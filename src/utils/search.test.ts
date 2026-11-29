@@ -195,3 +195,16 @@ test.each(['asc', 'desc'] as const)('cursor filters preserve %s timestamp direct
     { ...cursor, type: 'transfer', id: '9007199254740993' }) as any;
   expect(numeric.transfers._and[1]._or[1].id._gt).toBe('9007199254740993');
 });
+test('best-match order puts exact IDs before prefix and substring matches', async () => {
+  const rows = searchResults({ blocks: [
+    { block_hash: 'xalpha', block_number: '3', timestamp: '3000' },
+    { block_hash: 'alphabet', block_number: '2', timestamp: '2000' },
+    { block_hash: 'alpha', block_number: '1', timestamp: '1000' },
+  ] }, 'desc');
+  const fetch = jest.fn().mockResolvedValue(rows);
+  const page = await loadSearchPage(fetch, 1, 'match', 'blocks',
+    new AbortController().signal, new Map(), 'alpha');
+
+  expect(page.rows.map(row => row.data.block_hash)).toEqual(['alpha', 'alphabet', 'xalpha']);
+  expect(page.hasMore).toBe(false);
+});

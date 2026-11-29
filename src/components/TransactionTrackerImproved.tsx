@@ -133,6 +133,51 @@ const SEARCH_TRANSACTIONS = gql`
     }
 `;
 
+const SEARCH_TRANSACTION_COUNTS = gql`
+  query SearchTransactionCounts($query: String!) {
+    deployments_aggregate(
+      where: {
+        _or: [
+          { deployer: { _ilike: $query } }
+          { deployer_address: { _ilike: $query } }
+          { deploy_id: { _ilike: $query } }
+          { block_hash: { _ilike: $query } }
+        ]
+      }
+    ) {
+      aggregate { count }
+    }
+    contract_deployments_aggregate: deployments_aggregate(
+      where: {
+        _and: [
+          {
+            _or: [
+              { deployer: { _ilike: $query } }
+              { deployer_address: { _ilike: $query } }
+              { deploy_id: { _ilike: $query } }
+              { block_hash: { _ilike: $query } }
+            ]
+          }
+          { _not: { transfers: {} } }
+        ]
+      }
+    ) {
+      aggregate { count }
+    }
+    transfers_aggregate(
+      where: {
+        _or: [
+          { from_address: { _ilike: $query } }
+          { to_address: { _ilike: $query } }
+          { deploy_id: { _ilike: $query } }
+        ]
+      }
+    ) {
+      aggregate { count }
+    }
+  }
+`;
+
 const GET_PAGINATED_TRANSACTIONS = gql`
     query GetPaginatedTransactions(
         $deploymentLimit: Int!
@@ -225,6 +270,17 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     const { data: countsData, error: countsError, refetch: refetchCounts } = useQuery(GET_TRANSACTION_COUNTS, {
         pollInterval: 30000, // Update counts every 30 seconds
     });
+
+    const { data: searchCountsData } = useQuery<{
+        deployments_aggregate?: { aggregate?: { count?: number } };
+        contract_deployments_aggregate?: { aggregate?: { count?: number } };
+        transfers_aggregate?: { aggregate?: { count?: number } };
+    }>(SEARCH_TRANSACTION_COUNTS, {
+        variables: { query: `%${urlQuery}%` },
+        skip: !urlQuery,
+        fetchPolicy: 'no-cache',
+        errorPolicy: 'ignore',
+    });
     
     const [
         searchTransactions,
@@ -256,12 +312,16 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         [activeTab, allSearchDeployments, contractSearchDeployments]
     );
 
-    const totalSearchDeployments = searchQuery ? allSearchDeployments.length : totalDeployments;
+    const totalSearchDeployments = searchQuery
+        ? searchCountsData?.deployments_aggregate?.aggregate?.count ?? allSearchDeployments.length
+        : totalDeployments;
     const totalSearchContract = searchQuery
-        ? contractSearchDeployments.length
+        ? searchCountsData?.contract_deployments_aggregate?.aggregate?.count
+            ?? contractSearchDeployments.length
         : contractDeployments;
     const totalSearchTransfers = searchQuery
-        ? transactionsSearchData?.transfers?.length || 0
+        ? searchCountsData?.transfers_aggregate?.aggregate?.count
+            ?? transactionsSearchData?.transfers?.length ?? 0
         : totalTransfers;
 
     // Calculate pagination
@@ -408,6 +468,11 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             : totalDeployments;
 
     const totalPages = Math.ceil(totalItemsForTab / itemsPerPage);
+    const searchTotal = activeTab === "contract"
+        ? totalSearchContract
+        : activeTab === "transfers" ? totalSearchTransfers : totalSearchDeployments;
+    const searchLabel = activeTab === "contract" ? "contract deploys"
+        : activeTab === "transfers" ? "transfers" : "deploys";
     // const startIndex = (currentPage - 1) * itemsPerPage + 1;
     // const endIndex = Math.min(currentPage * itemsPerPage, totalItemsForTab);
 
@@ -809,7 +874,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                 <div className="table-footer">
                     <span className="text-muted">
                         {searchQuery
-                            ? `${transactions.length} matching ${activeTab === "contract" ? "contract deploys" : activeTab === "transfers" ? "transfers" : "deploys"}`
+                            ? `${transactions.length < searchTotal ? `Showing ${transactions.length} of ${searchTotal}` : searchTotal} matching ${searchLabel}`
                             : `Showing ${(currentPage - 1) * itemsPerPage + 1}-${(currentPage - 1) * itemsPerPage + transactions.length} of ${totalItemsForTab}`}
                     </span>
                     <RecentDataExporter entityToExport={heading.exportEntity} />

@@ -199,3 +199,14 @@ test('reports an HTTP-200 GraphQL error envelope instead of "No results"', async
     consoleError.mockRestore();
   }
 });
+test('shows the exact block count at a height from the public aggregate', async () => {
+  const client = clientWith(new ApolloLink(() => Observable.of({ data: {
+    blocks: [block], transfers: [], deployments: [],
+    height_blocks: { aggregate: { count: 12 } },
+  } })));
+  render(<ApolloProvider client={client}><MemoryRouter><AdvancedSearch /></MemoryRouter></ApolloProvider>);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: '42' } });
+
+  expect(await screen.findByText('12 blocks at this height')).toBeInTheDocument();
+  expect(screen.queryByText('6+ blocks at this height')).not.toBeInTheDocument();
+});

@@ -4,6 +4,7 @@ import { getBlockPath } from './blockPath';
 import { heightInput } from './blockHeight';
 
 export type SearchType = 'all' | 'blocks' | 'transfers' | 'deployments';
+export type SearchOrder = 'asc' | 'desc' | 'match';
 export type SearchStream = Exclude<SearchType, 'all'>;
 export interface SearchFilters {
   minAmount?: string;
@@ -156,11 +157,39 @@ export interface SearchPage {
   hasMore: boolean;
 }
 
+function matchRank(result: SearchResult, query: string): number {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return 2;
+  const values = result.type === 'block'
+    ? [result.data.block_hash, result.data.block_number]
+    : result.type === 'transfer'
+      ? [result.data.deploy_id, result.data.id, result.data.from_address, result.data.to_address]
+      : [result.data.deploy_id, result.data.deployer, result.data.deployer_address];
+  const normalized = values.map((value) => String(value ?? '').toLowerCase());
+  if (normalized.some((value) => value === needle)) return 0;
+  if (normalized.some((value) => value.startsWith(needle))) return 1;
+  return 2;
+}
+
+function rankedResults(rows: SearchResult[], query: string): SearchResult[] {
+  return [...rows].sort((left, right) =>
+    matchRank(left, query) - matchRank(right, query)
+    || right.timestamp - left.timestamp
+    || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+}
+
 export async function loadSearchPage(
   fetchStream: (stream: SearchStream, offset: number, limit: number, cursor?: SearchCursor) => Promise<SearchResult[]>,
-  page: number, order: 'asc' | 'desc', type: SearchType, signal: AbortSignal,
-  checkpoints: SearchCheckpoints = new Map(),
+  page: number, order: SearchOrder, type: SearchType, signal: AbortSignal,
+  checkpoints: SearchCheckpoints = new Map(), query = '',
 ): Promise<SearchPage> {
+  if (order === 'match') {
+    const streams: SearchStream[] = type === 'all' ? ['blocks', 'transfers', 'deployments'] : [type];
+    const rows = (await Promise.all(streams.map(stream => fetchStream(stream, 0, SEARCH_BATCH_SIZE))))
+      .flat();
+    if (signal.aborted) throw new DOMException('Search cancelled', 'AbortError');
+    return { rows: rankedResults(rows, query).slice(0, SEARCH_PAGE_SIZE), hasMore: false };
+  }
   const offset = (page - 1) * SEARCH_PAGE_SIZE;
   if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(offset + SEARCH_PAGE_SIZE)) {
     throw new Error('Search page is out of range');

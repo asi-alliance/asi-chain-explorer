@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { GET_PENDING_DEPLOY } from '../graphql/queries';
 import { addressPath, isVaultAddress } from '../utils/addressPath';
 import { heightInput } from '../utils/blockHeight';
-import { SEARCH_PAGE_SIZE as PAGE_SIZE, SearchType } from '../utils/search';
+import { SEARCH_BATCH_SIZE, SEARCH_PAGE_SIZE as PAGE_SIZE, SearchOrder, SearchType } from '../utils/search';
 import { useSearchResults } from '../hooks/useSearchResults';
 import { useRecentSearches } from '../hooks/useRecentSearches';
 import CopyButton from '../components/CopyButton';
@@ -47,9 +47,12 @@ const SearchResultsPage: React.FC = () => {
   const query = (params.get('q') || '').trim();
   const type = (['blocks', 'transfers', 'deployments'].includes(params.get('type') || '')
     ? params.get('type') : 'all') as SearchType;
-  const order = params.get('order') === 'asc' ? 'asc' : 'desc';
+  const requestedOrder = params.get('order');
+  const order: SearchOrder = requestedOrder === 'asc' ? 'asc'
+    : requestedOrder === 'match' ? 'match' : 'desc';
   const requestedPage = Number(params.get('page') || 1);
-  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const page = order === 'match' ? 1
+    : Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const amountParam = (key: string) => {
     const value = (params.get(key) || '').trim();
     return /^\d+(?:\.\d+)?$/.test(value) ? value : '';
@@ -76,9 +79,11 @@ const SearchResultsPage: React.FC = () => {
     ? pending.included_deployment != null || rows.some((row) => row.data?.deploy_id === pending.sig)
     : false;
   const firstResult = (page - 1) * PAGE_SIZE + 1;
-  const resultSummary = rows.length === 1
-    ? page === 1 ? 'Showing 1 result' : `Showing result ${firstResult}`
-    : `Showing ${firstResult}–${firstResult + rows.length - 1} results`;
+  const resultSummary = order === 'match'
+    ? `Top ${rows.length} match${rows.length === 1 ? '' : 'es'}`
+    : rows.length === 1
+      ? page === 1 ? 'Showing 1 result' : `Showing result ${firstResult}`
+      : `Showing ${firstResult}-${firstResult + rows.length - 1} results`;
   const blockHeightCounts = new Map<string, number>();
   rows.forEach((row) => {
     if (row.type === 'block') {
@@ -216,7 +221,9 @@ const SearchResultsPage: React.FC = () => {
     <div className="search-results__toolbar">
       <label className="search-results__select">Order
         <select aria-label="Result order" value={order} onChange={e => update('order', e.target.value)}>
-          <option value="desc">Newest first</option><option value="asc">Oldest first</option>
+          <option value="match">Best match</option>
+          <option value="desc">Newest first</option>
+          <option value="asc">Oldest first</option>
         </select>
       </label>
       <div className="search-results__share">
@@ -228,8 +235,13 @@ const SearchResultsPage: React.FC = () => {
       : loading ? <p className="search-results__empty" role="status">Searching…</p>
         : error ? <p className="search-results__error" role="alert">Search failed: {error.message}</p> : <>
           <p className="search-results__summary">
-            {rows.length ? resultSummary : 'No results'} {query ? `for “${query}”` : 'for the selected amount range'}
+            {rows.length ? resultSummary : 'No results'} {query ? `for "${query}"` : 'for the selected amount range'}
           </p>
+          {order === 'match' && rows.length > 0 && (
+            <p className="search-results__match-note">
+              Ranked across the latest {SEARCH_BATCH_SIZE} matches per type; exact IDs come first.
+            </p>
+          )}
           {rows.length === 0 ? <p className="search-results__empty">
             Try a block height or hash, a transaction ID, or a wallet address.
           </p> : (
@@ -271,14 +283,17 @@ const SearchResultsPage: React.FC = () => {
               })}
             </ol>
           )}
-          <nav className="search-results__pagination" aria-label="Search result pages">
-            <button type="button" className="search-results__page-button" disabled={page === 1}
-              onClick={() => update('page', String(page - 1))}>Previous</button>
-            <span>Page {page}</span>
-            <button type="button" className="search-results__page-button" disabled={!hasMore}
-              onClick={() => update('page', String(page + 1))}>Next</button>
-          </nav>
+          {order !== 'match' && (
+            <nav className="search-results__pagination" aria-label="Search result pages">
+              <button type="button" className="search-results__page-button" disabled={page === 1}
+                onClick={() => update('page', String(page - 1))}>Previous</button>
+              <span>Page {page}</span>
+              <button type="button" className="search-results__page-button" disabled={!hasMore}
+                onClick={() => update('page', String(page + 1))}>Next</button>
+            </nav>
+          )}
         </>}
   </section>;
 };
 export default SearchResultsPage;
+
