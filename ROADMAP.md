@@ -238,18 +238,18 @@ Tracked in
   image contract test covers the default, override and invalid address upstream;
   the suite has 459 tests in 40 suites.
 
-## Blocked by the indexer / Hasura
+## Available with indexer #70
 
-Tracked in
-[asi-chain-indexer#66](https://github.com/asi-alliance/asi-chain-indexer/issues/66).
-[Indexer #70](https://github.com/asi-alliance/asi-chain-indexer/pull/70) adds the
-public aggregates, grouped height view and search indexes. The explorer uses
-them where deployed and keeps its capped fallback on older schemas:
+[Indexer #70](https://github.com/asi-alliance/asi-chain-indexer/pull/70)
+merged at `e2bb2aa`. The explorer can use `blocks_aggregate`,
+`block_heights_view`, the public deployment/transfer aggregates and the
+prefix/trigram search indexes without another indexer code change.
 
-- Exact height counts and grouped-by-height pagination across pages.
-- Counts on `/search` type tabs (currently capped at the 30-row search limit).
-- `pg_trgm` indexes and a ranked unified search surface for `%term%` queries.
-- Removing the `6+`/`100+` count caps once public aggregates are available.
+- Remove the remaining `6+` height label and the 30-row search-tab count cap
+  using the public aggregates.
+- Add ranked unified search using the existing prefix and `pg_trgm` indexes.
+- Metrics-bucket seeding/backfill and `deployment_action` backfill remain
+  indexer operations, not explorer code.
 
 ## Next
 
