@@ -10,7 +10,6 @@ jest.mock('react-router-dom', () => {
   return jest.requireActual('react-router');
 });
 jest.mock('./AdvancedSearch', () => () => null);
-jest.mock('./ConnectionStatus', () => () => null);
 jest.mock('../hooks/usePendingDeploysStatus', () => ({ usePendingDeploysStatus: jest.fn() }));
 
 beforeEach(() => {
@@ -59,3 +58,4 @@ test('keeps indexer status inside Statistics instead of a separate tab', () => {
   expect(names).toContain('Statistics');
   expect(names).not.toContain('Indexer');
 });
+

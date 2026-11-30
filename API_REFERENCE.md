@@ -23,9 +23,9 @@ For public read access, Hasura must be configured with an unauthorized role
 (`scripts/full-init-hasura.sh` in the indexer repo) grants the `public` role
 SELECT on every tracked table/view with `limit: 5000`, plus EXECUTE on the
 tracked SQL functions. **Aggregate queries (`<table>_aggregate { ... }`) are
-only enabled for `deployments`, `transfers`, `transaction_history_view` and
-`pending_deploys`**
-(`allow_aggregations: true`). All other tables/views keep
+enabled for `blocks`, `block_heights_view`, `deployments`, `transfers`,
+`transaction_history_view` and `pending_deploys`** (`allow_aggregations: true`).
+All other tables/views, including `validators` and `validator_bonds`, keep
 `allow_aggregations: false` — calling `<table>_aggregate` on them returns a
 `validation-failed` error for the public role. If the explorer frontend hits
 such an aggregate, the request fails with that error (Apollo
@@ -418,11 +418,12 @@ Columns: `bucket_start` (timestamptz), `bucket_end` (timestamptz),
 
 #### transaction_history_view
 
-Combined wallet transaction history — `deployments LEFT JOIN transfers`,
+Combined wallet transaction history - `deployments LEFT JOIN transfers`,
 one row per transfer, or one row per deployment that produced no transfer.
 Hasura-tracked with public SELECT (`limit: 5000`,
-**`allow_aggregations: true`**) — this is the only view (alongside the
-`deployments` and `transfers` tables) where public aggregate queries work.
+**`allow_aggregations: true`**) — it is one of the views and tables where
+public aggregate queries work, alongside `blocks`, `block_heights_view`,
+`deployments`, `transfers` and `pending_deploys`.
 
 ```graphql
 type transaction_history_view {
@@ -467,42 +468,123 @@ query Ancestors($hash: String!) {
 
 ### Get Latest Blocks
 
+The home Recent Blocks table and Live Activity use this light query. It returns
+no nested deployments: open `/block/hash/{hash}` to load the block details and
+its deployments.
+
 ```graphql
-query GetLatestBlocks($limit: Int = 10, $offset: Int = 0) {
+query GetLatestBlocks($limit: Int = 10, $offset: Int = 0, $where: blocks_bool_exp = {}) {
   blocks(
     limit: $limit
     offset: $offset
     order_by: { block_number: desc }
+    where: $where
   ) {
     block_number
     block_hash
-    timestamp
     proposer
+    timestamp
     deployment_count
-    state_hash
-    pre_state_hash
-    state_root_hash
-    bonds_map
-    fault_tolerance
     finalization_status
-    # DAG parents — there is no parent_hash column on blocks
-    parent_links {
-      parent_index
-      parent_block {
-        block_hash
-        block_number
-      }
+  }
+}
+```
+
+Transaction search (`SEARCH_TRANSACTIONS`) matches `deployer_address` in both
+the All deploys and Contract deploys branches, so a vault address finds its
+deploys in either tab.
+
+### Get Height Counts
+
+`GET_HEIGHT_COUNTS` uses public aggregates so the height page can show exact
+totals even when only the first sibling page is loaded. `$deploymentWhere` must
+carry the same block and finalization filter as the deployment list.
+
+```graphql
+query GetHeightCounts($blockNumber: bigint!, $deploymentWhere: deployments_bool_exp!) {
+  height_total: blocks_aggregate(
+    where: { block_number: { _eq: $blockNumber } }
+  ) {
+    aggregate { count }
+  }
+  height_finalized: blocks_aggregate(
+    where: {
+      block_number: { _eq: $blockNumber }
+      finalization_status: { _eq: "finalized" }
     }
-    deployments {
-      deploy_id
-      deployer
-      deployer_address
-      term
-      timestamp
-      deployment_type
-      phlo_cost
-      errored
+  ) {
+    aggregate { count }
+  }
+  deployment_total: deployments_aggregate(where: $deploymentWhere) {
+    aggregate { count }
+  }
+}
+```
+
+### Get Height Deployments
+
+`GET_HEIGHT_DEPLOYMENTS` pages the deployments across every sibling at one
+height. The explorer requests 50 rows at a time and asks `GetHeightCounts` for
+the exact total.
+
+```graphql
+query GetHeightDeployments($where: deployments_bool_exp!, $limit: Int!, $offset: Int!) {
+  deployments(
+    where: $where
+    order_by: { timestamp: desc }
+    limit: $limit
+    offset: $offset
+  ) {
+    deploy_id
+    deployer
+    deployer_address
+    term
+    timestamp
+    deployment_type
+    block_number
+    errored
+    status
+    transfers {
+      id
+      from_address
+      to_address
+      amount_asi
+      status
     }
+  }
+}
+```
+
+### Get Address Deployments
+
+`GET_ADDRESS_DEPLOYMENTS` lists deploys submitted by an address that emitted no
+transfer events. Both the page and the total use the same filter.
+
+```graphql
+query GetAddressDeployments($address: String!, $limit: Int!, $offset: Int!) {
+  deployments(
+    where: {
+      deployer_address: { _eq: $address }
+      _not: { transfers: {} }
+    }
+    order_by: { timestamp: desc }
+    limit: $limit
+    offset: $offset
+  ) {
+    deploy_id
+    deployment_type
+    timestamp
+    block_number
+    errored
+    status
+  }
+  deployments_aggregate(
+    where: {
+      deployer_address: { _eq: $address }
+      _not: { transfers: {} }
+    }
+  ) {
+    aggregate { count }
   }
 }
 ```
@@ -932,10 +1014,11 @@ query PollForNetworkActivity {
 
 ### Poll for Network Stats
 
-> Public aggregate queries are only enabled on `deployments`, `transfers`
-> and `transaction_history_view`. `blocks_aggregate`, `validators_aggregate`,
-> `validator_bonds_aggregate` will fail with `validation-failed` for the
-> anonymous `public` role — restrict those to admin-authenticated clients.
+> Public aggregate queries are enabled on `blocks`, `block_heights_view`,
+> `deployments`, `transfers`, `transaction_history_view` and `pending_deploys`.
+> `validators_aggregate` and `validator_bonds_aggregate` will fail with
+> `validation-failed` for the anonymous `public` role — restrict those to
+> admin-authenticated clients.
 
 ```graphql
 query PollForNetworkStats {

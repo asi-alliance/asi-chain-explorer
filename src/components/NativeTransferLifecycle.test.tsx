@@ -12,9 +12,11 @@ jest.mock('react-router-dom', () => {
 });
 
 const DEPLOY = 'deploy-under-review';
+const FROM = '1111' + 'a'.repeat(40);
+const TO = '1111' + 'b'.repeat(40);
 const outcome = (overrides: object) => ({
   __typename: 'native_transfer_lifecycle', call_id: 'call', call_index: 0, initiation_block_hash: 'hash-1',
-  initiation_block_number: '1', initiation_deploy_id: DEPLOY, from_address: '1111sender', to_address: '1111receiver',
+  initiation_block_number: '1', initiation_deploy_id: DEPLOY, from_address: FROM, to_address: TO,
   requested_amount: '1000000000000000000', token_decimals: 18, status: 'pending', result_id: null,
   completion_block_hash: null, completion_block_number: null, completion_deploy_id: null, transfer_id: null,
   ...overrides,
@@ -49,6 +51,8 @@ test('lists calls started by the deploy with status, exact amount and completion
   ]) });
 
   const rows = cells(screen.getByRole('table', { name: 'Calls started by this deploy' }));
+  expect(within(rows[0][1]).getByRole('link')).toHaveAttribute('href', `/address/${FROM}`);
+  expect(within(rows[0][2]).getByRole('link')).toHaveAttribute('href', `/address/${TO}`);
   expect(rows.map((row) => row[4].textContent)).toEqual(['Pending', 'Completed', 'Rejected', 'Coalesced']);
   expect(rows.map((row) => row[3].textContent)).toEqual(['1 ASI', '1 ASI', '-0.000000000000000005 ASI', 'not-a-number']);
   const links = within(rows[1][5]).getAllByRole('link');

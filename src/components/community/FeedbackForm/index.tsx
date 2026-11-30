@@ -33,7 +33,7 @@ const initialFormFields: TFormFields = {
     category: FeedbackCategory.QUESTION,
 };
 
-const FeedbackForm = (): ReactElement => {
+const FeedbackForm = (): ReactElement | null => {
     const [isRequestHandling, setIsRequestHandling] = useState(false);
     const [isRequestSent, setIsRequestSent] = useState(false);
     const [isRequestErrored, setIsRequestErrored] = useState(false);
@@ -41,7 +41,8 @@ const FeedbackForm = (): ReactElement => {
     const [formFields, setFormFields] =
         useState<TFormFields>(initialFormFields);
 
-    const captchaFetch = getCaptchaFetch();
+    const configured = Boolean(endpoints.FEEDBACK);
+    const captchaFetch = configured ? getCaptchaFetch() : fetch;
 
     const options: OptionType[] = [
         { value: FeedbackCategory.QUESTION, title: "Question" },
@@ -148,6 +149,10 @@ const FeedbackForm = (): ReactElement => {
             setIsRequestHandling(false);
         }
     };
+
+    if (!configured) {
+        return null;
+    }
 
     return (
         <Fragment>

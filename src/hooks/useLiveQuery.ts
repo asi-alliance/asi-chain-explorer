@@ -1,18 +1,12 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useSubscription } from '@apollo/client';
 import type { ApolloError, DocumentNode, OperationVariables } from '@apollo/client';
+import { usePageVisible } from './usePageVisible';
 
 // Used only after the WebSocket subscription failed.
 export const LIVE_FALLBACK_POLL_MS = 5000;
 
 const LIVE_RETRY_MS = 30_000;
-
-function subscribeVisibility(notify: () => void) {
-  document.addEventListener('visibilitychange', notify);
-  return () => document.removeEventListener('visibilitychange', notify);
-}
-
-const pageVisible = () => document.visibilityState !== 'hidden';
 
 export interface LiveQueryResult<T> {
   data: T | undefined;
@@ -41,7 +35,7 @@ export function useLiveQuery<T = any, V extends OperationVariables = OperationVa
   query: DocumentNode,
   { variables, skip = false, fallbackPollMs = LIVE_FALLBACK_POLL_MS }: LiveQueryOptions<V> = {},
 ): LiveQueryResult<T> {
-  const visible = useSyncExternalStore(subscribeVisibility, pageVisible);
+  const visible = usePageVisible();
   const paused = skip || !visible;
   const [recovering, setRecovering] = useState(false);
   const live = useSubscription<T, V>(subscription, { variables, skip: paused });

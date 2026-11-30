@@ -47,6 +47,7 @@ export interface Block {
 export interface Deployment {
   deploy_id: string;
   deployer: string;
+  deployer_address?: string;
   term: string;
   timestamp: number;
   deployment_type?: string;

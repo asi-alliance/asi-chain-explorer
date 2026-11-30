@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AdvancedSearch from "./AdvancedSearch";
-import ConnectionStatus from "./ConnectionStatus";
 import { usePendingDeploysStatus } from "../hooks/usePendingDeploysStatus";
 import Logo from "./Logo";
 
@@ -111,11 +110,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                                 placeholder="Search block, tx, or address"
                             />
                         </div>
-                        <ConnectionStatus
-                            position="inline"
-                            showDetails={false}
-                            size="sm"
-                        />
                     </div>
                 </div>
 
@@ -178,3 +172,4 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 };
 
 export default Layout;
+

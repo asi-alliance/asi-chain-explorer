@@ -7,8 +7,9 @@ import { useNow } from '../hooks/useNow';
 import { usePendingDeploysStatus } from '../hooks/usePendingDeploysStatus';
 import { heightLabel } from '../utils/blockHeight';
 import { getBlockPath } from '../utils/blockPath';
-import { deployTime, pendingDeployStatus, snapshotTime, staleSnapshotAge } from '../utils/pendingDeploys';
+import { deployTime, earliestProposalHeight, pendingDeployStatus, snapshotTime, staleSnapshotAge } from '../utils/pendingDeploys';
 import type { PendingDeploysStatus } from '../utils/pendingDeploys';
+import WalletAddressLink from './WalletAddressLink';
 
 interface PendingDeployDetailsProps {
   deploy: PendingDeploy;
@@ -78,9 +79,10 @@ export const PendingDeployLeftBuffer: React.FC<{ sig: string }> = ({ sig }) => (
 
 const PendingDeployDetails: React.FC<PendingDeployDetailsProps> = ({ deploy }) => {
   const status = pendingDeployStatus(deploy);
+  const earliestProposal = earliestProposalHeight(deploy.valid_after_block_number);
   const fields: Array<[string, React.ReactNode]> = [
     ['Deploy signature', <span className="mono" style={{ wordBreak: 'break-all' }}>{deploy.sig}</span>],
-    ['Deployer address', <span className="mono" style={{ wordBreak: 'break-all' }}>{deploy.deployer_address}</span>],
+    ['Deployer address', <span className="mono" style={{ wordBreak: 'break-all' }}><WalletAddressLink address={deploy.deployer_address} /></span>],
     ['Submitted', timeText(deploy.timestamp)],
     ['Valid after block', heightLabel(deploy.valid_after_block_number)],
     ['Expires', deploy.expiration_timestamp && String(deploy.expiration_timestamp) !== '0'
@@ -115,6 +117,13 @@ const PendingDeployDetails: React.FC<PendingDeployDetailsProps> = ({ deploy }) =
           'This deploy is in a validator deploy buffer and is not in a block yet. This page updates when the deploy is indexed.'
         )}
       </p>
+      {status.state !== 'included' && (
+        <p className="text-muted" role="note" style={{ fontSize: '14px' }}>
+          {earliestProposal === null
+            ? 'Earliest proposal height unavailable.'
+            : `Earliest proposal #${earliestProposal}. Inclusion is not guaranteed.`}
+        </p>
+      )}
       <LivePendingSourceNotes />
       <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '0.5rem 1.5rem' }}>
         {fields.map(([label, value]) => (

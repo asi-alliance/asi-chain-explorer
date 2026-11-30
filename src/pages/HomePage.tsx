@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery, gql } from "@apollo/client";
 import type { OperationVariables } from "@apollo/client";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, RefreshCw } from "lucide-react";
 import {
     GET_NETWORK_STATS,
     GET_LATEST_BLOCKS,
@@ -16,6 +16,7 @@ import RealtimeActivityFeed from "../components/RealtimeActivityFeed";
 import RecentDataExporter, { ExportEntities } from "../components/RecentDataExporter";
 import SearchField from "../components/SearchField";
 import { getBlockPath } from "../utils/blockPath";
+import { usePageVisible } from "../hooks/usePageVisible";
 import { heightInput } from "../utils/blockHeight";
 import { searchPattern } from "../utils/search";
 // import { useRealtimeBlocks } from '../services/websocketService';
@@ -30,6 +31,44 @@ const GET_RECENT_BLOCKS = gql`
         }
     }
 `;
+
+function SummaryCard({
+    title,
+    titleAttr,
+    value,
+    valueClass,
+    to,
+    ariaLabel,
+    loading,
+}: {
+    title: string;
+    titleAttr?: string;
+    value: React.ReactNode;
+    valueClass?: string;
+    to?: string;
+    ariaLabel?: string;
+    loading?: boolean;
+}) {
+    const content = (
+        <>
+            <h3 className="text-muted" style={{ marginBottom: "0.5rem" }} title={titleAttr}>
+                {title}
+            </h3>
+            <h2 className={valueClass} style={{ margin: 0 }}>
+                {loading ? <span className="skeleton skeleton--stat" aria-hidden="true" /> : value}
+            </h2>
+            {to && <ArrowUpRight size={16} className="summary-card-link__arrow" aria-hidden="true" />}
+        </>
+    );
+
+    return to ? (
+        <Link to={to} className="asi-card glass summary-card-link" aria-label={ariaLabel}>
+            {content}
+        </Link>
+    ) : (
+        <div className="asi-card glass">{content}</div>
+    );
+}
 
 function RecentBlocksSkeleton() {
     return (
@@ -68,6 +107,8 @@ const HomePage: React.FC = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const [searchQuery, setSearchQuery] = useState(urlQuery);
     const blocksPerPage = 20;
+    const visible = usePageVisible();
+    const wasVisible = useRef(visible);
 
     useEffect(() => {
         setSearchQuery(urlQuery);
@@ -96,7 +137,7 @@ const HomePage: React.FC = () => {
         error: statsError,
         refetch: refetchStats,
     } = useQuery(GET_NETWORK_STATS, {
-        pollInterval: 3000, // Poll every 3 seconds
+        pollInterval: visible ? 3000 : 0,
     });
 
     // Get recent blocks for calculating average block time
@@ -106,7 +147,7 @@ const HomePage: React.FC = () => {
         error: recentBlocksError,
         refetch: refetchRecentBlocks,
     } = useQuery(GET_RECENT_BLOCKS, {
-        pollInterval: 5000, // Poll every 5 seconds
+        pollInterval: visible ? 5000 : 0,
     });
 
     // Get paginated blocks with polling - use search query if present.
@@ -160,8 +201,17 @@ const HomePage: React.FC = () => {
         variables: queryVariables,
         // Only a text search pauses polling: its results do not change, while
         // the finalized-only filter keeps showing new finalized blocks.
-        pollInterval: isSearching ? 0 : 2000,
+        pollInterval: isSearching || !visible ? 0 : 2000,
     });
+
+    useEffect(() => {
+        if (visible && !wasVisible.current) {
+            void refetchStats();
+            void refetchRecentBlocks();
+            if (!isSearching) void refetchBlocks();
+        }
+        wasVisible.current = visible;
+    }, [visible, isSearching, refetchStats, refetchRecentBlocks, refetchBlocks]);
 
     const stats = statsData?.network_stats?.[0] as NetworkStats;
     // The lookahead row only decides whether Next is available.
@@ -198,6 +248,15 @@ const HomePage: React.FC = () => {
     const networkStatusUnavailable = Boolean(recentBlocksError) && !recentBlocksData && blocks.length === 0;
     const blocksUnavailable = Boolean(blocksError) && !blocksQueryData;
     const blocksRefreshing = blocksLoading && Boolean(blocksQueryData);
+    const blocksLive = blocksUnavailable
+        ? { label: "Offline", color: "var(--alert-red)" }
+        : blocksError
+            ? { label: "Updates paused", color: "var(--warning-orange)" }
+            : blocksLoading && !blocksQueryData
+                ? { label: "Connecting…", color: "var(--text-tertiary)" }
+                : isSearching
+                    ? { label: "Updates paused", color: "var(--warning-orange)" }
+                    : { label: "Live Updates", color: "var(--asi-lime)" };
 
     const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter") {
@@ -214,106 +273,70 @@ const HomePage: React.FC = () => {
 
     return (
         <>
-            {/* Main Dashboard Grid */}
-            <div
-                style={{
-                    // display: 'grid',
-                    // gridTemplateColumns: '2fr 1fr',
-                    // gap: '2rem',
-                    // marginBottom: '2rem'
-                    display: "flex",
-                    flexWrap: "wrap",
-                    columnGap: "2rem",
-                    justifyContent: "center",
-                }}
-            >
-                {/* Left Column - Main Content */}
-                <div style={{ flex: "1 1 0", minWidth: 0 }}>
-                    {overviewError && (
-                        <div
-                            className={`data-state ${overviewUnavailable ? 'data-state--error' : 'data-state--warning'}`}
-                            role={overviewUnavailable ? 'alert' : 'status'}
-                        >
-                            <AlertTriangle size={16} aria-hidden="true" />
-                            <span>
-                                {overviewUnavailable
-                                    ? 'Network overview is unavailable.'
-                                    : 'Some overview data could not be refreshed.'}
-                            </span>
-                            <button type="button" className="btn btn-secondary data-state__retry" onClick={retryOverview}>
-                                <RefreshCw size={14} aria-hidden="true" /> Retry
-                            </button>
-                        </div>
-                    )}
-                    {/* Summary Cards Row */}
-                    <div className="summary-grid" aria-busy={overviewLoading}>
-                        <div className="asi-card glass">
-                            <h3
-                                className="text-muted"
-                                style={{ marginBottom: "0.5rem" }}
-                                title="Latest indexed block height"
-                            >
-                                Latest Height
-                            </h3>
-                            <h2 className="text-success" style={{ margin: 0 }}>
-                                {recentBlocksLoading && !recentBlocksData
-                                    ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                                    : latestBlockNumber === "-" ? "—" : latestBlockNumber}
-                            </h2>
-                        </div>
-                        <div className="asi-card glass">
-                            <h3
-                                className="text-muted"
-                                style={{ marginBottom: "0.5rem" }}
-                            >
-                                Active Validators
-                            </h3>
-                            <h2 style={{ margin: 0 }}>
-                                {statsLoading && !stats
-                                    ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                                    : stats?.active_validators || stats?.total_validators || "—"}
-                            </h2>
-                        </div>
-                        <div className="asi-card glass">
-                            <h3
-                                className="text-muted"
-                                style={{ marginBottom: "0.5rem" }}
-                            >
-                                Avg Block Time
-                            </h3>
-                            <h2 style={{ margin: 0 }}>
-                                {recentBlocksLoading && !recentBlocksData
-                                    ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                                    : avgBlockTime !== null ? `${(avgBlockTime as number).toFixed(1)}s` : "N/A"}
-                            </h2>
-                        </div>
-                        <div className="asi-card glass">
-                            <h3
-                                className="text-muted"
-                                style={{ marginBottom: "0.5rem" }}
-                            >
-                                Network Status
-                            </h3>
-                            <h2 className={recentNetworkActive ? "text-success" : "text-muted"} style={{ margin: 0 }}>
-                                {recentBlocksLoading && !recentBlocksData
-                                    ? <span className="skeleton skeleton--stat" aria-hidden="true" />
-                                    : networkStatusUnavailable ? "—" : recentNetworkActive ? "Active" : "Inactive"}
-                            </h2>
-                        </div>
-                    </div>
+            {overviewError && (
+                <div
+                    className={`data-state ${overviewUnavailable ? 'data-state--error' : 'data-state--warning'}`}
+                    role={overviewUnavailable ? 'alert' : 'status'}
+                >
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>
+                        {overviewUnavailable
+                            ? 'Network overview is unavailable.'
+                            : 'Some overview data could not be refreshed.'}
+                    </span>
+                    <button type="button" className="btn btn-secondary data-state__retry" onClick={retryOverview}>
+                        <RefreshCw size={14} aria-hidden="true" /> Retry
+                    </button>
                 </div>
+            )}
 
-                {/* Right Column - Real-time Activity Feed */}
-                <RealtimeActivityFeed
-                    maxItems={30}
-                    showConnectionStatus={false}
-                    compact={true}
-                    height="400px"
+            {/* Summary Cards Row */}
+            <div className="summary-grid" aria-busy={overviewLoading}>
+                <SummaryCard
+                    title="Latest Height"
+                    titleAttr="Latest indexed block height"
+                    value={latestBlockNumber === "-" ? "—" : latestBlockNumber}
+                    valueClass="text-success"
+                    to={latestBlockNumber !== "-" ? getBlockPath(null, latestBlockNumber) : undefined}
+                    ariaLabel={`Latest height ${latestBlockNumber}. Open height overview`}
+                    loading={recentBlocksLoading && !recentBlocksData}
+                />
+                <SummaryCard
+                    title="Active Validators"
+                    value={stats?.active_validators || stats?.total_validators || "—"}
+                    to="/validators"
+                    ariaLabel="Active validators. Open validators"
+                    loading={statsLoading && !stats}
+                />
+                <SummaryCard
+                    title="Avg Block Time"
+                    value={avgBlockTime !== null ? `${(avgBlockTime as number).toFixed(1)}s` : "N/A"}
+                    to="/statistics"
+                    ariaLabel="Average block time. Open statistics"
+                    loading={recentBlocksLoading && !recentBlocksData}
+                />
+                <SummaryCard
+                    title="Recent Activity"
+                    value={networkStatusUnavailable ? "—" : recentNetworkActive ? "Active" : "Inactive"}
+                    valueClass={recentNetworkActive ? "text-success" : "text-muted"}
+                    to="/statistics"
+                    ariaLabel="Recent chain activity. Open statistics"
+                    loading={recentBlocksLoading && !recentBlocksData}
                 />
             </div>
 
-            {/* Recent Blocks Section */}
-            <section className="asi-card">
+            <div className="home-layout">
+                <aside className="home-rail" aria-label="Live activity">
+                    <RealtimeActivityFeed
+                        maxItems={30}
+                        showConnectionStatus={false}
+                        compact={true}
+                        height="clamp(360px, calc(100vh - 240px), 680px)"
+                    />
+                </aside>
+
+                {/* Recent Blocks Section */}
+                <section className="asi-card home-blocks">
                 <div className="section-header">
                     <div className="header-content-wrapper">
                         <div className="title">
@@ -380,12 +403,13 @@ const HomePage: React.FC = () => {
                         >
                             <span
                                 className="status-indicator"
-                                style={{ background: "var(--asi-lime)" }}
+                                style={{ background: blocksLive.color }}
                             ></span>
                             <h3
-                                className="text-muted"  
+                                className="text-muted"
+                                style={{ color: blocksLive.color }}
                             >
-                                Live Updates
+                                {blocksLive.label}
                             </h3>
                         </div>
                     </div>
@@ -626,9 +650,12 @@ const HomePage: React.FC = () => {
                         <RecentDataExporter entityToExport={ExportEntities.BLOCKS} />
                     </div>
                 )}
-            </section>
+                </section>
+            </div>
         </>
     );
 };
 
 export default HomePage;
+
+

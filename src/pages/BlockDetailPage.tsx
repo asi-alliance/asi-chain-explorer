@@ -1,17 +1,18 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
-import { AlertTriangle, ChevronRight, RefreshCw } from 'lucide-react';
-import { GET_BLOCK_DETAILS, GET_BLOCKS_AT_HEIGHT, GET_HEIGHT_COUNTS, GET_LATEST_HEIGHT, GET_BLOCK_SIZE } from '../graphql/queries';
+import { AlertTriangle, ArrowRightLeft, ChevronRight, RefreshCw, Zap } from 'lucide-react';
+import { GET_BLOCK_DETAILS, GET_BLOCKS_AT_HEIGHT, GET_HEIGHT_COUNTS, GET_HEIGHT_DEPLOYMENTS, GET_LATEST_HEIGHT, GET_BLOCK_SIZE } from '../graphql/queries';
 import { Block, Deployment } from '../types';
 import { formatRelativeTime } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
 import { getParentHashes } from '../utils/blockParent';
 import { heightInput } from '../utils/blockHeight';
-import { formatRaw, groupThousands } from '../utils/amounts';
+import { decimalText, formatRaw, groupThousands } from '../utils/amounts';
 import { getBlockPath } from '../utils/blockPath';
 import CopyButton from '../components/CopyButton';
 import ShareLinkButton from '../components/ShareLinkButton';
+import WalletAddressLink from '../components/WalletAddressLink';
 import '../styles/height.css';
 
 function HeightSkeleton() {
@@ -60,6 +61,9 @@ const BlockDetailPage: React.FC = () => {
   const routeHeight = height ?? blockNumber;
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const [deploymentOffset, setDeploymentOffset] = useState(0);
+  const [heightDeployments, setHeightDeployments] = useState<Deployment[]>([]);
+  const requestedDeploymentOffset = useRef(0);
   const statusFilter = searchParams.get('status') === 'finalized'
     ? 'finalized'
     : searchParams.get('status') === 'unfinalized' ? 'unfinalized' : 'all';
@@ -83,18 +87,51 @@ const BlockDetailPage: React.FC = () => {
     skip: !blockHash,
   });
   const heightResult = useQuery(GET_BLOCKS_AT_HEIGHT, {
-    variables: { filter: heightFilter },
+    variables: { filter: heightFilter, limit: 100, offset: 0 },
     skip: !routeHeight,
   });
   const latestHeightResult = useQuery<{ blocks: Array<{ block_number: string }> }>(GET_LATEST_HEIGHT);
+  // The hash route has no height param, so take it from the loaded block to
+  // count its DAG siblings as well.
+  const hashBlockNumber = (hashResult.data?.blocks || [])[0]?.block_number;
+  const countHeight = routeHeight || (hashBlockNumber !== undefined ? String(hashBlockNumber) : '');
+  const deploymentFilter = {
+    block_number: { _eq: countHeight },
+    ...(statusFilter === 'finalized'
+      ? { block: { finalization_status: { _eq: 'finalized' } } }
+      : statusFilter === 'unfinalized'
+        ? { block: { finalization_status: { _neq: 'finalized' } } }
+        : {}),
+  };
   const heightCountsResult = useQuery<{
     height_total?: { aggregate?: { count?: number } };
     height_finalized?: { aggregate?: { count?: number } };
+    deployment_total?: { aggregate?: { count?: number } };
   }>(GET_HEIGHT_COUNTS, {
-    variables: { blockNumber: routeHeight || '0' },
-    skip: !routeHeight,
+    variables: { blockNumber: countHeight || '0', deploymentWhere: deploymentFilter },
+    skip: !countHeight,
     errorPolicy: 'ignore',
   });
+  const heightDeploymentsResult = useQuery<{ deployments: Deployment[] }>(GET_HEIGHT_DEPLOYMENTS, {
+    variables: { where: deploymentFilter, limit: 50, offset: deploymentOffset },
+    skip: !routeHeight || Boolean(blockHash),
+  });
+
+  useEffect(() => {
+    const page = heightDeploymentsResult.data?.deployments;
+    if (!page) return;
+    setHeightDeployments(previous => {
+      if (requestedDeploymentOffset.current === 0) return page;
+      const seen = new Set(previous.map((deployment) => deployment.deploy_id));
+      return [...previous, ...page.filter((deployment) => !seen.has(deployment.deploy_id))];
+    });
+  }, [heightDeploymentsResult.data]);
+
+  useEffect(() => {
+    requestedDeploymentOffset.current = 0;
+    setDeploymentOffset(0);
+    setHeightDeployments([]);
+  }, [countHeight, statusFilter]);
 
   const activeResult = blockHash ? hashResult : heightResult;
   const { data, loading, error } = activeResult;
@@ -175,6 +212,13 @@ const BlockDetailPage: React.FC = () => {
   const truncateAddress = (address: string) => {
     if (!address || address.length < 32) return address;
     return `${address.slice(0, 20)}...${address.slice(-20)}`;
+  };
+
+  // Validator keys are 130 characters; a compact label keeps the summary card
+  // inside its border. The full key stays in the title and aria-label.
+  const shortenKey = (key: string) => {
+    if (!key || key.length <= 20) return key;
+    return `${key.slice(0, 8)}…${key.slice(-8)}`;
   };
 
   const formatBlockSize = (value: string | number | null | undefined) => {
@@ -272,6 +316,43 @@ const BlockDetailPage: React.FC = () => {
         ? formatDate(latestTimestamp)
         : `${formatDate(earliestTimestamp)} – ${formatDate(latestTimestamp)}`;
 
+    const hasExactHeightTotal = heightCountsResult.data?.height_total?.aggregate?.count !== undefined;
+    const filteredTotal = statusFilter === 'finalized'
+      ? finalizedTotal
+      : statusFilter === 'unfinalized'
+        ? Math.max(heightTotal - finalizedTotal, 0)
+        : heightTotal;
+    const siblingTotal = hasExactHeightTotal ? filteredTotal : matchingBlocks.length;
+    const hasMoreSiblings = hasExactHeightTotal
+      ? matchingBlocks.length < siblingTotal
+      : matchingBlocks.length >= 100;
+    const deploymentTotal = heightCountsResult.data?.deployment_total?.aggregate?.count
+      ?? heightDeployments.length;
+    const hasMoreDeployments = heightDeployments.length < deploymentTotal;
+
+    const loadMoreSiblings = () => {
+      const existing = new Set(matchingBlocks.map((sibling) => sibling.block_hash));
+      void heightResult.fetchMore({
+        variables: { offset: matchingBlocks.length, limit: 100 },
+        updateQuery: (previous, { fetchMoreResult }) => {
+          if (!fetchMoreResult) return previous;
+          return {
+            ...fetchMoreResult,
+            blocks: [
+              ...previous.blocks,
+              ...fetchMoreResult.blocks.filter((sibling: Block) => !existing.has(sibling.block_hash)),
+            ],
+          };
+        },
+      });
+    };
+
+    const loadMoreDeployments = () => {
+      if (heightDeploymentsResult.loading || heightDeployments.length >= deploymentTotal) return;
+      requestedDeploymentOffset.current = heightDeployments.length;
+      setDeploymentOffset(heightDeployments.length);
+    };
+
     return (
       <>
         {staleNotice}
@@ -326,10 +407,20 @@ const BlockDetailPage: React.FC = () => {
             </div>
           </div>
 
-          {matchingBlocks.length === 100 && (
+          {matchingBlocks.length > 0 && (
             <p className="height-overview__limit">
-              Showing the first 100 {statusFilter === 'all' ? 'blocks' : `${statusFilter} blocks`} at this height.
+              Showing {matchingBlocks.length.toLocaleString()} of {siblingTotal.toLocaleString()}{' '}
+              {statusFilter === 'all' ? 'blocks' : `${statusFilter} blocks`} at this height.
             </p>
+          )}
+          {hasMoreSiblings && (
+            <button
+              type="button"
+              className="btn btn-secondary height-overview__load-more"
+              onClick={() => void loadMoreSiblings()}
+            >
+              Load more siblings
+            </button>
           )}
 
           <div className="height-overview__legend">
@@ -398,6 +489,100 @@ const BlockDetailPage: React.FC = () => {
               ))}
             </ol>
           )}
+
+          {filteredSiblings.length > 0 && (
+            <div className="height-deployments">
+              <div className="height-deployments__head">
+                <h2>Transactions at this height</h2>
+                {deploymentTotal > 0 && (
+                  <span className="height-deployments__count">
+                    {deploymentTotal} {deploymentTotal === 1 ? 'deployment' : 'deployments'}
+                  </span>
+                )}
+              </div>
+              {heightDeploymentsResult.loading && heightDeployments.length === 0 ? (
+                <p className="height-deployments__empty text-muted">Loading transactions...</p>
+              ) : heightDeploymentsResult.error && heightDeployments.length === 0 ? (
+                <p className="height-deployments__empty text-muted">Transactions at this height are unavailable.</p>
+              ) : heightDeployments.length === 0 ? (
+                <p className="height-deployments__empty text-muted">
+                  No deployments in the {statusFilter === 'all' ? 'blocks' : `${statusFilter} blocks`} at this height.
+                </p>
+              ) : (
+                <>
+                  <p className="height-deployments__hint text-muted">
+                    Transactions can be recorded in any sibling block at this height.
+                  </p>
+                  <ul className="height-deployments__list">
+                    {heightDeployments.map((deployment) => {
+                      const transfer = deployment.transfers?.[0];
+                      const blockHash = deployment.block_hash || '';
+                      let amountText = `Transfer ${CURRENT_TOKEN}`;
+                      if (transfer) {
+                        try {
+                          amountText = `${groupThousands(decimalText(transfer.amount_asi))} ${CURRENT_TOKEN}`;
+                        } catch {
+                          // Keep the generic label for an unparseable amount.
+                        }
+                      }
+                      const typeLabel = transfer
+                        ? 'Transfer'
+                        : deployment.deployment_type === 'asi_transfer' ? 'ASI transfer' : 'Deployment';
+                      return (
+                        <li key={deployment.deploy_id} className="height-deployment">
+                          <span className={`height-deployment__icon${transfer ? ' is-transfer' : ''}`} aria-hidden="true">
+                            {transfer ? <ArrowRightLeft size={14} /> : <Zap size={14} />}
+                          </span>
+                          <div className="height-deployment__body">
+                            <div className="height-deployment__title">
+                              <Link to={`/transaction/${encodeURIComponent(deployment.deploy_id)}`}>
+                                {transfer ? amountText : 'Deployment'}
+                              </Link>
+                              <span className="height-deployment__type">{typeLabel}</span>
+                            </div>
+                            <div className="height-deployment__meta">
+                              <span className="mono" title={deployment.deployer}>
+                                {deployment.deployer_address
+                                  ? <WalletAddressLink address={deployment.deployer_address} short />
+                                  : truncateAddress(deployment.deployer)}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <Link
+                                to={getBlockPath(blockHash, deployment.block_number)}
+                                className="mono"
+                                title={blockHash ? `Block ${blockHash}` : `Height ${deployment.block_number}`}
+                              >
+                                {blockHash ? `${blockHash.slice(0, 8)}…${blockHash.slice(-6)}` : `#${deployment.block_number}`}
+                              </Link>
+                              <span aria-hidden="true">·</span>
+                              <span title={formatDate(deployment.timestamp)}>
+                                {formatTimestamp(deployment.timestamp)}
+                              </span>
+                            </div>
+                          </div>
+                          <ChevronRight size={16} aria-hidden="true" className="height-deployment__chevron" />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="height-deployments__footer">
+                    <p className="height-deployments__hint text-muted">
+                      Showing {heightDeployments.length} of {deploymentTotal} deployments.
+                    </p>
+                    {hasMoreDeployments && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => void loadMoreDeployments()}
+                      >
+                        Load more transactions
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </section>
       </>
     );
@@ -425,16 +610,26 @@ const BlockDetailPage: React.FC = () => {
       <div className="summary-grid mb-3">
         <div className="asi-card glass">
           <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Height</p>
-          <h3 className="text-success" style={{ margin: 0 }}>
-            <Link to={getBlockPath(null, block.block_number)}>
-              {block.block_number.toLocaleString()}
-            </Link>
-          </h3>
+          <div className="detail-copy-row">
+            <h3 className="text-success" style={{ margin: 0 }}>
+              <Link to={getBlockPath(null, block.block_number)}>
+                {block.block_number.toLocaleString()}
+              </Link>
+            </h3>
+            <CopyButton dataToCopy={String(block.block_number)} label="Copy height" iconSize={13} />
+          </div>
         </div>
-        <div className="asi-card glass">
+        <div className="asi-card glass block-proposer-card">
           <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Proposer</p>
-          <h3 style={{ margin: 0 }}>
-            {truncateAddress(block.proposer)}
+          <h3>
+            <Link
+              className="mono block-proposer-link"
+              to="/validators"
+              title={block.proposer}
+              aria-label={`View validators for proposer ${block.proposer}`}
+            >
+              {shortenKey(block.proposer)}
+            </Link>
           </h3>
         </div>
         <div className="asi-card glass">
@@ -460,6 +655,17 @@ const BlockDetailPage: React.FC = () => {
         </p>
       )}
 
+      {blockHash && deploymentCount === 0 && heightTotal > 1 && (
+        <div className="data-state data-state--warning" role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>
+            This block is one of {heightTotal} sibling blocks at height #{block.block_number} and contains no deployments.
+            Transactions at this height can be recorded in any sibling block.{' '}
+            <Link to={getBlockPath(null, block.block_number)}>View all blocks at this height</Link>.
+          </span>
+        </div>
+      )}
+
       {/* Block Details */}
       <section className="asi-card">
         <h2 style={{ marginBottom: '1.5rem' }}>Block Details</h2>
@@ -469,12 +675,6 @@ const BlockDetailPage: React.FC = () => {
           gap: 'var(--spacing-sm) var(--spacing-lg)',
           margin: 0 
         }}>
-          <dt>Height</dt>
-          <dd className="block-number detail-copy-row">
-            <Link to={getBlockPath(null, block.block_number)}>{block.block_number.toLocaleString()}</Link>
-            <CopyButton dataToCopy={String(block.block_number)} label="Copy height" iconSize={13} />
-          </dd>
-          
           <dt>Block Hash</dt>
           <dd className="mono detail-copy-row">
             <span className="detail-hash">{block.block_hash}</span>
@@ -515,8 +715,9 @@ const BlockDetailPage: React.FC = () => {
           <dd className="mono">{block.pre_state_hash || 'N/A'}</dd>
           
           <dt>Proposer</dt>
-          <dd>
-            <span className="mono" style={{ fontSize: '11px' }}>{block.proposer}</span>
+          <dd className="mono detail-copy-row">
+            <span style={{ fontSize: '11px' }} title={block.proposer}>{shortenKey(block.proposer)}</span>
+            <CopyButton dataToCopy={block.proposer} label="Copy proposer" iconSize={13} />
           </dd>
           
           <dt>Timestamp</dt>
@@ -722,14 +923,14 @@ const BlockDetailPage: React.FC = () => {
                             From
                           </dt>
                           <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                            {transferDetails.from}
+                            <WalletAddressLink address={transferDetails.from} short />
                           </dd>
                           
                           <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
                             To
                           </dt>
                           <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                            {transferDetails.to}
+                            <WalletAddressLink address={transferDetails.to} short />
                           </dd>
                           
                           <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
@@ -761,8 +962,10 @@ const BlockDetailPage: React.FC = () => {
                       <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
                         Deployer
                       </dt>
-                      <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                        {deploy.deployer}
+                      <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }} title={deploy.deployer}>
+                        {deploy.deployer_address
+                          ? <WalletAddressLink address={deploy.deployer_address} short />
+                          : deploy.deployer}
                       </dd>
                       
                       <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
@@ -819,11 +1022,15 @@ const BlockDetailPage: React.FC = () => {
                           <dd style={{ fontSize: '13px', margin: 0 }}>
                             {deploy.transfers.map((transfer) => (
                               <div key={transfer.id} style={{ marginBottom: '0.35rem' }}>
+                                <WalletAddressLink address={transfer.from_address} short />
+                                <span aria-hidden="true"> → </span>
+                                <WalletAddressLink address={transfer.to_address} short />
                                 <Link
                                   className="height-link"
                                   to={`/transaction/${encodeURIComponent(deploy.deploy_id)}?tab=transfers`}
+                                  title="Open the transfer transaction"
                                 >
-                                  {truncateAddress(transfer.from_address)} → {truncateAddress(transfer.to_address)}
+                                  {' '}tx
                                 </Link>
                                 <span className="text-muted">
                                   {' '}

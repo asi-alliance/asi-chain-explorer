@@ -1,9 +1,10 @@
 # Explorer roadmap
 
-Current focus: PR #84 carries the frontend polish tracked in
+Current focus: PR #86 carries the layout, Live Activity, block-page, search and
+accessibility fixes on top of the PR #84 polish tracked in
 [asi-chain-explorer#83](https://github.com/asi-alliance/asi-chain-explorer/issues/83).
-This file records what PR #79 and PR #84 ship and what remains; indexer health is now part of the Statistics dashboard.
-backend-dependent scope lives in
+This file records what PR #79, PR #84 and PR #86 ship and what remains; indexer
+health is now part of the Statistics dashboard. Backend-dependent scope lives in
 [asi-chain-indexer#66](https://github.com/asi-alliance/asi-chain-indexer/issues/66).
 
 ## Shipped in PR #79
@@ -78,8 +79,9 @@ backend-dependent scope lives in
 ## After PR #79
 
 - A positive wallet balance below the eight-decimal display precision reads
-  `<0.00000001 ASI`; the exact amount stays in the hover/focus tooltip and the
-  accessible description. A dotted underline marks a truncated balance.
+  `<0.00000001 ASI`. The balance is a button: it toggles the full token
+  precision, including trailing zeros, and exposes a copy action for the exact
+  amount.
 - Live Activity identifies DAG sibling blocks by hash, so blocks at one height
   no longer share a React key or read as duplicate rows.
 - A single search match reads `Showing 1 result`; later pages keep the absolute
@@ -115,7 +117,7 @@ Tracked in
       Sequence Number and Shard ID metadata; the block page keeps the real values.
 - [x] Removed the unrouted BlocksPage, TransfersPage and DeploymentsPage, the
       unused BlockVisualization, BlockCard, LoadingSpinner and genesis-funding
-      utility, and their tests. ConnectionStatus remains live in Layout.
+      utility, and their tests. The hardcoded header ConnectionStatus was later removed in PR #86.
 - [x] Indexer health moved into the Statistics dashboard: eight cards in two
       rows show the indexer status, sync progress and last indexed block with
       its lag. `/indexer-status` redirects to `/statistics`, and the separate
@@ -134,36 +136,145 @@ Tracked in
       `N/A` on an indexer without migration 008 and for blocks indexed before
       that migration.
 - [x] The height overview applies `?status=finalized` and
-      `?status=unfinalized` in GraphQL before the 100-sibling limit and reads
-      exact sibling and finalized totals from `blocks_aggregate` when the
+      `?status=unfinalized` in GraphQL before the first 100-sibling page and
+      reads exact sibling and finalized totals from `blocks_aggregate` when the
       indexer exposes that public aggregate, with a loaded-sibling fallback.
+      PR #86 adds Load more beyond that first page.
 - [x] Search on the Contract deploys tab applies `_not: { transfers: {} }`
       before its 30-row limit, so newer transfer deploys cannot hide matching
       contract deploys.
 - [x] The validators table labels `validator_bonds` heights as the latest stake
       snapshot, because the indexer writes a row for each block even when stake
       is unchanged.
-- [x] CI uses `actions/checkout@v7` and `actions/setup-node@v7`; the suite has
-      417 tests in 39 suites.
+- [x] CI uses `actions/checkout@v7` and `actions/setup-node@v7`.
 
-## Blocked by the indexer / Hasura
+## Shipped in PR #86
 
-Tracked in
-[asi-chain-indexer#66](https://github.com/asi-alliance/asi-chain-indexer/issues/66).
-[Indexer #70](https://github.com/asi-alliance/asi-chain-indexer/pull/70) adds the
-public aggregates, grouped height view and search indexes. The explorer uses
-them where deployed and keeps its capped fallback on older schemas:
+- The content container is 1440px. Overview cards occupy one full-width row;
+  at 1400px and wider Live Activity sits in a sticky rail beside Recent Blocks,
+  and below 1400px it stays above the blocks.
+- Every Live Activity row is a real link: a block opens its exact DAG sibling,
+  a transfer opens the transaction transfers tab, and a deployment opens the
+  transaction page. Rows use a stretched title link and a visible focus ring.
+- Live Activity does not repeat a transfer as both "Transfer" and
+  "New Deployment"; a deploy that emitted transfers is represented once with
+  the transfer amount and parties.
+- The DAG height overview lists transactions from every visible sibling block
+  and links each transaction and its source block.
+- A specific sibling block with no deployments explains that it is one of N
+  siblings and links to the height overview.
+- The block summary proposer is a compact 8+8 key with the full key in the
+  title and an accessible link to the validators page.
+- The From -> To transfer icon is a fixed 32px circle instead of a 32x40
+  ellipse caused by the inherited line height.
+- Block deployment cards and the transaction list link deployer and transfer
+  addresses through `WalletAddressLink`; the transaction page deployer is an
+  address link too.
+- The address page adds a Contract deployments table for deploys by
+  `deployer_address` that emitted no transfer events.
+- Address balances use an optional `INDEXER_ADDRESS_URL` upstream prefix. The
+  default remains the indexer's `/api/address/` path; the Public Testnet
+  explorer override points at `/api/indexer/address/`, so the local Docker
+  image can read balances without changing the production route.
+- Statistics adds a 30-day range, Peak TPS for the highest bucket, and a
+  metrics freshness line that warns when `network_metrics_buckets` is more
+  than 30 minutes old.
+- Home overview cards link to the latest height, validators and statistics
+  views, with a hover/focus treatment and an arrow.
+- Transaction search accepts vault addresses through `deployer_address` and is
+  stored in `?q=`, so the search survives a refresh and can be shared.
+- The header height result uses `blocks_aggregate` for the exact sibling count.
+- Transaction search tabs use public aggregates for exact counts and the footer
+  says `Showing 30 of N` when the row list is capped.
+- `/search` adds Best match ordering: exact IDs first, then prefixes, then
+  substrings, bounded to 20 matches per type.
+- Live Activity and Recent Blocks labels reflect connecting, live, paused or
+  offline instead of a fixed green "Live"; a failed feed shows an explicit
+  unavailable state with Retry.
+- Live Activity requests 10 blocks, 10 transfers and 10 deployments, keeps
+  relative ages fresh with `useNow`, and pauses polling in a hidden tab.
+- Height siblings and transactions page 100 and 50 at a time with Load more and
+  exact aggregate totals; the Block Details proposer is compact with a copy
+  action. Deployment pages advance the offset with a deploy-ID tie-breaker
+  instead of growing the first request.
+- Address contract deployments use the same next-page offset and append only
+  unseen deploy IDs.
+- The block summary keeps the height copy action; Block Details no longer
+  repeats Height, so the same value is not shown twice.
+- The hardcoded header ConnectionStatus is removed; the Home card is renamed
+  Recent Activity to describe chain activity rather than connectivity.
+- Pending deploy details show the earliest possible proposal height and state
+  that inclusion is not guaranteed.
+- Contract deployments on the address page show the exact total and Load more.
+- Pending deploy details and list rows, plus native transfer lifecycle From/To
+  cells, link vault addresses to `/address/{address}`.
+- The home block table and Live Activity use a light `GET_LATEST_BLOCKS`
+  without nested deployments; the latest transfer and deployment feeds select
+  only rendered fields. The block detail page keeps its deployments.
+- Statistics replaces "Transactions/sec" with the selected-range total,
+  `Transactions (1d/6h/7d/1h)`, showing the transfer subset and the range
+  average TPS. The performance chart states that TPS counts every deployment;
+  tiny rates use `< 0.0001` instead of the misleading `< 0.01`.
+- Statistics polling slows to 10s, 30s and 60s for 1d, 7d and 30d, and pauses
+  while the tab is hidden. A range whose first active bucket starts late is
+  labelled `Transactions (…, partial)` and shows the first covered time.
+- Live Activity filters transfer deployments before its ten-row limit and shows
+  `Updates paused` when a successful Home search stops block polling.
+- Live Activity groups DAG siblings at one height into a single `Height #...`
+  row that links to the height overview. New rows wait behind an `N new` action
+  while the list is scrolled.
+- Home pauses its statistics, recent-block and block-list polling in a hidden
+  tab and refetches them when the tab returns.
+- Transaction, address-deployment, address-transfer and validator-history
+  failures show an explicit Retry instead of an empty list or a bare error.
+- Transaction detail and transaction-list tabs replace the history entry, so
+  Back returns to the previous page instead of walking through tab states.
+- Transaction tabs expose `tablist`, `tab` and `tabpanel` roles with
+  arrow/Home/End navigation and a roving tab stop instead of `aria-pressed`.
+- The redundant "N deploys: X contract + Y with transfers" summary above the
+  transaction-list tabs is removed; the tab labels carry the counts.
+- Regression tests cover activity links and dedupe, DAG height transactions,
+  the compact proposer and its copy action, tab history, the statistics total
+  and 30-day/peak/freshness behavior, address deployment links and Load more,
+  deployer-address search in every deploy tab, height Load more, live connection
+  states, the Live Activity Retry state and height grouping, linked pending/native
+  addresses, unified error/Retry states, offset pagination, partial metrics
+  coverage, the earliest pending proposal and keyboard tab navigation; the
+  image contract test covers the default, override and invalid address upstream;
+  the suite has 463 tests in 40 suites.
 
-- Exact height counts and grouped-by-height pagination across pages.
-- Counts on `/search` type tabs (currently capped at the 30-row search limit).
-- `pg_trgm` indexes and a ranked unified search surface for `%term%` queries.
-- Removing the `6+`/`100+` count caps once public aggregates are available.
+## Available with indexer #70
+
+[Indexer #70](https://github.com/asi-alliance/asi-chain-indexer/pull/70)
+merged at `e2bb2aa`. The explorer can use `blocks_aggregate`,
+`block_heights_view`, the public deployment/transfer aggregates and the
+prefix/trigram search indexes without another indexer code change.
+
+- The explorer now consumes those objects: exact height counts, exact search-tab
+  totals, and bounded Best match ranking with exact/prefix/substring passes.
+- Metrics-bucket seeding/backfill and `deployment_action` backfill remain
+  indexer operations, not explorer code.
 
 ## Next
 
-- [Explorer #85](https://github.com/asi-alliance/asi-chain-explorer/issues/85):
-  explain the earliest possible proposal height on pending deploy details. The
-  long pending-list explainer stays removed; this is a separate, factual note
-  on the detail page.
 - [Explorer #80](https://github.com/asi-alliance/asi-chain-explorer/issues/80):
-  move the remaining polling pages to GraphQL subscriptions.
+  evaluate GraphQL subscriptions for the remaining polling pages. Live Activity
+  already has explicit error/Retry, timer-based ages, hidden-tab pause, DAG
+  height grouping and the `N new` buffer; the remaining feed work is the
+  subscription path.
+- Optional `/activity` page with URL-backed All/Blocks/Transfers/Deploys
+  filters and a longer virtualized history; the home card becomes a preview.
+- Address page: add labels for known validators, the faucet and bridge
+  contracts. Remaining text-only addresses are activity/search descriptions
+  where the whole row is already a link, not table cells.
+- Statistics: monitor metrics-bucket retention and backfill, and make the
+  block-time definition explicit: Home averages recent blocks, while the
+  Statistics card uses the per-height metric.
+- Block Details still repeats Proposer, Time and Status from the summary cards;
+  remove those rows once their copy and detailed timestamp needs are covered.
+- Accessibility: desktop keyboard/focus audit beyond the tab sets, including
+  the new retry controls.
+
+
+
+

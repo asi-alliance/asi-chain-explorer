@@ -377,18 +377,17 @@ Hasura is configured by the indexer's `scripts/full-init-hasura.sh` (run from
    role, set by `HASURA_GRAPHQL_UNAUTHORIZED_ROLE=public`) gets SELECT on
    every tracked table/view with `limit: 5000`.** Aggregate queries
    (`<table>_aggregate { aggregate { count } }`, `sum`, `avg`, etc.) are
-   **only enabled for `deployments`, `transfers` and `transaction_history_view`**
-   (`allow_aggregations: true`). All other tables/views keep
-   `allow_aggregations: false` — calling `<table>_aggregate` on them returns
-   `validation-failed` for the public role, which is what the explorer's
-   transactions page was hitting before the indexer was reconfigured. The
-   deploy self-test in `deploy.sh` verifies this split.
+   **enabled for `blocks`, `block_heights_view`, `deployments`, `transfers`,
+   `transaction_history_view` and `pending_deploys`** (`allow_aggregations:
+   true`). All other tables/views, including `validators` and
+   `validator_bonds`, keep `allow_aggregations: false` - calling
+   `<table>_aggregate` on them returns `validation-failed` for the public role.
+   The deploy self-test in `deploy.sh` verifies this split.
 
 > **Frontend implication.** Anonymous (no admin-secret) callers can issue
-> count-style aggregates only against `deployments`, `transfers`, and
-> `transaction_history_view`. Any new count-style query in the explorer that
-> targets another table (e.g. `blocks_aggregate`, `validators_aggregate`)
-> must either be admin-authenticated, or the indexer's
+> count-style aggregates against the tables and views above. Any new
+> count-style query in the explorer that targets another table (for example
+> `validators_aggregate`) must either be admin-authenticated, or the indexer's
 > `AGGREGATE_ENABLED_TABLES` list in `full-init-hasura.sh` must be extended.
 
 Configuration in docker-compose.yml:

@@ -1,7 +1,7 @@
 import React from 'react';
 import { PendingDeploysStatusProvider } from '../hooks/usePendingDeploysStatus';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useSubscription } from '@apollo/client';
 import TransactionDetailPage from './TransactionDetailPage';
 import { mockOperations, operationName, pendingStatusRows } from '../testing/apolloOperations';
@@ -20,9 +20,19 @@ jest.mock('react-router-dom', () => {
 jest.mock('react-syntax-highlighter', () => ({ Prism: () => null }));
 jest.mock('react-syntax-highlighter/dist/esm/styles/prism', () => ({ vscDarkPlus: {} }), { virtual: true });
 
+function LocationProbe() {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname + location.search}</span>;
+}
+
+function HistoryBack() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>History back</button>;
+}
+
 const SIG = '3045022100' + 'ef'.repeat(30);
 const pending = {
-  __typename: 'pending_deploys', sig: SIG, deployer: '04' + 'cd'.repeat(32), deployer_address: '1111pendingdeployer',
+  __typename: 'pending_deploys', sig: SIG, deployer: '04' + 'cd'.repeat(32), deployer_address: '1111' + 'a'.repeat(40),
   term: 'new x in { x!(1) }', timestamp: '1762770000000', phlo_price: '1', phlo_limit: '500000',
   valid_after_block_number: '12', shard_id: 'root', expiration_timestamp: '0', is_rejected: false,
   fetched_at: '2026-11-11T00:00:00', included_deployment: null,
@@ -78,7 +88,10 @@ test('shows a pending deploy instead of "not found" and reloads when the deploy 
   expect(screen.getByRole('heading', { name: 'Deploy Pending' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Transaction Not Found' })).not.toBeInTheDocument();
   expect(screen.getByText(SIG)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: pending.deployer_address }))
+    .toHaveAttribute('href', `/address/${pending.deployer_address}`);
   expect(screen.getByText('#12')).toBeInTheDocument();
+  expect(screen.getByText('Earliest proposal #13. Inclusion is not guaranteed.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Code' })).toBeInTheDocument();
   expect(refetch).not.toHaveBeenCalled();
 
@@ -201,6 +214,58 @@ test('shows when the deploy was first seen and warns when the indexer status is 
   expect(screen.getByRole('note', { name: 'Stale snapshot' })).toBeInTheDocument();
 });
 
+test('keeps detail tab switches out of browser history', async () => {
+  mockOperations({
+    GetTransactionDetails: () => ({
+      data: {
+        deployments: [{
+          __typename: 'deployments', deploy_id: SIG, sig: SIG, deployer: '04' + 'ab'.repeat(32),
+          term: 'new x in { x!(1) }', timestamp: '1762770000000', deployment_type: 'contract_call',
+          phlo_cost: '277155', phlo_price: '100000000000', phlo_limit: '1000000',
+          valid_after_block_number: '903', status: 'included', errored: false,
+          block_number: '904', block_hash: 'b'.repeat(64), created_at: '2026-11-11T00:00:00',
+          transfers: [],
+          block: {
+            __typename: 'blocks', block_number: 904, block_hash: 'b'.repeat(64),
+            token_decimals: 18, parent_links: [], timestamp: '1762770000000',
+            proposer: 'v', deployment_count: 1, state_hash: 's', finalization_status: 'finalized',
+            justifications: [], created_at: '2026-11-11T00:00:00',
+          },
+        }],
+      },
+      refetch: jest.fn(),
+    }),
+    WatchPendingDeploysStatus: () => ({ data: { indexer_state: pendingStatusRows() } }),
+    GetPendingDeploy: () => ({}),
+    GetDeploymentIndexed: () => ({}),
+    GetPendingDeploysStatus: () => ({}),
+    WatchPendingDeploy: () => ({ data: { pending_deploys: [] } }),
+    WatchDeploymentIndexed: () => ({ data: { deployments: [] } }),
+  });
+
+  render(
+    <MemoryRouter initialEntries={['/', `/transaction/${SIG}`]} initialIndex={1}>
+      <PendingDeploysStatusProvider>
+        <Routes>
+          <Route path="/" element={<p>home</p>} />
+          <Route path="/transaction/:transactionId" element={<TransactionDetailPage />} />
+        </Routes>
+        <LocationProbe />
+        <HistoryBack />
+      </PendingDeploysStatusProvider>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByRole('tab', { name: 'Overview' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+  fireEvent.click(screen.getByRole('tab', { name: /^Transfers/ }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Block Info' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?tab=block'));
+
+  fireEvent.click(screen.getByRole('button', { name: 'History back' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/));
+});
+
 test('shows the executed deploy fee in ASI using the block decimals', async () => {
   renderLookup({
     details: {
@@ -257,3 +322,45 @@ test('labels RChain mainnet deployments in the genesis block', async () => {
   expect(screen.getByText(/Imported from RChain mainnet/)).toBeInTheDocument();
   expect(screen.queryByText(/over 7 years ago/)).not.toBeInTheDocument();
 });
+
+
+test('exposes the detail tabs as an ARIA tablist and moves with the keyboard', async () => {
+  renderLookup({
+    details: {
+      data: {
+        deployments: [{
+          __typename: 'deployments', deploy_id: SIG, deployer: '04' + 'ab'.repeat(32),
+          term: 'new x in { x!(1) }', timestamp: '1762770000000', deployment_type: 'contract_call',
+          phlo_cost: '277155', phlo_price: '100000000000', phlo_limit: '1000000',
+          valid_after_block_number: '903', status: 'included', errored: false,
+          block_number: '904', block_hash: 'b'.repeat(64), created_at: '2026-11-11T00:00:00',
+          transfers: [],
+          block: {
+            __typename: 'blocks', block_number: 904, block_hash: 'b'.repeat(64),
+            token_decimals: 18, parent_links: [], timestamp: '1762770000000',
+            proposer: 'v', deployment_count: 1, state_hash: 's', finalization_status: 'finalized',
+            justifications: [], created_at: '2026-11-11T00:00:00',
+          },
+        }],
+      },
+    },
+  });
+
+  const overview = await screen.findByRole('tab', { name: 'Overview' });
+  expect(screen.getByRole('tablist', { name: 'Transaction detail tabs' })).toBeInTheDocument();
+  expect(overview).toHaveAttribute('aria-selected', 'true');
+
+  fireEvent.keyDown(overview, { key: 'ArrowRight' });
+  const code = screen.getByRole('tab', { name: 'Code' });
+  expect(code).toHaveAttribute('aria-selected', 'true');
+  expect(code).toHaveFocus();
+
+  fireEvent.keyDown(code, { key: 'End' });
+  const block = screen.getByRole('tab', { name: 'Block Info' });
+  expect(block).toHaveAttribute('aria-selected', 'true');
+  expect(block).toHaveFocus();
+
+  fireEvent.keyDown(block, { key: 'ArrowRight' });
+  expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+});
+

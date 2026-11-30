@@ -1,4 +1,5 @@
 import type { PendingDeploy } from '../types';
+import { blockHeight, MAX_BLOCK_HEIGHT } from './blockHeight';
 
 export type PendingDeployState = 'included' | 'retrying' | 'pending';
 
@@ -17,6 +18,16 @@ export function pendingDeployStatus(deploy: Pick<PendingDeploy, 'is_rejected' | 
     return { state: 'retrying', label: 'Retrying after rejection', className: 'text-warning' };
   }
   return { state: 'pending', label: 'Pending', className: 'text-warning' };
+}
+
+/**
+ * A deploy signed with Valid after block N can first be proposed at N + 1.
+ * Missing or unrepresentable heights stay unknown; reaching N + 1 never
+ * guarantees inclusion.
+ */
+export function earliestProposalHeight(value: unknown): bigint | null {
+  const height = blockHeight(value);
+  return height === null || height >= MAX_BLOCK_HEIGHT ? null : height + 1n;
 }
 
 // Deploy timestamps are milliseconds; Hasura returns bigint values as strings.

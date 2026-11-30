@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { useLazyQuery, useQuery } from '@apollo/client';
 import HomePage from './HomePage';
@@ -103,6 +103,7 @@ test('shows skeleton rows and cards while the overview loads', () => {
 
   expect(screen.getByRole('status', { name: 'Loading recent blocks' })).toBeInTheDocument();
   expect(document.querySelectorAll('.skeleton--stat')).toHaveLength(4);
+  expect(screen.getByText('Connecting…')).toBeInTheDocument();
 });
 
 test('shows explicit overview and block errors with Retry actions', () => {
@@ -173,6 +174,11 @@ test('keeps loaded blocks when a refresh fails', () => {
 
   expect(screen.getByRole('link', { name: /Open height 7589/ })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /View validators for proposer/ })).toHaveAttribute('href', '/validators');
+  expect(screen.getByRole('link', { name: /Latest height 7589/ })).toHaveAttribute('href', '/height/7589');
+  expect(screen.getByRole('link', { name: /Active validators/ })).toHaveAttribute('href', '/validators');
+  expect(screen.getByRole('link', { name: /Average block time/ })).toHaveAttribute('href', '/statistics');
+  expect(screen.getByRole('link', { name: /Recent chain activity/ })).toHaveAttribute('href', '/statistics');
+  expect(screen.getByText('Updates paused')).toBeInTheDocument();
   expect(screen.getByText('Recent blocks could not be refreshed.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
   expect(refetchBlocks).toHaveBeenCalledTimes(1);
@@ -183,4 +189,41 @@ test('labels the block status legend instead of relying on colour', () => {
   const legend = screen.getByRole('group', { name: 'Block status legend' });
   expect(within(legend).getByText('Confirmed')).toBeInTheDocument();
   expect(within(legend).getByText('Unfinalized')).toBeInTheDocument();
+});
+test('shows paused updates for a successful block search', () => {
+  render(
+    <MemoryRouter initialEntries={['/?q=123']}>
+      <HomePage />
+    </MemoryRouter>
+  );
+
+  expect(screen.getByText('Updates paused')).toBeInTheDocument();
+  expect(screen.queryByText('Live Updates')).not.toBeInTheDocument();
+});
+test('pauses Home polling in a hidden tab and refreshes when visible', () => {
+  const refetchStats = jest.fn();
+  const refetchRecent = jest.fn();
+  const refetchBlocks = jest.fn();
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = operationName(query);
+    const refetch = name === 'GetNetworkStats' ? refetchStats
+      : name === 'GetRecentBlocks' ? refetchRecent : refetchBlocks;
+    return { data: { blocks: [], network_stats: [] }, loading: false, refetch };
+  });
+  const visibility = jest.spyOn(document, 'visibilityState', 'get');
+  try {
+    visibility.mockReturnValue('hidden');
+    renderHome();
+    const calls = (useQuery as jest.Mock).mock.calls;
+    expect(calls.length).toBeGreaterThanOrEqual(3);
+    expect(calls.every(([, options]) => options.pollInterval === 0)).toBe(true);
+
+    visibility.mockReturnValue('visible');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(refetchStats).toHaveBeenCalledTimes(1);
+    expect(refetchRecent).toHaveBeenCalledTimes(1);
+    expect(refetchBlocks).toHaveBeenCalledTimes(1);
+  } finally {
+    visibility.mockRestore();
+  }
 });

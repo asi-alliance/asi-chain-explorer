@@ -6,8 +6,9 @@ import {
     formatTime,
 } from "../utils/calculateBlockTime";
 import { groupThousands } from "../utils/amounts";
-import { formatLocalTime, formatRelativeTime } from "../utils/time";
+import { formatLocalTime, formatRelativeTime, toMillis } from "../utils/time";
 import { useIndexerStatus } from "../hooks/useIndexerStatus";
+import { usePageVisible } from "../hooks/usePageVisible";
 import {
     Activity,
     Database,
@@ -61,6 +62,7 @@ const GET_STATS = gql`
             args: { p_range_hours: $hours, p_divisions: $divisions }
         ) {
             bucket_start
+            bucket_end
             avg_block_time_seconds
             avg_tps
             deployments_count
@@ -97,6 +99,7 @@ enum TimeRanges {
     SIX_HOURS = 6,
     ONE_DAY = 24,
     ONE_WEEK = 168,
+    THIRTY_DAYS = 720,
 }
 
 const timeValues: Record<TimeRanges, ITimeSet> = {
@@ -124,9 +127,23 @@ const timeValues: Record<TimeRanges, ITimeSet> = {
         divisions: 7,
         formatter: formatDate,
     },
+    [TimeRanges.THIRTY_DAYS]: {
+        value: TimeRanges.THIRTY_DAYS,
+        label: "30d",
+        divisions: 10,
+        formatter: formatDate,
+    },
 };
 
 const timeSetData: ITimeSet[] = Object.values(timeValues);
+
+/** Larger ranges read the slow metrics path, so poll them less often. */
+const statsPollInterval = (hours: number): number => {
+    if (hours <= TimeRanges.SIX_HOURS) return 5000;
+    if (hours <= TimeRanges.ONE_DAY) return 10_000;
+    if (hours <= TimeRanges.ONE_WEEK) return 30_000;
+    return 60_000;
+};
 
 /** Keeps large counts readable and tiny rates honest instead of rounding to 0. */
 export const formatMetric = (value: string | number | null | undefined): string => {
@@ -142,7 +159,7 @@ export const formatMetric = (value: string | number | null | undefined): string 
     }
     // Below four-decimal precision, print an honest bound rather than 0.0000.
     if (Math.abs(numeric) < 0.0001) {
-        return "< 0.01";
+        return "< 0.0001";
     }
     if (Number.isInteger(numeric)) {
         return numeric.toLocaleString("en-US");
@@ -177,6 +194,8 @@ const NetworkDashboard: React.FC = () => {
     const [timeRange, setTimeRange] = useState<ITimeSet>(
         timeValues[TimeRanges.ONE_DAY]
     );
+    const visible = usePageVisible();
+    const pollInterval = visible ? statsPollInterval(timeRange.value) : 0;
 
     const {
         data: stats,
@@ -185,16 +204,48 @@ const NetworkDashboard: React.FC = () => {
         refetch: refetchStats,
     } = useQuery(GET_STATS, {
         variables: { hours: timeRange.value, divisions: timeRange.divisions },
-        pollInterval: 3000,
+        pollInterval,
     });
 
     const statsUnavailable = Boolean(statsError) && !stats;
     const indexer = useIndexerStatus();
 
+    const metricsBuckets = stats?.get_network_metrics ?? [];
+    const metricsThrough = metricsBuckets[metricsBuckets.length - 1]?.bucket_end;
+    const metricsStale = Boolean(metricsThrough)
+        && Date.now() - toMillis(metricsThrough) > 30 * 60 * 1000;
+    const metricsRangeStart = Date.now() - timeRange.value * 60 * 60 * 1000;
+    const firstActiveMetrics = metricsBuckets.find((bucket: any) => (
+        Number(bucket.deployments_count) > 0 || Number(bucket.transfers_count) > 0
+    ));
+    const metricsCoverageStart = firstActiveMetrics?.bucket_start
+        ? toMillis(firstActiveMetrics.bucket_start)
+        : NaN;
+    const expectedBucketMs = timeRange.value * 60 * 60 * 1000 / timeRange.divisions;
+    const metricsCoveragePartial = Number.isFinite(metricsRangeStart)
+        && Number.isFinite(metricsCoverageStart)
+        && metricsCoverageStart - metricsRangeStart > Math.max(expectedBucketMs * 1.5, 60 * 60 * 1000);
+
     const keyMetrics = useMemo((): MetricCard[] => {
         const lastBlock = stats?.blocks[0] ?? {};
         const buckets = stats?.get_network_metrics ?? [];
         const lastRecord = buckets[buckets.length - 1] ?? {};
+        // A transaction is a deployment. Transfers are one kind of deployment,
+        // so the range total counts every deploy, including transfers.
+        const deploymentTotal = buckets.reduce(
+            (sum: number, item: any) => sum + Number(item.deployments_count ?? 0),
+            0
+        );
+        const transferTotal = buckets.reduce(
+            (sum: number, item: any) => sum + Number(item.transfers_count ?? 0),
+            0
+        );
+        const rangeTps = deploymentTotal / Math.max(timeRange.value * 3600, 1);
+        const peakBucket = buckets.reduce(
+            (peak: any, item: any) => Number(item.avg_tps) > Number(peak?.avg_tps ?? -1) ? item : peak,
+            buckets[0]
+        );
+        const peakTps = Number(peakBucket?.avg_tps ?? 0);
         const network = stats?.network_stats[0];
         const blockNumber = lastBlock.block_number;
         // Heights are Hasura bigints; format the string exactly instead of
@@ -259,11 +310,23 @@ const NetworkDashboard: React.FC = () => {
                 loading: statsLoading,
             },
             {
-                title: "Transactions/sec",
-                value: formatMetric(lastRecord.avg_tps),
+                title: `Transactions (${timeRange.label}${metricsCoveragePartial ? ', partial' : ''})`,
+                value: deploymentTotal.toLocaleString("en-US"),
                 icon: <Zap size={20} />,
                 color: "#3b82f6",
-                description: "Network throughput",
+                description: `All deployments · ${transferTotal.toLocaleString("en-US")} transfers · ${formatMetric(rangeTps)} TPS`,
+                descriptionTitle: "A transaction is a deployment. This counts every deployment in the selected range, including transfers; TPS is the range average.",
+                loading: statsLoading,
+            },
+            {
+                title: "Peak TPS",
+                value: formatMetric(peakTps),
+                icon: <Gauge size={20} />,
+                color: "#3b82f6",
+                description: peakBucket?.bucket_end
+                    ? `Bucket ending ${formatLocalTime(peakBucket.bucket_end)}`
+                    : "No activity in this range",
+                descriptionTitle: "Highest bucket average in the selected range",
                 loading: statsLoading,
             },
             {
@@ -319,7 +382,7 @@ const NetworkDashboard: React.FC = () => {
                 loading: indexerLoading,
             },
         ];
-    }, [stats, indexer, isStatsLoading]);
+    }, [stats, indexer, isStatsLoading, timeRange, metricsCoveragePartial]);
 
     const chartsData = useMemo((): ChartPoint[] => {
         if (!stats) {
@@ -367,6 +430,28 @@ const NetworkDashboard: React.FC = () => {
                     <p style={{ margin: 0, color: "#9ca3af" }}>
                         Real-time ASI Chain network monitoring and analytics
                     </p>
+                    <p
+                        style={{
+                            margin: "0.35rem 0 0",
+                            color: metricsStale ? "#f59e0b" : "#6b7280",
+                            fontSize: "0.78rem",
+                        }}
+                        title="network_metrics_buckets is refreshed by the indexer. A value older than 30 minutes means the pre-aggregation is stale."
+                    >
+                        {metricsThrough
+                            ? `Metrics through ${formatLocalTime(metricsThrough)} (${formatRelativeTime(metricsThrough)})`
+                            : "Metrics freshness unavailable"}
+                        {metricsStale ? " · pre-aggregation is stale" : ""}
+                    </p>
+                    {metricsCoveragePartial && (
+                        <p
+                            role="status"
+                            style={{ margin: "0.25rem 0 0", color: "#f59e0b", fontSize: "0.78rem" }}
+                            title="The selected range starts before the first metrics bucket with activity. Totals and TPS for earlier periods are incomplete."
+                        >
+                            Metrics start {formatLocalTime(firstActiveMetrics?.bucket_start)}; earlier activity is not included in this range.
+                        </p>
+                    )}
                 </div>
 
                 <div
@@ -563,6 +648,9 @@ const NetworkDashboard: React.FC = () => {
                     <h3 style={{ marginBottom: "1rem" }}>
                         Performance Metrics
                     </h3>
+                    <p style={{ margin: "-0.5rem 0 1rem", color: "#6b7280", fontSize: "0.8rem" }}>
+                        Transactions per second counts every deployment, including transfers.
+                    </p>
                     {showSkeletons ? (
                         <ChartSkeleton label="Loading performance metrics" />
                     ) : !hasBuckets ? (
@@ -586,6 +674,7 @@ const NetworkDashboard: React.FC = () => {
                                     label={{
                                         value:
                                             timeRange.value === TimeRanges.ONE_WEEK
+                                                || timeRange.value === TimeRanges.THIRTY_DAYS
                                                 ? "Date"
                                                 : "Time",
                                         position: "insideBottomLeft",
@@ -671,6 +760,7 @@ const NetworkDashboard: React.FC = () => {
                                     label={{
                                         value:
                                             timeRange.value === TimeRanges.ONE_WEEK
+                                                || timeRange.value === TimeRanges.THIRTY_DAYS
                                                 ? "Date"
                                                 : "Time",
                                         position: "insideBottomLeft",

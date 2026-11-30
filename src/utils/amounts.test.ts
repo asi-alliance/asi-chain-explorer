@@ -1,4 +1,4 @@
-import { decimalRaw, decimalText, formatRaw, groupThousands, normalizedRaw, rawInteger, percentage, truncateDecimal, compactDecimal } from './amounts';
+import { decimalRaw, decimalText, fixedDecimal, formatRaw, groupThousands, normalizedRaw, rawInteger, percentage, truncateDecimal, compactDecimal } from './amounts';
 
 test('keeps raw units exact through display and parsing', () => {
   for (const raw of [2n**53n+1n, 2n**63n, 2n**128n, 2n**256n-1n]) {
@@ -56,6 +56,13 @@ test('shows positive amounts below the display precision as less than', () => {
   expect(compactDecimal('10000.5')).toBe('10,000.5');
   expect(compactDecimal('0')).toBe('0');
   expect(compactDecimal('0.123', 0)).toBe('<1');
+});
+
+test('pads a balance to full token precision, including trailing zeros', () => {
+  expect(fixedDecimal('100', 18)).toBe('100.000000000000000000');
+  expect(fixedDecimal('1.2', 3)).toBe('1.200');
+  expect(fixedDecimal('1', 0)).toBe('1');
+  expect(() => fixedDecimal('1.234', 2)).toThrow('Amount precision');
 });
 
 test.each([-1, 78, 1.5, NaN])('rejects invalid decimal precision %p', decimals => {

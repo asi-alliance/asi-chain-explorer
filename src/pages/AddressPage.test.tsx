@@ -1,6 +1,6 @@
 import React from 'react';
 import { ApolloClient, ApolloLink, ApolloProvider, InMemoryCache, Observable } from '@apollo/client';
-import { act, render, fireEvent, screen } from '@testing-library/react';
+import { act, render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import AdvancedSearch from '../components/AdvancedSearch';
 import AddressPage from './AddressPage';
@@ -31,6 +31,7 @@ function show(path: string, transfers: { id: string; [key: string]: unknown }[] 
     cache: new InMemoryCache(),
     link: link ?? new ApolloLink(({ operationName }) => Observable.of({ data: operationName === 'AddressHistoryBounds'
       ? { newest: transfers.slice(0, 1).map(({ id }) => ({ id })), indexer_state: cursor === null ? [] : [{ value: cursor }] }
+      : operationName === 'GetAddressDeployments' ? { deployments: [] }
       : { transfers } })),
   });
   return render(<ApolloProvider client={client}><MemoryRouter initialEntries={[path]}>
@@ -48,13 +49,11 @@ test.each(['Enter', 'click'])('full address opens its balance without indexed tr
   fireEvent.change(input, { target: { value: address } });
   if (action === 'Enter') fireEvent.keyDown(input, { key: 'Enter' });
   else fireEvent.click(screen.getByRole('link', { name: /Wallet address/ }));
-  const compact = await screen.findByText('20,001 ASI');
-  expect(compact).toBeInTheDocument();
-  expect(compact).toHaveAttribute('data-exact', '20,001.000000000000000001 ASI');
-  const exactId = compact.getAttribute('aria-describedby');
-  expect(exactId).toBeTruthy();
-  expect(document.getElementById(exactId as string))
-    .toHaveTextContent('20,001.000000000000000001 ASI');
+  const toggle = await screen.findByRole('button', { name: '20,001 ASI' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(toggle).toHaveTextContent('20,001.000000000000000001 ASI');
   expect(screen.getByRole('link', { name: '#7294' })).toHaveAttribute('href', '/block/hash/' + hash);
   expect(await screen.findByText('No indexed transfers found.')).toBeInTheDocument();
   expect(screen.getByText('Indexed through block #7294.')).toBeInTheDocument();
@@ -62,19 +61,32 @@ test.each(['Enter', 'click'])('full address opens its balance without indexed tr
   expect(fetchMock).toHaveBeenCalledWith('/api/indexer/address/' + address, expect.anything());
 });
 
-test('shows eight decimals by default and the exact balance on hover', async () => {
+test('shows eight decimals by default and toggles the full balance', async () => {
   fetchMock.mockResolvedValue({ ok: true, json: async () => ({
     address, balance: '899999999999999998091895', token_decimals: 18, block_hash: hash, block_number: 7294,
   }) });
   show('/address/' + address);
-  const compact = await screen.findByText('899,999.99999999 ASI');
-  expect(compact).toBeInTheDocument();
-  expect(compact).toHaveAttribute('data-exact', '899,999.999999999998091895 ASI');
-  expect(compact).toHaveAttribute('tabindex', '0');
-  const exactId = compact.getAttribute('aria-describedby');
-  expect(exactId).toBeTruthy();
-  expect(document.getElementById(exactId as string))
-    .toHaveTextContent('899,999.999999999998091895 ASI');
+  const toggle = await screen.findByRole('button', { name: '899,999.99999999 ASI' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(toggle).toHaveTextContent('899,999.999999999998091895 ASI');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveTextContent('899,999.99999999 ASI');
+});
+
+test('copies the full balance after expanding it', async () => {
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  fetchMock.mockResolvedValue({ ok: true, json: async () => ({
+    address, balance: '899999999999999998091895', token_decimals: 18, block_hash: hash, block_number: 7294,
+  }) });
+  show('/address/' + address);
+
+  fireEvent.click(await screen.findByRole('button', { name: '899,999.99999999 ASI' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy exact balance' }));
+
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('899999.999999999998091895'));
 });
 
 test('shows a less-than label for a positive balance below eight decimals', async () => {
@@ -82,24 +94,19 @@ test('shows a less-than label for a positive balance below eight decimals', asyn
     address, balance: '1', token_decimals: 18, block_hash: hash, block_number: 7294,
   }) });
   show('/address/' + address);
-  const compact = await screen.findByText('<0.00000001 ASI');
-  expect(compact).toHaveAttribute('data-exact', '0.000000000000000001 ASI');
-  expect(compact).toHaveAttribute('tabindex', '0');
-  const exactId = compact.getAttribute('aria-describedby');
-  expect(exactId).toBeTruthy();
-  expect(document.getElementById(exactId as string))
-    .toHaveTextContent('0.000000000000000001 ASI');
+  const toggle = await screen.findByRole('button', { name: '<0.00000001 ASI' });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveTextContent('0.000000000000000001 ASI');
 });
 
-test('does not mark an exact eight-decimal balance as truncated', async () => {
+test('pads an exact balance with trailing zeros when expanded', async () => {
   fetchMock.mockResolvedValue({ ok: true, json: async () => ({
     address, balance: '10000000000', token_decimals: 18, block_hash: hash, block_number: 7294,
   }) });
   show('/address/' + address);
-  const exact = await screen.findByText('0.00000001 ASI');
-  expect(exact).not.toHaveAttribute('data-exact');
-  expect(exact).not.toHaveAttribute('aria-describedby');
-  expect(exact).not.toHaveAttribute('tabindex');
+  const toggle = await screen.findByRole('button', { name: '0.00000001 ASI' });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveTextContent('0.000000010000000000 ASI');
 });
 
 test('retries a failed balance read from the warning', async () => {
@@ -118,6 +125,7 @@ test('a malformed transfer amount preserves the finalized balance', async () => 
   fetchMock.mockResolvedValue(balanceResponse('42', 7294, hash));
   show('/address/' + address, [{ ...transfer(1, 7294), amount_asi: 0.5 }]);
   expect(await screen.findByRole('alert')).toHaveTextContent('Transfer history unavailable.');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   expect(await screen.findByText('42 ASI')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '#7294' })).toHaveAttribute('href', '/block/hash/' + hash);
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -208,6 +216,7 @@ function historySource(rows: HistoryRow[], height: () => string) {
   const boundsRead = jest.fn(() => ({ newest: [{ id: rows[rows.length - 1].id }], indexer_state: [{ value: height() }] }));
   const link = new ApolloLink(({ operationName, variables }) => {
     if (operationName === 'AddressHistoryBounds') return Observable.of({ data: boundsRead() });
+    if (operationName === 'GetAddressDeployments') return Observable.of({ data: { deployments: [] } });
     const visible = rows.filter(row => matches(row, variables.where)).sort((a, b) =>
       Number(b.block_number) - Number(a.block_number) || Number(BigInt(b.id) - BigInt(a.id)));
     return Observable.of({ data: { transfers: visible.slice(0, variables.limit) } });

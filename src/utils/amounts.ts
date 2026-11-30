@@ -78,6 +78,14 @@ export function decimalText(value: unknown): string {
   return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text;
 }
 
+/** Pads a decimal string to the token's full precision, including trailing zeros. */
+export function fixedDecimal(value: string, decimals: number): string {
+  validateDecimals(decimals);
+  const [whole, fraction = ""] = decimalText(value).split(".");
+  if (fraction.length > decimals) throw new Error("Amount precision exceeds configured decimals");
+  return decimals ? `${whole}.${fraction.padEnd(decimals, "0")}` : whole;
+}
+
 // Aggregate in a common exact scale, independent of the current chain profile.
 export function decimalRaw(value: unknown, decimals = MAX_DECIMALS): bigint {
   validateDecimals(decimals);

@@ -80,7 +80,9 @@ const transfer = (id: string, amount_dust: string, decimals: number) => ({
   amount_dust, amount_asi: numericText(amount_dust, decimals), status: 'success', created_at: '2026-11-01T00:00:00',
 });
 const deployment = (overrides: object = {}) => ({
-  __typename: 'deployments', deploy_id: DEPLOY_ID, deployer: '04' + 'cd'.repeat(32), term: 'new x in { Nil }',
+  __typename: 'deployments', deploy_id: DEPLOY_ID, deployer: '04' + 'cd'.repeat(32),
+  deployer_address: '1111' + 'a'.repeat(40),
+  term: 'new x in { Nil }',
   timestamp: '1762000000000', deployment_type: 'ASI Transfer', phlo_cost: INT64_MAX, phlo_price: UINT256_MAX,
   phlo_limit: TWO_POW_53_PLUS_1, valid_after_block_number: '0', status: 'included', block_number: TWO_POW_53_PLUS_1,
   block_hash: 'b'.repeat(64), sig: 'ab', sig_algorithm: 'secp256k1',
@@ -120,7 +122,7 @@ test('displays a deploy indexed between the empty detail read and the first incl
 
 test('deploy details keep exact 18-decimal, legacy 8-decimal, zero, smallest, 2^63, 10^19 and uint256 transfers', async () => {
   mountDeploy(op => (op === 'GetTransactionDetails' ? json({ deployments: [deployment()] }) : undefined));
-  fireEvent.click(await screen.findByRole('button', { name: /^Transfers/ }));
+  fireEvent.click(await screen.findByRole('tab', { name: /^Transfers/ }));
   // AnimatePresence mode="wait" mounts the tab after the overview exit animation.
   await screen.findByText('Transfer #7', undefined, { timeout: 3000 });
 
@@ -238,6 +240,8 @@ test('a block height beyond 2^53 is requested exactly', async () => {
   await screen.findByText(/Block Not Found/);
   expect(requests.find(r => r.operation === 'GetBlocksAtHeight')?.variables).toEqual({
     filter: { block_number: { _eq: TWO_POW_53_PLUS_1 } },
+    limit: 100,
+    offset: 0,
   });
 });
 
@@ -352,3 +356,4 @@ test.each([
   expect(screen.queryByText(/block #0/)).not.toBeInTheDocument();
   expect(screen.getByLabelText('Block:')).toBeDisabled();
 });
+

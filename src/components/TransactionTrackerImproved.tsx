@@ -2,7 +2,6 @@ import React, {
     useState,
     useEffect,
     useMemo,
-    useRef,
 } from "react";
 import { useQuery, gql, useLazyQuery } from "@apollo/client";
 import { useSearchParams } from "react-router-dom";
@@ -17,11 +16,13 @@ import {
   Activity,
   CheckCircle,
   XCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { formatLocalTime, formatRelativeTime, toMillis } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
 import RecentDataExporter, { ExportEntities } from "./RecentDataExporter";
 import SearchField from "./SearchField";
+import WalletAddressLink from "./WalletAddressLink";
 
 // GraphQL Queries
 const GET_TRANSACTION_COUNTS = gql`
@@ -79,6 +80,7 @@ const SEARCH_TRANSACTIONS = gql`
             where: {
                 _or: [
                     { deployer: { _ilike: $query } }
+                    { deployer_address: { _ilike: $query } }
                     { deploy_id: { _ilike: $query } }
                     { block_hash: { _ilike: $query } }
                 ]
@@ -88,6 +90,7 @@ const SEARCH_TRANSACTIONS = gql`
         ) {
             deploy_id
             deployer
+            deployer_address
             deployment_type
             block_number
             timestamp
@@ -105,6 +108,7 @@ const SEARCH_TRANSACTIONS = gql`
                     {
                         _or: [
                             { deployer: { _ilike: $query } }
+                            { deployer_address: { _ilike: $query } }
                             { deploy_id: { _ilike: $query } }
                             { block_hash: { _ilike: $query } }
                         ]
@@ -117,6 +121,7 @@ const SEARCH_TRANSACTIONS = gql`
         ) {
             deploy_id
             deployer
+            deployer_address
             deployment_type
             block_number
             timestamp
@@ -126,6 +131,51 @@ const SEARCH_TRANSACTIONS = gql`
             }
         }
     }
+`;
+
+const SEARCH_TRANSACTION_COUNTS = gql`
+  query SearchTransactionCounts($query: String!) {
+    deployments_aggregate(
+      where: {
+        _or: [
+          { deployer: { _ilike: $query } }
+          { deployer_address: { _ilike: $query } }
+          { deploy_id: { _ilike: $query } }
+          { block_hash: { _ilike: $query } }
+        ]
+      }
+    ) {
+      aggregate { count }
+    }
+    contract_deployments_aggregate: deployments_aggregate(
+      where: {
+        _and: [
+          {
+            _or: [
+              { deployer: { _ilike: $query } }
+              { deployer_address: { _ilike: $query } }
+              { deploy_id: { _ilike: $query } }
+              { block_hash: { _ilike: $query } }
+            ]
+          }
+          { _not: { transfers: {} } }
+        ]
+      }
+    ) {
+      aggregate { count }
+    }
+    transfers_aggregate(
+      where: {
+        _or: [
+          { from_address: { _ilike: $query } }
+          { to_address: { _ilike: $query } }
+          { deploy_id: { _ilike: $query } }
+        ]
+      }
+    ) {
+      aggregate { count }
+    }
+  }
 `;
 
 const GET_PAGINATED_TRANSACTIONS = gql`
@@ -144,6 +194,7 @@ const GET_PAGINATED_TRANSACTIONS = gql`
         ) {
             deploy_id
             deployer
+            deployer_address
             term
             timestamp
             deployment_type
@@ -190,19 +241,20 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     onTransactionSelect,
     embedded = false,
 }) => {
-    const debounceRef = useRef<NodeJS.Timeout | undefined>(undefined);
     const [searchParams, setSearchParams] = useSearchParams();
+    const urlQuery = searchParams.get("q") ?? "";
     // State
     const [activeTab, setActiveTab] = useState<TransactionTab>(tabFromParam(searchParams.get("tab")));
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(20);
-    const [searchQuery, setSearchQuery] = useState("");
+    const [searchQuery, setSearchQuery] = useState(urlQuery);
 
     useEffect(() => {
         const tab = tabFromParam(searchParams.get("tab"));
         setActiveTab(previous => previous === tab ? previous : tab);
         setCurrentPage(1);
-    }, [searchParams]);
+        setSearchQuery(previous => previous === urlQuery ? previous : urlQuery);
+    }, [searchParams, urlQuery]);
 
     const selectTab = (tab: TransactionTab) => {
         setActiveTab(tab);
@@ -210,22 +262,41 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         const next = new URLSearchParams(searchParams);
         if (tab === "all") next.delete("tab");
         else next.set("tab", tab);
-        setSearchParams(next);
+        // Tabs are a view of the same list: do not add a history entry per tab.
+        setSearchParams(next, { replace: true });
     };
 
     // Fetch total counts
-    const { data: countsData } = useQuery(GET_TRANSACTION_COUNTS, {
+    const { data: countsData, error: countsError, refetch: refetchCounts } = useQuery(GET_TRANSACTION_COUNTS, {
         pollInterval: 30000, // Update counts every 30 seconds
+    });
+
+    const { data: searchCountsData } = useQuery<{
+        deployments_aggregate?: { aggregate?: { count?: number } };
+        contract_deployments_aggregate?: { aggregate?: { count?: number } };
+        transfers_aggregate?: { aggregate?: { count?: number } };
+    }>(SEARCH_TRANSACTION_COUNTS, {
+        variables: { query: `%${urlQuery}%` },
+        skip: !urlQuery,
+        fetchPolicy: 'no-cache',
+        errorPolicy: 'ignore',
     });
     
     const [
         searchTransactions,
-        { data: transactionsSearchData, loading: areTransactionsSearching },
+        { data: transactionsSearchData, loading: areTransactionsSearching, error: searchError },
     ] = useLazyQuery(SEARCH_TRANSACTIONS);
+
+    useEffect(() => {
+        if (!urlQuery) return;
+        const timer = window.setTimeout(() => {
+            void searchTransactions({ variables: { query: `%${urlQuery}%` } });
+        }, 400);
+        return () => window.clearTimeout(timer);
+    }, [urlQuery, searchTransactions]);
 
     const totalDeployments = countsData?.deployments_aggregate?.aggregate?.count || 0;
     const contractDeployments = countsData?.contract_deployments?.aggregate?.count || 0;
-    const transferDeployments = countsData?.transfer_deployments?.aggregate?.count || 0;
     const totalTransfers = countsData?.transfers_aggregate?.aggregate?.count || 0;
 
     const allSearchDeployments = useMemo(
@@ -241,12 +312,16 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         [activeTab, allSearchDeployments, contractSearchDeployments]
     );
 
-    const totalSearchDeployments = searchQuery ? allSearchDeployments.length : totalDeployments;
+    const totalSearchDeployments = searchQuery
+        ? searchCountsData?.deployments_aggregate?.aggregate?.count ?? allSearchDeployments.length
+        : totalDeployments;
     const totalSearchContract = searchQuery
-        ? contractSearchDeployments.length
+        ? searchCountsData?.contract_deployments_aggregate?.aggregate?.count
+            ?? contractSearchDeployments.length
         : contractDeployments;
     const totalSearchTransfers = searchQuery
-        ? transactionsSearchData?.transfers?.length || 0
+        ? searchCountsData?.transfers_aggregate?.aggregate?.count
+            ?? transactionsSearchData?.transfers?.length ?? 0
         : totalTransfers;
 
     // Calculate pagination
@@ -263,6 +338,8 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     const {
         data: transactionData,
         loading,
+        error: transactionsError,
+        refetch: refetchTransactions,
     } = useQuery(GET_PAGINATED_TRANSACTIONS, {
         variables: {
             deploymentLimit,
@@ -274,25 +351,13 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         pollInterval: embedded ? 0 : 10000, // Poll every 10 seconds if not embedded
     });
 
-    const debouncedSearch = (value: string | number) => {      
-        if (debounceRef.current) {
-            clearTimeout(debounceRef.current);
-        }
-
-        debounceRef.current = setTimeout(() => {
-            searchTransactions({
-                variables: {
-                    query: `%${value}%`,
-                },
-            });
-        }, 500);
-    };
-
-
     const handleSearchQueryChange = (value: string) => {
-      setSearchQuery(value);
-      debouncedSearch(value);
-    }
+        setSearchQuery(value);
+        const next = new URLSearchParams(searchParams);
+        if (value) next.set("q", value);
+        else next.delete("q");
+        setSearchParams(next, { replace: true });
+    };
 
     const searchResults = useMemo(() => {
 
@@ -385,6 +450,15 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         });
     }, [searchQuery, searchResults, transactionData, activeTab]);
 
+    const hasError = Boolean(countsError || transactionsError || (searchQuery && searchError));
+    const retryTransactions = () => {
+        if (countsError) void refetchCounts();
+        if (transactionsError) void refetchTransactions();
+        if (searchQuery && searchError) {
+            void searchTransactions({ variables: { query: `%${searchQuery}%` } });
+        }
+    };
+
     // Calculate pagination info
     const totalItemsForTab =
         activeTab === "contract"
@@ -394,6 +468,11 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             : totalDeployments;
 
     const totalPages = Math.ceil(totalItemsForTab / itemsPerPage);
+    const searchTotal = activeTab === "contract"
+        ? totalSearchContract
+        : activeTab === "transfers" ? totalSearchTransfers : totalSearchDeployments;
+    const searchLabel = activeTab === "contract" ? "contract deploys"
+        : activeTab === "transfers" ? "transfers" : "deploys";
     // const startIndex = (currentPage - 1) * itemsPerPage + 1;
     // const endIndex = Math.min(currentPage * itemsPerPage, totalItemsForTab);
 
@@ -422,12 +501,6 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 
     const heading = getHeading();
 
-    const deployPartition =
-        contractDeployments + transferDeployments === totalDeployments;
-    const deploySummary = deployPartition
-        ? `${totalDeployments} deploys: ${contractDeployments} contract + ${transferDeployments} with transfers`
-        : `${totalDeployments} deploys · ${transferDeployments} with transfers`;
-
     const tabs = [
         {
             tab: "all" as const,
@@ -448,6 +521,21 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             icon: <ArrowRightLeft size={15} aria-hidden="true" />,
         },
     ];
+
+    const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const order = tabs.map(({ tab }) => tab);
+        const current = order.indexOf(activeTab);
+        let next: number | null = null;
+        if (event.key === "ArrowRight") next = (current + 1) % order.length;
+        else if (event.key === "ArrowLeft") next = (current - 1 + order.length) % order.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = order.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        const tab = order[next];
+        selectTab(tab);
+        document.getElementById(`transaction-list-tab-${tab}`)?.focus();
+    };
 
     return (
         <div className={embedded ? "" : "asi-card"}>
@@ -479,13 +567,23 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                     flexWrap: "wrap",
                 }}
             >
-                <div style={{ display: "flex", gap: "0.35rem" }}>
+                <div
+                    role="tablist"
+                    aria-label="Transaction list tabs"
+                    onKeyDown={handleTabKeyDown}
+                    style={{ display: "flex", gap: "0.35rem" }}
+                >
                     {tabs.map(({ tab, label, count, icon }) => (
                         <button
                             className="text-1"
+                            id={`transaction-list-tab-${tab}`}
                             key={tab}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === tab}
+                            aria-controls="transaction-list-panel"
+                            tabIndex={activeTab === tab ? 0 : -1}
                             onClick={() => selectTab(tab)}
-                            aria-pressed={activeTab === tab}
                             style={{
                                 display: "flex",
                                 alignItems: "center",
@@ -508,21 +606,14 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                         </button>
                     ))}
                 </div>
-                {!searchQuery && (
-                    <span
-                        style={{
-                            marginLeft: "auto",
-                            paddingBottom: "0.75rem",
-                            color: "#9ca3af",
-                            fontSize: "0.875rem",
-                        }}
-                    >
-                        {deploySummary}
-                    </span>
-                )}
             </div>
 
             {/* Search Bar */}
+            <div
+                role="tabpanel"
+                id="transaction-list-panel"
+                aria-labelledby={`transaction-list-tab-${activeTab}`}
+            >
             <div style={{ marginBottom: "2rem" }}>
                 <SearchField
                     placeholder="Search by ID, address, or block hash..."
@@ -532,6 +623,27 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                 />
             </div>
 
+            {hasError && (
+                <div
+                    className={`data-state ${transactions.length ? 'data-state--warning' : 'data-state--error'}`}
+                    role={transactions.length ? 'status' : 'alert'}
+                >
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>
+                        {transactions.length
+                            ? 'Some transactions could not be refreshed.'
+                            : 'Transactions could not be loaded.'}
+                    </span>
+                    <button
+                        type="button"
+                        className="btn btn-secondary data-state__retry"
+                        onClick={retryTransactions}
+                    >
+                        <RefreshCw size={14} aria-hidden="true" /> Retry
+                    </button>
+                </div>
+            )}
+
             {/* Transaction List */}
             <div style={{ marginBottom: "2rem" }}>
                 {loading || areTransactionsSearching ? (
@@ -540,6 +652,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                         <p>Loading transactions...</p>
                     </div>
                 ) : transactions.length === 0 ? (
+                    hasError ? null : (
                     <div style={{ textAlign: "center", padding: "3rem" }}>
                         <Activity
                             size={48}
@@ -552,6 +665,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                                 : "Transactions will appear here as they occur"}
                         </p>
                     </div>
+                    )
                 ) : (
                     <div>
                         {transactions.map((tx, index) => (
@@ -614,6 +728,25 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                                                 ? "Genesis"
                                                 : formatRelativeTime(tx.displayTime)}
                                         </span>
+                                    </div>
+                                    <div
+                                        className="transaction-address"
+                                        onClick={(event) => event.stopPropagation()}
+                                    >
+                                        {tx.type === "deployment" ? (
+                                            tx.deployer_address ? (
+                                                <>
+                                                    Deployer{" "}
+                                                    <WalletAddressLink address={tx.deployer_address} short />
+                                                </>
+                                            ) : null
+                                        ) : (
+                                            <>
+                                                <WalletAddressLink address={tx.from_address} short />
+                                                <span aria-hidden="true">→</span>
+                                                <WalletAddressLink address={tx.to_address} short />
+                                            </>
+                                        )}
                                     </div>
                                 </div>
 
@@ -741,12 +874,13 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                 <div className="table-footer">
                     <span className="text-muted">
                         {searchQuery
-                            ? `${transactions.length} matching ${activeTab === "contract" ? "contract deploys" : activeTab === "transfers" ? "transfers" : "deploys"}`
+                            ? `${transactions.length < searchTotal ? `Showing ${transactions.length} of ${searchTotal}` : searchTotal} matching ${searchLabel}`
                             : `Showing ${(currentPage - 1) * itemsPerPage + 1}-${(currentPage - 1) * itemsPerPage + transactions.length} of ${totalItemsForTab}`}
                     </span>
                     <RecentDataExporter entityToExport={heading.exportEntity} />
                 </div>
             )}
+            </div>
         </div>
     );
 };

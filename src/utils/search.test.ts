@@ -1,4 +1,4 @@
-import { HEIGHT_ONLY_PATTERN, loadSearchPage, SearchCheckpoints, SearchCursor, SearchResult, SearchStream, searchResults, searchVariables } from './search';
+import { HEIGHT_ONLY_PATTERN, loadSearchPage, SearchCheckpoints, SearchCursor, SearchResult, SearchStream, searchMatchVariables, searchResults, searchVariables } from './search';
 
 test('searches deploy IDs and both addresses with exact precision', () => {
   const variables = searchVariables('1111abc', 20, 'desc', 'all');
@@ -194,4 +194,24 @@ test.each(['asc', 'desc'] as const)('cursor filters preserve %s timestamp direct
   const numeric = searchVariables('needle', 200, order, 'transfers', 0,
     { ...cursor, type: 'transfer', id: '9007199254740993' }) as any;
   expect(numeric.transfers._and[1]._or[1].id._gt).toBe('9007199254740993');
+});
+test('best-match order puts exact IDs before prefix and substring matches', async () => {
+  const rows = searchResults({ blocks: [
+    { block_hash: 'xalpha', block_number: '3', timestamp: '3000' },
+    { block_hash: 'alphabet', block_number: '2', timestamp: '2000' },
+    { block_hash: 'alpha', block_number: '1', timestamp: '1000' },
+  ] }, 'desc');
+  const fetch = jest.fn().mockResolvedValue(rows);
+  const page = await loadSearchPage(fetch, 1, 'match', 'blocks',
+    new AbortController().signal, new Map(), 'alpha');
+
+  expect(page.rows.map(row => row.data.block_hash)).toEqual(['alpha', 'alphabet', 'xalpha']);
+  expect(page.hasMore).toBe(false);
+});
+test('builds bounded exact, prefix and substring match filters', () => {
+  for (const [stage, token] of [['exact', '_eq'], ['prefix', '_like'], ['substring', '_ilike']] as const) {
+    const variables = searchMatchVariables('abc', 20, 'desc', 'deployments', stage);
+    expect(JSON.stringify(variables.deployments)).toContain(token);
+  }
+  expect(searchMatchVariables('abc', 5, 'desc', 'blocks', 'exact').limit).toBe(5);
 });
