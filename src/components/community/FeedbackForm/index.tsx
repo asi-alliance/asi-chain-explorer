@@ -5,7 +5,6 @@ import {
     endpoints,
     FEEDBACK_FORM_SOURCE,
     SUCCESS_SCREEN_TIMEOUT,
-    MINIMUM_FEEDBACK_TEXT_LENGTH,
 } from "./meta";
 import "./style.css";
 import { getCaptchaFetch } from "../../../utils/captchaFetch";
@@ -56,8 +55,7 @@ const FeedbackForm = (): ReactElement | null => {
     const isSubmitAvailable =
         !!formFields.name &&
         isEmailValid(formFields.email) &&
-        !!formFields.feedback &&
-        formFields.feedback?.trim()?.length >= MINIMUM_FEEDBACK_TEXT_LENGTH &&
+        !!formFields.feedback.trim() &&
         !!formFields.category;
 
     const toggleFormVisibility = () => {
@@ -79,20 +77,6 @@ const FeedbackForm = (): ReactElement | null => {
         }));
     };
 
-    const resetForm = () => {
-        setFormFields(initialFormFields);
-    };
-
-    const showError = async () => {
-        setIsRequestErrored(true);
-
-        await new Promise((resolve) =>
-            setTimeout(resolve, SUCCESS_SCREEN_TIMEOUT)
-        );
-
-        setIsRequestErrored(false);
-    };
-
     const showAlert = async () => {
         setIsRequestSent(true);
 
@@ -110,6 +94,7 @@ const FeedbackForm = (): ReactElement | null => {
 
         try {
             setIsRequestHandling(true);
+            setIsRequestErrored(false);
 
             const response = await captchaFetch(endpoints.FEEDBACK, {
                 method: "POST",
@@ -135,17 +120,27 @@ const FeedbackForm = (): ReactElement | null => {
                 throw new Error("Failed to send feedback");
             }
 
+            const result = await response.json().catch((error: unknown) => {
+                if (error instanceof SyntaxError) {
+                    return null;
+                }
+
+                throw error;
+            });
+
+            if (result?.status === "failed") {
+                throw new Error("Failed to send feedback");
+            }
+
+            setFormFields(initialFormFields);
             setIsFormDisplayed(false);
 
             await showAlert();
         } catch (error) {
             console.error("Error on feedback request:", error);
 
-            setIsFormDisplayed(false);
-            showError()
+            setIsRequestErrored(true);
         } finally {
-            resetForm();
-
             setIsRequestHandling(false);
         }
     };
@@ -196,6 +191,7 @@ const FeedbackForm = (): ReactElement | null => {
                                 <label htmlFor="category">Support category</label>
                                 <DropdownList
                                     options={options}
+                                    value={formFields.category}
                                     onSelect={selectCategory}
                                 />
                             </div>
@@ -236,31 +232,24 @@ const FeedbackForm = (): ReactElement | null => {
                                 />
                             </div>
                         </fieldset>
-                        <div
-                            className={`submit-btn-container ${isSubmitAvailable ? "gradient-border" : ""
-                                }`}
+                        {isRequestErrored && (
+                            <div className="error-alert" role="alert">
+                                Something went wrong. Please try again.
+                            </div>
+                        )}
+                        <button
+                            className="btn btn-secondary submit-button"
+                            type="button"
+                            disabled={!isSubmitAvailable || isRequestHandling}
+                            onClick={sendFeedback}
                         >
-                            <button
-                                className="submit-button"
-                                type="button"
-                                disabled={!isSubmitAvailable || isRequestHandling}
-                                onClick={sendFeedback}
-                            >
-                                {isRequestHandling ? (
-                                    <span>Loading...</span>
-                                ) : (
-                                    <span>Submit</span>
-                                )}
-                            </button>
-                        </div>
+                            {isRequestHandling ? "Loading..." : "Submit"}
+                        </button>
                     </form>
                 </div>
                 <div className={`ready-alert ${!isRequestSent ? "hidden" : ""}`}>
                     Thank you! Our technical support will get in touch with you
                     soon!
-                </div>
-                <div className={`error-alert ${!isRequestErrored ? "hidden" : ""}`}>
-                    Something went wrong! Please, try again later
                 </div>
                 <div
                     className={`feedback-form-launcher ${isFormDisplayed ? "hidden" : ""
