@@ -377,18 +377,17 @@ Hasura is configured by the indexer's `scripts/full-init-hasura.sh` (run from
    role, set by `HASURA_GRAPHQL_UNAUTHORIZED_ROLE=public`) gets SELECT on
    every tracked table/view with `limit: 5000`.** Aggregate queries
    (`<table>_aggregate { aggregate { count } }`, `sum`, `avg`, etc.) are
-   **only enabled for `deployments`, `transfers` and `transaction_history_view`**
-   (`allow_aggregations: true`). All other tables/views keep
-   `allow_aggregations: false` — calling `<table>_aggregate` on them returns
-   `validation-failed` for the public role, which is what the explorer's
-   transactions page was hitting before the indexer was reconfigured. The
-   deploy self-test in `deploy.sh` verifies this split.
+   **enabled for `blocks`, `block_heights_view`, `deployments`, `transfers`,
+   `transaction_history_view` and `pending_deploys`** (`allow_aggregations:
+   true`). All other tables/views, including `validators` and
+   `validator_bonds`, keep `allow_aggregations: false` - calling
+   `<table>_aggregate` on them returns `validation-failed` for the public role.
+   The deploy self-test in `deploy.sh` verifies this split.
 
 > **Frontend implication.** Anonymous (no admin-secret) callers can issue
-> count-style aggregates only against `deployments`, `transfers`, and
-> `transaction_history_view`. Any new count-style query in the explorer that
-> targets another table (e.g. `blocks_aggregate`, `validators_aggregate`)
-> must either be admin-authenticated, or the indexer's
+> count-style aggregates against the tables and views above. Any new
+> count-style query in the explorer that targets another table (for example
+> `validators_aggregate`) must either be admin-authenticated, or the indexer's
 > `AGGREGATE_ENABLED_TABLES` list in `full-init-hasura.sh` must be extended.
 
 Configuration in docker-compose.yml:
@@ -403,13 +402,19 @@ Configuration in docker-compose.yml:
 Hasura implements several optimizations:
 
 1. **Query Multiplexing**: Batches similar queries for efficiency
-2. **Polling-based Updates**: Uses periodic database queries for live data
+2. **Live updates**: Periodic queries for blocks, transactions and statistics; WebSocket subscriptions for pending deploys; HTTP polling for indexer status
 3. **Connection Pooling**: Reuses database connections
 4. **Query Depth Limiting**: Prevents overly complex nested queries
 
 #### Real-time Updates
 
-The system provides real-time updates through Apollo Client's polling mechanism. The frontend configures appropriate polling intervals based on data freshness requirements. Database triggers (notify_new_block, notify_new_transfer) are available but polling is the primary method for updates.
+The system provides live updates in two ways. Most tables refresh through Apollo
+Client polling with intervals chosen per view. Pending deploys and outgoing
+pending deploys use GraphQL subscriptions over the existing WebSocket link, with
+HTTP polling as a fallback when the socket is unavailable. The indexer status
+cards inside the Network Dashboard poll the indexer's `/status` endpoint every
+five seconds. Database triggers (notify_new_block, notify_new_transfer) are
+available but the explorer does not read them.
 
 ### Frontend Architecture
 
@@ -417,32 +422,34 @@ The system provides real-time updates through Apollo Client's polling mechanism.
 
 ```
 App
-├── Layout (Navigation, Header)
-│   ├── HomePage
-│   │   ├── NetworkDashboard
-│   │   ├── RecentTransactionsExporter
-│   │   └── RealtimeActivityFeed
-│   ├── BlocksPage
-│   │   └── BlockCard (list)
-│   ├── BlockDetailPage
-│   │   ├── BlockVisualization
-│   │   └── TransactionTracker
-│   ├── TransactionsPage
-│   │   └── TransactionTrackerImproved
-│   ├── TransactionDetailPage
-│   ├── TransfersPage
-│   ├── ValidatorsPage
-│   │   └── StatsCard (list)
-│   ├── ValidatorHistoryPage
-│   ├── StatisticsPage
-│   ├── DeploymentsPage
-│   ├── SearchResultsPage
-│   ├── IndexerStatusPage
-│   ├── WalletSearch
-│   ├── AdvancedSearch
-│   └── Logo
-└── ConnectionStatus
+└── Layout (Navigation, Header)
+    ├── HomePage
+    │   ├── SearchField
+    │   ├── RealtimeActivityFeed
+    │   └── RecentDataExporter
+    ├── BlockDetailPage
+    ├── TransactionsPage
+    │   └── TransactionTrackerImproved
+    ├── TransactionDetailPage
+    ├── ValidatorsPage
+    ├── ValidatorHistoryPage
+    ├── StatisticsPage
+    │   └── NetworkDashboard
+    ├── SearchResultsPage
+    ├── AddressPage
+    │   ├── AddressPendingDeploys
+    │   └── AddressTransferHistory
+    ├── PendingPage
+    │   └── PendingDeploysPanel
+    ├── NotFoundPage
+    ├── AdvancedSearch
+    └── Logo
 ```
+
+Routes use `/height/:height` for the DAG height overview and
+`/block/hash/:blockHash` for one specific block. The legacy
+`/block/:blockNumber` path redirects to `/height/:blockNumber` and preserves the
+query string; `/blocks` redirects to `/`.
 
 #### State Management
 
@@ -500,13 +507,13 @@ typePolicies: {
 
 #### Frontend Performance
 
-1. **Code Splitting**: Routes lazy-loaded for faster initial load
+1. **Code Splitting**: Routes lazy-loaded, so charts and the syntax highlighter
+   load only on the pages that use them
 2. **Query Batching**: Apollo batches multiple queries
 3. **Pagination**: Large lists paginated to reduce data transfer
-4. **Virtual Scrolling**: react-window used for very large lists
-5. **Memoization**: Expensive computations cached with useMemo and memo
-6. **Fragment-based Queries**: Reusable fragments reduce query complexity
-7. **Polling Optimization**: Configurable intervals based on data freshness needs
+4. **Memoization**: Expensive computations cached with useMemo and memo
+5. **Fragment-based Queries**: Reusable fragments reduce query complexity
+6. **Polling Optimization**: Configurable intervals based on data freshness needs
 
 ### Scalability
 

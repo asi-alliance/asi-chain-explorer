@@ -6,14 +6,12 @@
     --gray-2-color: #414853;
     --gray-3-color: #32363f;
     --text-1-color: #dfdfd6;
-    --brand-1-color: #a8b1ff;
-    --brand-2-color: #5c73e7;
-    --accent-border-color: rgba(79, 70, 229, 0.4);
+    --brand-1-color: var(--asi-lime);
+    --accent-border-color: var(--asi-lime);
     --danger-1-color: #f66f81;
     --green-1-color: #3dd68c;
     --green-soft-color: #8d9b97;
     --red-soft-color: #f43f5e24;
-    --lightgray-color: #cbd5e1;
 
     --transition-fast: 0.3s;
     --radius-default: 0.5rem;
@@ -31,16 +29,10 @@
     z-index: 150;
 }
 
-.feedback-form-holder button {
-    border: transparent;
-}
-
 .form-header button {
     background: none;
-}
-
-.gradient-border::before {
-    border-radius: var(--radius-default);
+    border: none;
+    cursor: pointer;
 }
 
 .feedback-form {
@@ -57,7 +49,6 @@
     box-shadow: var(--shadow-soft);
 }
 
-.error-alert.hidden,
 .ready-alert.hidden,
 .feedback-form.hidden,
 .feedback-form-launcher.hidden {
@@ -71,6 +62,7 @@
 .feedback-form-launcher button {
     background: none;
     border: none;
+    cursor: pointer;
 }
 
 .feedback-form-launcher img {
@@ -99,7 +91,7 @@ form {
     transition: var(--transition-fast) all;
 }
 
-.form-header svg:hover {
+.form-header button:hover svg {
     transform: scale(1.3);
 }
 
@@ -108,7 +100,7 @@ form {
     stroke: var(--text-1-color);
 }
 
-.form-header:hover line {
+.form-header button:hover line {
     stroke: var(--brand-1-color);
 }
 
@@ -155,37 +147,8 @@ form {
     border: 1px solid var(--danger-1-color) !important;
 }
 
-.submit-btn-container {
-    position: relative;
-}
-
-.submit-btn-container .submit-button {
-    font-size: 1rem;
-    font-weight: 500;
-    text-align: center;
-    padding: 0.5rem 0;
-    border-radius: var(--radius-default);
+.feedback-form .submit-button {
     width: 100%;
-    cursor: pointer;
-    color: white;
-    background-color: var(--brand-2-color);
-    transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.submit-btn-container .submit-button:hover {
-    background-color: var(--brand-1-color);
-    box-shadow: 0 0 10px var(--accent-border-color);
-}
-
-.submit-button svg {
-    margin: 0 auto;
-}
-
-.submit-button:disabled {
-    background-color: var(--gray-3-color);
-    color: var(--lightgray-color);
-    pointer-events: none;
-    opacity: 0.6;
 }
 
 .form-field textarea {
@@ -202,7 +165,6 @@ form {
     transform: scale(1.05);
 }
 
-.error-alert,
 .ready-alert {
     width: 12.5rem;
     position: absolute;
@@ -211,16 +173,17 @@ form {
     padding: 0.625rem;
     border-radius: var(--radius-default);
     transition: var(--transition-fast) all;
+    color: var(--asi-lime);
+    border: 1px solid var(--asi-lime);
+    background-color: transparent;
 }
 
 .error-alert {
+    margin-bottom: 0.75rem;
+    padding: 0.625rem;
+    border-radius: var(--radius-default);
     color: var(--danger-1-color);
     background-color: var(--red-soft-color);
-}
-
-.ready-alert {
-    color: var(--green-1-color);
-    background-color: var(--green-soft-color);
 }
 
 @media (max-width: 450px) {

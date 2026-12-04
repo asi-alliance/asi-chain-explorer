@@ -1,0 +1,278 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useLazyQuery, useQuery } from '@apollo/client';
+import TransactionTrackerImproved from './TransactionTrackerImproved';
+
+jest.mock('@apollo/client', () => ({
+  ...jest.requireActual('@apollo/client'),
+  useQuery: jest.fn(),
+  useLazyQuery: jest.fn(),
+}));
+jest.mock('react-router-dom', () => {
+  Object.assign(global, { TextEncoder: require('util').TextEncoder });
+  // CRA's Jest resolver predates react-router-dom's react-router/dom export.
+  return jest.requireActual('react-router');
+});
+
+function LocationProbe() {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname + location.search}</span>;
+}
+
+function HistoryBack() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>History back</button>;
+}
+
+const deployments = Array.from({ length: 20 }, (_, index) => ({
+  __typename: 'deployments',
+  deploy_id: `deploy-${index}`,
+  deployer: '04' + 'ab'.repeat(32),
+  deployer_address: '1111' + 'a'.repeat(40),
+  term: 'Nil',
+  timestamp: String(1762770000000 - index * 1000),
+  deployment_type: 'contract_call',
+  phlo_cost: '1',
+  phlo_price: '1',
+  phlo_limit: '1',
+  status: 'included',
+  block_number: String(2048 - index),
+  errored: false,
+  error_message: null,
+}));
+
+const queryCalls: Array<{ name: string; variables: any }> = [];
+
+beforeEach(() => {
+  queryCalls.length = 0;
+  (useQuery as jest.Mock).mockImplementation((query, options) => {
+    const name = query.definitions?.[0]?.name?.value;
+    queryCalls.push({ name, variables: options?.variables });
+    if (name === 'GetTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 51 } },
+          contract_deployments: { aggregate: { count: 30 } },
+          transfer_deployments: { aggregate: { count: 21 } },
+          transfers_aggregate: { aggregate: { count: 21 } },
+        },
+        loading: false,
+      };
+    }
+    return { data: { deployments, transfers: [] }, loading: false };
+  });
+  (useLazyQuery as jest.Mock).mockReturnValue([jest.fn(), { data: undefined, loading: false }]);
+});
+
+afterEach(() => {
+  jest.clearAllMocks();
+});
+
+test('splits deploys into non-overlapping all, contract and transfer tabs', () => {
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Contract deploys (30)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Transfers (21)' })).toBeInTheDocument();
+  expect(
+    screen.queryByText(/deploys: .* contract \+ .* with transfers/)
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText('72 total')).not.toBeInTheDocument();
+  expect(screen.getByText('Showing 1-20 of 51')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Export recent deployments as CSV' })).toBeInTheDocument();
+});
+
+test('links the deployer address in the transaction list', () => {
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  const addressLink = screen.getAllByRole('link', { name: /^1111/ })[0];
+  expect(addressLink).toHaveAttribute('href', `/address/${'1111' + 'a'.repeat(40)}`);
+});
+
+test('keeps the transaction search in the URL', async () => {
+  render(
+    <MemoryRouter initialEntries={['/transactions']}>
+      <TransactionTrackerImproved />
+      <LocationProbe />
+    </MemoryRouter>
+  );
+
+  fireEvent.change(screen.getByPlaceholderText('Search by ID, address, or block hash...'), {
+    target: { value: '1111abc' },
+  });
+
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/transactions?q=1111abc'));
+});
+
+test('restores a transaction search from the URL', () => {
+  render(
+    <MemoryRouter initialEntries={['/transactions?q=1111abc']}>
+      <TransactionTrackerImproved />
+    </MemoryRouter>
+  );
+
+  expect(screen.getByPlaceholderText('Search by ID, address, or block hash...')).toHaveValue('1111abc');
+  const searchDocument = (useLazyQuery as jest.Mock).mock.calls[0][0];
+  const serialized = JSON.stringify(searchDocument);
+  expect(serialized).toContain('deployer_address');
+  expect(serialized.slice(serialized.indexOf('contract_deployments'))).toContain('deployer_address');
+});
+
+test('keeps list tab switches out of browser history', () => {
+  render(
+    <MemoryRouter initialEntries={['/', '/transactions']} initialIndex={1}>
+      <Routes>
+        <Route path="/" element={<p>home</p>} />
+        <Route path="/transactions" element={<TransactionTrackerImproved />} />
+      </Routes>
+      <LocationProbe />
+      <HistoryBack />
+    </MemoryRouter>
+  );
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Contract deploys (30)' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Transfers (21)' }));
+  expect(screen.getByTestId('location')).toHaveTextContent('/transactions?tab=transfers');
+
+  fireEvent.click(screen.getByRole('button', { name: 'History back' }));
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
+});
+
+test('opens the transfers tab from the URL', () => {
+  render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('tab', { name: 'Transfers (21)' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toHaveAttribute('aria-selected', 'false');
+});
+
+test('filters the contract tab to deploys without transfers', () => {
+  render(<MemoryRouter initialEntries={['/transactions?tab=contract']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('tab', { name: 'Contract deploys (30)' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByText('Showing 1-20 of 30')).toBeInTheDocument();
+
+  const paginated = queryCalls.find((call) => call.name === 'GetPaginatedTransactions');
+  expect(paginated?.variables.deploymentWhere).toEqual({ _not: { transfers: {} } });
+});
+
+test('does not filter the all deploys tab', () => {
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  const paginated = queryCalls.find((call) => call.name === 'GetPaginatedTransactions');
+  expect(paginated?.variables.deploymentWhere).toEqual({});
+});
+
+test('uses the contract-filtered search stream before its limit', () => {
+  const withTransfer = deployments.slice(0, 30).map((deployment) => ({
+    ...deployment,
+    transfers: [{ id: 1 }],
+  }));
+  const contractOnly = {
+    ...deployments[0],
+    deploy_id: 'contract-only',
+    transfers: [],
+  };
+  (useLazyQuery as jest.Mock).mockReturnValue([
+    jest.fn(),
+    {
+      data: {
+        deployments: withTransfer,
+        contract_deployments: [contractOnly],
+        transfers: [],
+      },
+      loading: false,
+    },
+  ]);
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  fireEvent.change(screen.getByPlaceholderText('Search by ID, address, or block hash...'), {
+    target: { value: 'contract' },
+  });
+  expect(screen.getByRole('tab', { name: 'Contract deploys (1)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Contract deploys (1)' }));
+
+  expect(screen.getByText('1 matching contract deploys')).toBeInTheDocument();
+  expect(screen.getByText('Deploy by 04ababab...')).toBeInTheDocument();
+});
+
+
+test('exposes the transaction tabs as an ARIA tablist and moves with the keyboard', () => {
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('tablist', { name: 'Transaction list tabs' })).toBeInTheDocument();
+  const all = screen.getByRole('tab', { name: 'All deploys (51)' });
+  expect(all).toHaveAttribute('aria-selected', 'true');
+
+  fireEvent.keyDown(all, { key: 'ArrowRight' });
+  const contract = screen.getByRole('tab', { name: 'Contract deploys (30)' });
+  expect(contract).toHaveAttribute('aria-selected', 'true');
+  expect(contract).toHaveFocus();
+
+  fireEvent.keyDown(contract, { key: 'ArrowLeft' });
+  expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toHaveAttribute('aria-selected', 'true');
+});
+test('shows a retryable error instead of an empty transaction list', () => {
+  const refetch = jest.fn();
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = query.definitions?.[0]?.name?.value;
+    if (name === 'GetTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 51 } },
+          contract_deployments: { aggregate: { count: 30 } },
+          transfer_deployments: { aggregate: { count: 21 } },
+          transfers_aggregate: { aggregate: { count: 21 } },
+        },
+        loading: false,
+      };
+    }
+    return { data: undefined, loading: false, error: new Error('down'), refetch };
+  });
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Transactions could not be loaded.');
+  expect(screen.queryByText('No transactions found')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+});
+test('uses aggregate totals for search tabs and the footer', async () => {
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = query.definitions?.[0]?.name?.value;
+    if (name === 'GetTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 51 } },
+          contract_deployments: { aggregate: { count: 30 } },
+          transfer_deployments: { aggregate: { count: 21 } },
+          transfers_aggregate: { aggregate: { count: 21 } },
+        },
+        loading: false,
+      };
+    }
+    if (name === 'SearchTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 120 } },
+          contract_deployments_aggregate: { aggregate: { count: 7 } },
+          transfers_aggregate: { aggregate: { count: 8 } },
+        },
+        loading: false,
+      };
+    }
+    return { data: { deployments, transfers: [] }, loading: false };
+  });
+  (useLazyQuery as jest.Mock).mockReturnValue([
+    jest.fn(),
+    {
+      data: { deployments: [deployments[0]], contract_deployments: [], transfers: [] },
+      loading: false,
+    },
+  ]);
+  render(<MemoryRouter initialEntries={['/transactions?q=test']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('tab', { name: 'All deploys (120)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Contract deploys (7)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Transfers (8)' })).toBeInTheDocument();
+  expect(await screen.findByText('Showing 1 of 120 matching deploys')).toBeInTheDocument();
+});
