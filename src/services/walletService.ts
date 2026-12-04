@@ -23,7 +23,7 @@ export interface RChainExploreResponse {
  * Wallet Service - Implements the same balance checking logic as the old explorer
  *
  * This service directly queries the RChain node using the explore-deploy endpoint
- * to execute Rholang code that queries the AsiVault contract for wallet balances.
+ * to execute Rholang code that queries the native wallet for balances.
  */
 export class WalletService {
     private static readonly RCHAIN_NODE_URL = process.env.NODE_ENV === 'development' ? '' : (process.env.REACT_APP_RCHAIN_NODE_URL || 'http://localhost:40453');
@@ -33,18 +33,15 @@ export class WalletService {
     private static readonly REQUEST_TIMEOUT = 30000; // 30 seconds
 
     /**
-     * Generate Rholang code to query wallet balance from AsiVault contract
+     * Generate Rholang code to query the native wallet balance
      */
     private static generateBalanceQuery(address: string): string {
-        return `new return, rl(\`rho:registry:lookup\`), ASIVaultCh, vaultCh in {
-  rl!(\`rho:vault:system\`, *ASIVaultCh) |
-  for (@(_, ASIVault) <- ASIVaultCh) {
-    @ASIVault!("findOrCreate", "${address}", *vaultCh) |
-    for (@maybeVault <- vaultCh) {
-      match maybeVault {
-        (true, vault) => @vault!("balance", *return)
-        (false, err)  => return!(err)
-      }
+        return `new return, wallet(\`rho:rev:wallet\`), balanceCh in {
+  wallet!("balance", ${JSON.stringify(address)}, *balanceCh) |
+  for (@result <- balanceCh) {
+    match result {
+      (true, balance) => return!(balance)
+      (false, reason) => return!(reason)
     }
   }
 }`;
