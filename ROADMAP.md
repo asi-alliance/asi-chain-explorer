@@ -176,9 +176,9 @@ Tracked in
   default remains the indexer's `/api/address/` path; the Public Testnet
   explorer override points at `/api/indexer/address/`, so the local Docker
   image can read balances without changing the production route.
-- Statistics adds a 30-day range, Peak TPS for the highest bucket, and a
-  metrics freshness line that warns when `network_metrics_buckets` is more
-  than 30 minutes old.
+- Statistics adds a 30-day range, an AVG TPS card that shows the bucket width,
+  a real 1-second Peak TPS card, and a metrics freshness line that warns when
+  `network_metrics_buckets` is more than 30 minutes old.
 - Home overview cards link to the latest height, validators and statistics
   views, with a hover/focus treatment and an arrow.
 - Transaction search accepts vault addresses through `deployer_address` and is

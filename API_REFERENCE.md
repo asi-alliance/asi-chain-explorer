@@ -416,6 +416,14 @@ Columns: `bucket_start` (timestamptz), `bucket_end` (timestamptz),
 `avg_block_time_seconds` (numeric), `avg_tps` (numeric),
 `deployments_count` (bigint), `transfers_count` (bigint).
 
+#### network_peak_tps_view
+
+Schema-holder view (composite type) for `get_peak_tps`'s return.
+Returns 0 rows by itself — call `get_peak_tps()` instead.
+Columns: `peak_tps` (numeric), `window_start` (timestamptz),
+`window_end` (timestamptz), `deployments_count` (bigint),
+`window_seconds` (integer), `range_hours` (integer).
+
 #### transaction_history_view
 
 Combined wallet transaction history - `deployments LEFT JOIN transfers`,
@@ -452,7 +460,9 @@ permissions. Use them as top-level query fields.
 | `get_block_ancestors` | `(p_block_hash: String!)` → `[block_ancestors_view]` | Recursively returns all ancestor blocks by walking `block_parents` (`UNION`-deduplicated, no cycle guard). |
 | `get_block_descendants` | `(p_block_hash: String!)` → `[block_descendants_view]` | Recursively returns all descendant blocks (symmetric to ancestors). |
 | `get_network_metrics` | `(p_range_hours: Int = 24, p_divisions: Int = 7)` → `[network_metrics_view]` | Hybrid: reads pre-aggregated `network_metrics_buckets` (fast) or falls back to raw `blocks`/`deployments`/`transfers` aggregation (slow). |
+| `get_peak_tps` | `(p_range_hours: Int = 24, p_window_seconds: Int = 1)` → `[network_peak_tps_view]` | Highest deployment throughput over a sliding window from the per-second `network_tps_seconds` rollup. `0` range hours means all retained history. |
 | `refresh_network_metrics_buckets` | `(p_lookback_hours: Int = 720, p_bucket_seconds: Int = 600)` → `void` | Cron-friendly incremental refresh of `network_metrics_buckets`. Not normally called from GraphQL — run via psql/cron. |
+| `refresh_network_tps_seconds` | `(p_lookback_hours: Int = 720, p_rebuild_minutes: Int = 10)` → `void` | Cron-friendly refresh of the per-second peak rollup. Not normally called from GraphQL — run via psql/cron. |
 
 ```graphql
 query Ancestors($hash: String!) {
@@ -1075,6 +1085,27 @@ query PollForNetworkMetrics($rangeHours: Int = 24, $divisions: Int = 7) {
     avg_tps
     deployments_count
     transfers_count
+  }
+}
+```
+
+### Poll for Peak TPS
+
+Uses the `get_peak_tps` SQL function. A `p_window_seconds` of `1` returns the
+highest number of included deployments in any one-second window, which is the
+real burst peak rather than an average over a chart bucket. The function reads
+the per-second rollup maintained by the indexer's `metrics-cron`; an older
+indexer without migration 009 returns an unknown-field error, so the explorer
+queries it separately from `get_network_metrics`.
+
+```graphql
+query PollForPeakTps($rangeHours: Int = 24, $windowSeconds: Int = 1) {
+  get_peak_tps(p_range_hours: $rangeHours, p_window_seconds: $windowSeconds) {
+    peak_tps
+    window_start
+    window_end
+    deployments_count
+    window_seconds
   }
 }
 ```

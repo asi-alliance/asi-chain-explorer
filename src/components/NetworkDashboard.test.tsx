@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
-import NetworkDashboard, { formatMetric } from './NetworkDashboard';
+import NetworkDashboard, { formatMetric, formatWindow } from './NetworkDashboard';
 import { useIndexerStatus } from '../hooks/useIndexerStatus';
 
 jest.mock('@apollo/client', () => ({
@@ -52,8 +52,18 @@ const bucket = (overrides: Record<string, string> = {}) => ({
   ...overrides,
 });
 
+const peak = (overrides: Record<string, any> = {}) => ({
+  peak_tps: '2',
+  window_start: '2026-11-26T11:00:01Z',
+  window_end: '2026-11-26T11:00:02Z',
+  deployments_count: '2',
+  window_seconds: 1,
+  ...overrides,
+});
+
 const statsData = (overrides: Record<string, any> = {}) => ({
   get_network_metrics: [bucket()],
+  get_peak_tps: [peak()],
   network_stats: [
     {
       total_validators: 3,
@@ -148,6 +158,42 @@ test('formats rates below four-decimal precision with an honest bound', () => {
   expect(formatMetric(0.00001)).toBe('< 0.0001');
 });
 
+test('formats chart bucket and peak windows', () => {
+  expect(formatWindow(1)).toBe('1s');
+  expect(formatWindow(600)).toBe('10m');
+  expect(formatWindow(3600)).toBe('1h');
+  expect(formatWindow(10800)).toBe('3h');
+  expect(formatWindow(86400)).toBe('1d');
+  expect(formatWindow(259200)).toBe('3d');
+  expect(formatWindow(0)).toBe('—');
+});
+
+test('requests a one-second peak window for the selected range', () => {
+  const variables: any[] = [];
+  (useQuery as jest.Mock).mockImplementation((query, options) => {
+    if (query.definitions?.[0]?.name?.value === 'GetPeakTps') variables.push(options.variables);
+    return queryResult({ data: statsData(), loading: false });
+  });
+  renderPage();
+
+  expect(variables).toContainEqual({ hours: 24, windowSeconds: 1 });
+  fireEvent.click(screen.getByRole('button', { name: '30d' }));
+  expect(variables).toContainEqual({ hours: 720, windowSeconds: 1 });
+});
+
+test('keeps the dashboard usable when the indexer has no peak resolver', () => {
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    if (query.definitions?.[0]?.name?.value === 'GetPeakTps') {
+      return queryResult({ data: undefined, loading: false, error: new Error('unknown field') });
+    }
+    return queryResult({ data: statsData(), loading: false });
+  });
+  renderPage();
+
+  expect(screen.getByText('Peak metric unavailable; retrying')).toBeInTheDocument();
+  expect(screen.getByText('AVG TPS')).toBeInTheDocument();
+});
+
 test('requests the 30-day range', () => {
   const variables: any[] = [];
   (useQuery as jest.Mock).mockImplementation((query, options) => {
@@ -161,7 +207,7 @@ test('requests the 30-day range', () => {
   expect(variables).toContainEqual({ hours: 720, divisions: 10 });
 });
 
-test('shows peak TPS and the metrics freshness', () => {
+test('shows average and peak TPS and the metrics freshness', () => {
   const now = Date.now();
   (useQuery as jest.Mock).mockReturnValue(
     queryResult({
@@ -174,14 +220,26 @@ test('shows peak TPS and the metrics freshness', () => {
             bucket_end: new Date(now - 20_000).toISOString(),
           }),
         ],
+        get_peak_tps: [
+          peak({
+            peak_tps: '2',
+            window_start: new Date(now - 30_000).toISOString(),
+            window_end: new Date(now - 29_000).toISOString(),
+            deployments_count: '2',
+          }),
+        ],
       }),
       loading: false,
     })
   );
   renderPage();
 
+  expect(screen.getByText('AVG TPS')).toBeInTheDocument();
   expect(screen.getByText('Peak TPS')).toBeInTheDocument();
   expect(screen.getByText('0.004')).toBeInTheDocument();
+  expect(screen.getByText('2')).toBeInTheDocument();
+  expect(screen.getByText(/1s window/)).toBeInTheDocument();
+  expect(screen.getByText(/3h average/)).toBeInTheDocument();
   expect(screen.getByText(/Metrics through/)).toBeInTheDocument();
   expect(screen.queryByText(/pre-aggregation is stale/)).not.toBeInTheDocument();
 });
@@ -205,7 +263,7 @@ test('shows skeletons while the first response loads', () => {
   );
   const { container } = renderPage();
 
-  expect(container.querySelectorAll('.skeleton--stat')).toHaveLength(6);
+  expect(container.querySelectorAll('.skeleton--stat')).toHaveLength(7);
   expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
 });
 
@@ -361,26 +419,32 @@ test('reports indexer failure and an ahead cursor without a progress bar', () =>
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
 test('slows polling for large ranges and pauses it in a hidden tab', () => {
-  const intervals: number[] = [];
-  (useQuery as jest.Mock).mockImplementation((_query, options) => {
-    intervals.push(options.pollInterval);
+  const statsIntervals: number[] = [];
+  const peakIntervals: number[] = [];
+  (useQuery as jest.Mock).mockImplementation((query, options) => {
+    const name = query.definitions?.[0]?.name?.value;
+    (name === 'GetPeakTps' ? peakIntervals : statsIntervals).push(options.pollInterval);
     return queryResult({ data: statsData(), loading: false });
   });
   renderPage();
-  expect(intervals.at(-1)).toBe(10_000);
+  expect(statsIntervals.at(-1)).toBe(10_000);
+  expect(peakIntervals.at(-1)).toBe(15_000);
 
   fireEvent.click(screen.getByRole('button', { name: '30d' }));
-  expect(intervals.at(-1)).toBe(60_000);
+  expect(statsIntervals.at(-1)).toBe(60_000);
+  expect(peakIntervals.at(-1)).toBe(60_000);
 
   const visibility = jest.spyOn(document, 'visibilityState', 'get');
   try {
     visibility.mockReturnValue('hidden');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(intervals.at(-1)).toBe(0);
+    expect(statsIntervals.at(-1)).toBe(0);
+    expect(peakIntervals.at(-1)).toBe(0);
 
     visibility.mockReturnValue('visible');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(intervals.at(-1)).toBe(60_000);
+    expect(statsIntervals.at(-1)).toBe(60_000);
+    expect(peakIntervals.at(-1)).toBe(60_000);
   } finally {
     visibility.mockRestore();
   }
