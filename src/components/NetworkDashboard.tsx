@@ -503,26 +503,17 @@ const NetworkDashboard: React.FC = () => {
                     <p style={{ margin: 0, color: "#9ca3af" }}>
                         Real-time ASI Chain network monitoring and analytics
                     </p>
-                    <p
-                        style={{
-                            margin: "0.35rem 0 0",
-                            color: metricsStale ? "#f59e0b" : "#6b7280",
-                            fontSize: "0.78rem",
-                        }}
-                        title="network_metrics_buckets is refreshed by the indexer. A value older than 30 minutes means the pre-aggregation is stale."
-                    >
-                        {metricsThrough
-                            ? `Metrics through ${formatLocalTime(metricsThrough)} (${formatRelativeTime(metricsThrough)})`
-                            : "Metrics freshness unavailable"}
-                        {metricsStale ? " · pre-aggregation is stale" : ""}
-                    </p>
-                    {metricsCoveragePartial && (
+                    {metricsStale && (
                         <p
                             role="status"
-                            style={{ margin: "0.25rem 0 0", color: "#f59e0b", fontSize: "0.78rem" }}
-                            title="The selected range starts before the first metrics bucket with activity. Totals and TPS for earlier periods are incomplete."
+                            style={{
+                                margin: "0.35rem 0 0",
+                                color: "#f59e0b",
+                                fontSize: "0.78rem",
+                            }}
+                            title="network_metrics_buckets has not been refreshed for more than 30 minutes."
                         >
-                            Metrics start {formatLocalTime(firstActiveMetrics?.bucket_start)}; earlier activity is not included in this range.
+                            Metrics are stale
                         </p>
                     )}
                 </div>

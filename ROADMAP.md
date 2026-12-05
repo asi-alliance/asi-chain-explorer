@@ -177,7 +177,7 @@ Tracked in
   explorer override points at `/api/indexer/address/`, so the local Docker
   image can read balances without changing the production route.
 - Statistics adds a 30-day range, an AVG TPS card that shows the bucket width,
-  a real 1-second Peak TPS card, and a metrics freshness line that warns when
+  a real 1-second Peak TPS card, and a compact warning when
   `network_metrics_buckets` is more than 30 minutes old.
 - Home overview cards link to the latest height, validators and statistics
   views, with a hover/focus treatment and an arrow.
@@ -217,7 +217,7 @@ Tracked in
   tiny rates use `< 0.0001` instead of the misleading `< 0.01`.
 - Statistics polling slows to 10s, 30s and 60s for 1d, 7d and 30d, and pauses
   while the tab is hidden. A range whose first active bucket starts late is
-  labelled `Transactions (…, partial)` and shows the first covered time.
+  labelled `Transactions (…, partial)`.
 - Live Activity filters transfer deployments before its ten-row limit and shows
   `Updates paused` when a successful Home search stops block polling.
 - Live Activity groups DAG siblings at one height into a single `Height #...`

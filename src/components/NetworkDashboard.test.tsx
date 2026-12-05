@@ -44,7 +44,7 @@ jest.mock('framer-motion', () => {
 
 const bucket = (overrides: Record<string, string> = {}) => ({
   bucket_start: '2026-11-26T10:00:00Z',
-  bucket_end: '2026-11-26T10:10:00Z',
+  bucket_end: new Date().toISOString(),
   avg_block_time_seconds: '3.5',
   avg_tps: '0.00194444444444444444',
   deployments_count: '74',
@@ -207,7 +207,7 @@ test('requests the 30-day range', () => {
   expect(variables).toContainEqual({ hours: 720, divisions: 10 });
 });
 
-test('shows average and peak TPS and the metrics freshness', () => {
+test('shows average and peak TPS', () => {
   const now = Date.now();
   (useQuery as jest.Mock).mockReturnValue(
     queryResult({
@@ -240,11 +240,11 @@ test('shows average and peak TPS and the metrics freshness', () => {
   expect(screen.getByText('2')).toBeInTheDocument();
   expect(screen.getByText(/1s window/)).toBeInTheDocument();
   expect(screen.getByText(/3h average/)).toBeInTheDocument();
-  expect(screen.getByText(/Metrics through/)).toBeInTheDocument();
+  expect(screen.queryByText(/Metrics through/)).not.toBeInTheDocument();
   expect(screen.queryByText(/pre-aggregation is stale/)).not.toBeInTheDocument();
 });
 
-test('marks a stale metrics pre-aggregation', () => {
+test('shows a stale metrics warning', () => {
   const stale = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   (useQuery as jest.Mock).mockReturnValue(
     queryResult({
@@ -254,7 +254,7 @@ test('marks a stale metrics pre-aggregation', () => {
   );
   renderPage();
 
-  expect(screen.getByText(/pre-aggregation is stale/)).toBeInTheDocument();
+  expect(screen.getByText('Metrics are stale')).toBeInTheDocument();
 });
 
 test('shows skeletons while the first response loads', () => {
@@ -466,5 +466,5 @@ test('marks a metrics range as partial when coverage starts late', () => {
   fireEvent.click(screen.getByRole('button', { name: '30d' }));
 
   expect(screen.getByText('Transactions (30d, partial)')).toBeInTheDocument();
-  expect(screen.getByText(/Metrics start/)).toBeInTheDocument();
+  expect(screen.queryByText(/Metrics start/)).not.toBeInTheDocument();
 });
