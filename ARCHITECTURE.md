@@ -282,6 +282,17 @@ Key fields:
 - `transfers_count` (BIGINT, default 0)
 - Index: `(bucket_start, bucket_end)`
 
+**network_tps_seconds**
+
+Private per-second deployment counts consumed by `get_peak_tps`. Sparse: only
+seconds with at least one indexed deployment are stored. Refreshed by the
+indexer's `metrics-cron`; not tracked in Hasura.
+
+Key fields:
+- `second_start` (timestamptz, PK)
+- `deployments_count` (BIGINT, NOT NULL)
+- Index: `(deployments_count DESC, second_start)`
+
 #### Normalization and Relationships
 
 The database schema follows third normal form with the following relationship
@@ -317,6 +328,8 @@ The schema exposes several read-only views tracked in Hasura:
   / `get_block_descendants` SQL functions.
 - **`network_metrics_view`** — schema-holder composite type for the return of
   `get_network_metrics`. Returns 0 rows by itself — call `get_network_metrics()`.
+- **`network_peak_tps_view`** — schema-holder composite type for the return of
+  `get_peak_tps`. Returns 0 rows by itself — call `get_peak_tps()`.
 
 #### SQL Functions
 
@@ -330,9 +343,16 @@ Tracked in Hasura as custom GraphQL fields (with public EXECUTE permission):
   → `SETOF network_metrics_view`. Hybrid: if `network_metrics_buckets` has data,
   reads pre-aggregated buckets (fast); otherwise computes from raw
   `blocks`/`deployments`/`transfers` (slow fallback).
+- **`get_peak_tps(p_range_hours int = 24, p_window_seconds int = 1)`**
+  → `SETOF network_peak_tps_view`. Highest deployment throughput over a sliding
+  window from `network_tps_seconds`; `p_range_hours = 0` means all retained
+  history. The 1-second window is index-optimized.
 - **`refresh_network_metrics_buckets(p_lookback_hours int = 720, p_bucket_seconds int = 600)`**
   → `void`. Cron-friendly incremental refresh. Should be called on a schedule
   (e.g. every 10 min) — otherwise `get_network_metrics` falls back to the slow path.
+- **`refresh_network_tps_seconds(p_lookback_hours int = 720, p_rebuild_minutes int = 10)`**
+  → `void`. Fills the per-second rollup; later calls recompute the newest
+  minutes for late-indexed deploys and reorg removals.
 
 #### Key Design Decisions
 
