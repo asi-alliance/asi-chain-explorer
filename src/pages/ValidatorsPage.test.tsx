@@ -116,7 +116,7 @@ test('prefers the duplicate validator record with the numerically newer last_see
   expect(row[5]).toBe('#100');
 });
 
-test('keeps inactive validators out of the count, total, average and percentages (issue #66)', () => {
+test('keeps inactive and bonded validators out of the active count, total, average and percentages (issue #66)', () => {
   const bonded = '04' + 'cd'.repeat(40);
   const inactive = '04' + 'ef'.repeat(40);
   cleanup();
@@ -138,13 +138,21 @@ test('keeps inactive validators out of the count, total, average and percentages
 
   const cells = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
     .map(row => within(row).getAllByRole('cell').map(cell => cell.textContent));
+  const cardValue = (label: string) =>
+    screen.getByText(label).closest('section')?.querySelector('.summary-card__value');
 
-  const current = cells(screen.getByRole('table', { name: 'Current validators' }));
-  expect(current.map(row => row[1])).toEqual(['3', '1']);
-  expect(current.map(row => row[2])).toEqual(['75%', '25%']);
-  expect(screen.getByText('2', { selector: '.summary-card__value' })).toBeInTheDocument();
-  expect(screen.getByText(/^4 ASI$/)).toBeInTheDocument();
-  expect(screen.getByText(/^2 ASI$/)).toBeInTheDocument();
+  const active = cells(screen.getByRole('table', { name: 'Active validators' }));
+  expect(active).toHaveLength(1);
+  expect(active[0][1]).toBe('1');
+  expect(active[0][2]).toBe('100%');
+  expect(cardValue('Active Validators')).toHaveTextContent('1');
+  expect(cardValue('Active ASI Staked')).toHaveTextContent('1 ASI');
+  expect(cardValue('Avg. Active Stake')).toHaveTextContent('1 ASI');
+
+  const bondedRows = cells(screen.getByRole('table', { name: 'Bonded, Not Active' }));
+  expect(bondedRows).toHaveLength(1);
+  expect(bondedRows[0][1]).toBe('3');
+  expect(bondedRows[0][5]).toBe('Bonded');
 
   const inactiveRows = cells(screen.getByRole('table', { name: 'Inactive Validators' }));
   expect(inactiveRows).toHaveLength(1);
@@ -152,7 +160,86 @@ test('keeps inactive validators out of the count, total, average and percentages
   expect(inactiveRows[0][5]).toBe('Inactive');
 });
 
-test('shows no current validators when every validator is inactive', () => {
+test('separates active-set validators with no proposed blocks from active and inactive lists', () => {
+  const offline = '04' + 'cd'.repeat(40);
+  const inactive = '04' + 'ef'.repeat(40);
+  const blocks = Array.from({ length: 120 }, (_, index) => ({
+    block_hash: `hash-${index}`,
+    block_number: String(120 - index),
+    proposer: KEY,
+  }));
+  cleanup();
+  (useQuery as jest.Mock).mockReturnValue({
+    data: {
+      validators: [
+        validator({ total_stake: '1000000000000000000', first_seen_block: '0' }),
+        validator({ public_key: offline, total_stake: '2000000000000000000', first_seen_block: '1' }),
+        validator({ public_key: inactive, status: 'inactive', total_stake: '3000000000000000000' }),
+      ],
+      validator_bonds: [],
+      blocks,
+      network_stats: [{
+        consensus_status: 'healthy',
+        consensus_participation: '100.00',
+        validators_in_quarantine: 0,
+        block_number: '120',
+      }],
+    },
+    loading: false,
+    error: undefined,
+    refetch: jest.fn(),
+  });
+  render(<MemoryRouter><ValidatorsPage /></MemoryRouter>);
+
+  const cells = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
+    .map(row => within(row).getAllByRole('cell').map(cell => cell.textContent));
+
+  const active = cells(screen.getByRole('table', { name: 'Active validators' }));
+  expect(active).toHaveLength(1);
+  expect(active[0][1]).toBe('1');
+  expect(active[0][2]).toBe('100%');
+
+  const notProposing = cells(screen.getByRole('table', { name: 'Not Proposing' }));
+  expect(notProposing).toHaveLength(1);
+  expect(notProposing[0][1]).toBe('2');
+  expect(notProposing[0][2]).toBe('0 (0.0%)');
+  expect(notProposing[0][5]).toBe('Not proposing');
+
+  const inactiveRows = cells(screen.getByRole('table', { name: 'Inactive Validators' }));
+  expect(inactiveRows).toHaveLength(1);
+  expect(inactiveRows[0][5]).toBe('Inactive');
+  expect(screen.getByText('1 not proposing')).toBeInTheDocument();
+});
+
+test('does not call a validator not proposing before it has been eligible for the window', () => {
+  const newcomer = '04' + 'cd'.repeat(40);
+  const blocks = Array.from({ length: 120 }, (_, index) => ({
+    block_hash: `hash-${index}`,
+    block_number: String(120 - index),
+    proposer: KEY,
+  }));
+  cleanup();
+  (useQuery as jest.Mock).mockReturnValue({
+    data: {
+      validators: [
+        validator({ public_key: newcomer, total_stake: '1000000000000000000', first_seen_block: '120' }),
+      ],
+      validator_bonds: [],
+      blocks,
+    },
+    loading: false,
+    error: undefined,
+    refetch: jest.fn(),
+  });
+  render(<MemoryRouter><ValidatorsPage /></MemoryRouter>);
+
+  const active = within(screen.getByRole('table', { name: 'Active validators' }))
+    .getAllByRole('row').slice(1);
+  expect(active).toHaveLength(1);
+  expect(screen.queryByRole('table', { name: 'Not Proposing' })).not.toBeInTheDocument();
+});
+
+test('shows no active validators when every validator is inactive', () => {
   cleanup();
   (useQuery as jest.Mock).mockReturnValue({
     data: { validators: [validator({ status: 'inactive', total_stake: '1000000000000000000' })], validator_bonds: [], blocks: [] },
@@ -162,7 +249,7 @@ test('shows no current validators when every validator is inactive', () => {
   });
   render(<MemoryRouter><ValidatorsPage /></MemoryRouter>);
 
-  expect(screen.queryByRole('table', { name: 'Current validators' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('table', { name: 'Active validators' })).not.toBeInTheDocument();
   expect(screen.getByText('0', { selector: '.summary-card__value' })).toBeInTheDocument();
   expect(screen.getByText(/^0 ASI$/)).toBeInTheDocument();
   expect(screen.getByRole('table', { name: 'Inactive Validators' })).toBeInTheDocument();
