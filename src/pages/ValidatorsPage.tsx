@@ -11,6 +11,8 @@ import CopyButton from "../components/CopyButton";
 import "../styles/validators.css";
 
 const PROPOSAL_WINDOW = 1000;
+// Do not call a validator "not proposing" on a short or partial block history.
+const MIN_LIVENESS_WINDOW = 100;
 
 const normalizeValidatorKey = (key: string): string => {
   if (!key) return "";
@@ -106,7 +108,7 @@ const SecondaryDetails: React.FC<SecondaryDetailsProps> = ({
       <dd>{proposed}</dd>
       <dt>First seen</dt>
       <dd><HeightLink value={first} /></dd>
-      <dt>Last seen</dt>
+      <dt>Last indexed</dt>
       <dd><HeightLink value={last} /></dd>
       {showBond && (
         <>
@@ -117,6 +119,106 @@ const SecondaryDetails: React.FC<SecondaryDetailsProps> = ({
     </dl>
   </details>
 );
+
+interface SecondaryValidatorsTableProps {
+  id: string;
+  title: string;
+  description: React.ReactNode;
+  validators: Validator[];
+  stakeOf: (validator: Validator) => bigint;
+  proposedOf: (validator: Validator) => number;
+  renderProposed: (count: number) => React.ReactNode;
+  statusLabel: (validator: Validator) => string;
+  statusTone: "warning" | "inactive" | "other";
+  statusTitle: (validator: Validator) => string;
+}
+
+const SecondaryValidatorsTable: React.FC<SecondaryValidatorsTableProps> = ({
+  id,
+  title,
+  description,
+  validators,
+  stakeOf,
+  proposedOf,
+  renderProposed,
+  statusLabel,
+  statusTone,
+  statusTitle,
+}) => {
+  if (validators.length === 0) return null;
+
+  return (
+    <section className="mt-3" aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`}>{title}</h2>
+      <p className="text-muted" style={{ fontSize: "14px" }}>{description}</p>
+      <div style={{ overflowX: "auto" }}>
+        <table aria-labelledby={`${id}-heading`}>
+          <thead>
+            <tr>
+              <th className="text-1">Public Key</th>
+              <th className="text-1">Last Recorded Stake ({CURRENT_TOKEN})</th>
+              <th className="text-1 validator-col--secondary">
+                Proposed (last {PROPOSAL_WINDOW.toLocaleString("en-US")})
+              </th>
+              <th className="text-1 validator-col--secondary">First Seen</th>
+              <th
+                className="text-1 validator-col--secondary"
+                title="Latest indexer refresh of this validator's bond record, not the last proposed block."
+              >
+                Last Indexed
+              </th>
+              <th className="text-1">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {validators.map((validator) => {
+              const proposed = renderProposed(proposedOf(validator));
+              return (
+                <tr key={validator.public_key}>
+                  <td className="hash-cell">
+                    <div className="validator-key">
+                      <span className="text-3 mono" title={validator.public_key}>
+                        {truncateKey(validator.public_key)}
+                      </span>
+                      <CopyButton
+                        dataToCopy={validator.public_key}
+                        label={`Copy validator public key ${validator.public_key}`}
+                        iconSize={12}
+                        toastMessage="Validator key copied"
+                      />
+                    </div>
+                    <SecondaryDetails
+                      proposed={proposed}
+                      first={validator.first_seen_block}
+                      last={validator.last_seen_block}
+                      showBond={false}
+                    />
+                  </td>
+                  <td className="text-3 text-muted">{displayStake(stakeOf(validator))}</td>
+                  <td className="text-3 text-center validator-col--secondary">{proposed}</td>
+                  <td className="text-3 validator-col--secondary">
+                    <HeightLink value={validator.first_seen_block} />
+                  </td>
+                  <td className="text-3 validator-col--secondary">
+                    <HeightLink value={validator.last_seen_block} />
+                  </td>
+                  <td className="text-3 validator-status-cell">
+                    <span
+                      className={`validator-status validator-status--${statusTone}`}
+                      title={statusTitle(validator)}
+                    >
+                      {statusLabel(validator)}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
 
 const ValidatorsPage: React.FC = () => {
   const {
@@ -189,13 +291,17 @@ const ValidatorsPage: React.FC = () => {
     }
   });
 
-  // Count blocks proposed by each validator in the recent window.
-  const blockProposedCounts: { [key: string]: number } = {};
+  // Count blocks proposed by each validator in the recent window. Normalize
+  // both sides so abbreviated validator keys still match full proposer keys.
+  const blockProposedCounts: Record<string, number> = {};
   allBlocks.forEach((block) => {
     if (block.proposer) {
-      blockProposedCounts[block.proposer] = (blockProposedCounts[block.proposer] || 0) + 1;
+      const key = normalizeValidatorKey(block.proposer);
+      blockProposedCounts[key] = (blockProposedCounts[key] || 0) + 1;
     }
   });
+  const proposedCountOf = (validator: Validator): number =>
+    blockProposedCounts[normalizeValidatorKey(validator.public_key)] || 0;
 
   const latestBondOf = (validator: Validator) =>
     bondsByValidator[validator.public_key] || bondsByNormalizedKey[normalizeValidatorKey(validator.public_key)];
@@ -218,15 +324,53 @@ const ValidatorsPage: React.FC = () => {
     return bStake > aStake ? 1 : bStake < aStake ? -1 : 0;
   };
 
-  // The indexer marks validators outside the finalized bond set 'inactive' and keeps their last stake.
-  const currentValidators = validators.filter((validator) => validator.status !== "inactive");
+  // The indexer marks validators outside the finalized bond set 'inactive' and
+  // keeps their last stake. Only 'active' rows belong in the active set;
+  // 'bonded' and other statuses must not be counted as active.
+  const activeSetValidators = validators.filter((validator) => validator.status === "active");
+  const otherValidators = validators.filter(
+    (validator) => validator.status !== "active" && validator.status !== "inactive"
+  );
   const inactiveValidators = validators.filter((validator) => validator.status === "inactive");
 
-  const totalStake = currentValidators.reduce((sum, validator) => sum + stakeOf(validator), 0n);
-  const sortedValidators = [...currentValidators].sort(byStakeDesc);
+  // A validator can stay in the active set while its node stops proposing.
+  // Classify only when the proposal window is complete enough to avoid
+  // flagging a validator that joined inside the window or a short index.
+  const proposalHeights = allBlocks
+    .map((block) => blockHeight(block.block_number))
+    .filter((height): height is bigint => height !== null);
+  const proposalWindowStart = proposalHeights.length > 0
+    ? proposalHeights.reduce((min, height) => (height < min ? height : min))
+    : null;
+  const proposerCountsAvailable = Boolean(proposerData);
+  const canClassifyNotProposing =
+    proposerCountsAvailable &&
+    proposalHeights.length >= MIN_LIVENESS_WINDOW &&
+    proposalWindowStart !== null;
+
+  const hasFullProposalWindow = (validator: Validator): boolean => {
+    const firstSeen = blockHeight(validator.first_seen_block);
+    return firstSeen !== null && proposalWindowStart !== null && firstSeen <= proposalWindowStart;
+  };
+
+  const notProposingValidators = canClassifyNotProposing
+    ? activeSetValidators.filter(
+        (validator) => proposedCountOf(validator) === 0 && hasFullProposalWindow(validator)
+      )
+    : [];
+  const notProposingKeys = new Set(
+    notProposingValidators.map((validator) => normalizeValidatorKey(validator.public_key))
+  );
+  const activeValidators = activeSetValidators.filter(
+    (validator) => !notProposingKeys.has(normalizeValidatorKey(validator.public_key))
+  );
+
+  const totalStake = activeValidators.reduce((sum, validator) => sum + stakeOf(validator), 0n);
+  const sortedValidators = [...activeValidators].sort(byStakeDesc);
+  const sortedNotProposingValidators = [...notProposingValidators].sort(byStakeDesc);
+  const sortedOtherValidators = [...otherValidators].sort(byStakeDesc);
   const sortedInactiveValidators = [...inactiveValidators].sort(byStakeDesc);
   const proposalWindow = allBlocks.length;
-  const proposerCountsAvailable = Boolean(proposerData);
 
   const renderProposed = (count: number) => {
     if (!proposerCountsAvailable) {
@@ -252,7 +396,7 @@ const ValidatorsPage: React.FC = () => {
   return (
     <section className="asi-card">
       <div className="section-header">
-        <h1>Active Validators</h1>
+        <h1>Validators</h1>
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <span className="status-indicator" style={{ background: "var(--asi-lime)" }}></span>
@@ -300,8 +444,15 @@ const ValidatorsPage: React.FC = () => {
               role="status"
             >
               <strong>Consensus: {statusText(network.consensus_status)}</strong>
-              <span>{network.consensus_participation ?? "—"}% participation</span>
+              <span title="Active-set stake share reported by the indexer, not observed block production">
+                {network.consensus_participation ?? "—"}% participation
+              </span>
               <span>{network.validators_in_quarantine ?? 0} in quarantine</span>
+              {canClassifyNotProposing && (
+                <span className={notProposingValidators.length > 0 ? "text-warning" : "text-muted"}>
+                  {notProposingValidators.length} not proposing
+                </span>
+              )}
               {consensusHeight !== null && (
                 <span className="text-muted">as of #{consensusHeight.toLocaleString("en-US")}</span>
               )}
@@ -310,22 +461,22 @@ const ValidatorsPage: React.FC = () => {
 
           <div className="summary-grid mb-3">
             <section className="asi-card glass" aria-labelledby="validators-total-heading">
-              <h2 id="validators-total-heading" className="summary-card__label">Total Validators</h2>
-              <p className="summary-card__value">{currentValidators.length}</p>
+              <h2 id="validators-total-heading" className="summary-card__label">Active Validators</h2>
+              <p className="summary-card__value">{activeValidators.length}</p>
             </section>
             <section className="asi-card glass" aria-labelledby="validators-staked-heading">
               <h2 id="validators-staked-heading" className="summary-card__label">
-                Total {CURRENT_TOKEN} Staked
+                Active {CURRENT_TOKEN} Staked
               </h2>
               <p className="summary-card__value">
                 {displayStake(totalStake)} {CURRENT_TOKEN}
               </p>
             </section>
             <section className="asi-card glass" aria-labelledby="validators-average-heading">
-              <h2 id="validators-average-heading" className="summary-card__label">Avg. Stake</h2>
+              <h2 id="validators-average-heading" className="summary-card__label">Avg. Active Stake</h2>
               <p className="summary-card__value">
-                {currentValidators.length > 0
-                  ? displayStake(totalStake / BigInt(currentValidators.length))
+                {activeValidators.length > 0
+                  ? displayStake(totalStake / BigInt(activeValidators.length))
                   : "0.00"}{" "}
                 {CURRENT_TOKEN}
               </p>
@@ -341,13 +492,15 @@ const ValidatorsPage: React.FC = () => {
             </div>
           ) : (
             <>
-              {currentValidators.length === 0 ? (
+              {activeValidators.length === 0 ? (
                 <p className="text-muted text-center" style={{ padding: "2rem" }}>
-                  No validators are in the current bond set
+                  {activeSetValidators.length === 0
+                    ? "No validators are in the current active set"
+                    : `No active validator proposed a block in the last ${proposalWindow.toLocaleString("en-US")} blocks`}
                 </p>
               ) : (
                 <div style={{ overflowX: "auto" }}>
-                  <table aria-label="Current validators">
+                  <table aria-label="Active validators">
                     <thead>
                       <tr>
                         <th className="text-1">Public Key</th>
@@ -357,7 +510,12 @@ const ValidatorsPage: React.FC = () => {
                           Proposed (last {PROPOSAL_WINDOW.toLocaleString("en-US")})
                         </th>
                         <th className="text-1 validator-col--secondary">First Seen</th>
-                        <th className="text-1 validator-col--secondary">Last Seen</th>
+                        <th
+                          className="text-1 validator-col--secondary"
+                          title="Latest indexer refresh of this validator's bond record, not the last proposed block."
+                        >
+                          Last Indexed
+                        </th>
                         <th
                           className="text-1 validator-col--secondary"
                           title="Latest validator_bonds row. The indexer records a stake snapshot for each block, so this height can advance without a new bond event."
@@ -370,7 +528,7 @@ const ValidatorsPage: React.FC = () => {
                     <tbody>
                       {sortedValidators.map((validator) => {
                         const latestBond = latestBondOf(validator);
-                        const blocksProposed = blockProposedCounts[validator.public_key] || 0;
+                        const blocksProposed = proposedCountOf(validator);
                         const stake = stakeOf(validator);
                         const stakePercentage = percentage(stake, totalStake);
                         const proposed = renderProposed(blocksProposed);
@@ -426,7 +584,7 @@ const ValidatorsPage: React.FC = () => {
                                 <span className="text-muted">Never bonded</span>
                               )}
                             </td>
-                            <td className="text-3">
+                            <td className="text-3 validator-status-cell">
                               <span
                                 className={`validator-status validator-status--${statusKind(validator.status)}`}
                                 title={statusTitle(validator.status)}
@@ -442,75 +600,58 @@ const ValidatorsPage: React.FC = () => {
                 </div>
               )}
 
-              {sortedInactiveValidators.length > 0 && (
-                <section className="mt-3" aria-labelledby="inactive-validators-heading">
-                  <h2 id="inactive-validators-heading">Inactive Validators</h2>
-                  <p className="text-muted" style={{ fontSize: "14px" }}>
-                    Not in the current bond set. Their last recorded stake is not counted in the totals above.
-                  </p>
-                  <div style={{ overflowX: "auto" }}>
-                    <table aria-labelledby="inactive-validators-heading">
-                      <thead>
-                        <tr>
-                          <th className="text-1">Public Key</th>
-                          <th className="text-1">Last Recorded Stake ({CURRENT_TOKEN})</th>
-                          <th className="text-1 validator-col--secondary">
-                            Proposed (last {PROPOSAL_WINDOW.toLocaleString("en-US")})
-                          </th>
-                          <th className="text-1 validator-col--secondary">First Seen</th>
-                          <th className="text-1 validator-col--secondary">Last Seen</th>
-                          <th className="text-1">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sortedInactiveValidators.map((validator) => {
-                          const blocksProposed = blockProposedCounts[validator.public_key] || 0;
-                          const proposed = renderProposed(blocksProposed);
-                          return (
-                            <tr key={validator.public_key}>
-                              <td className="hash-cell">
-                                <div className="validator-key">
-                                  <span className="text-3 mono" title={validator.public_key}>
-                                    {truncateKey(validator.public_key)}
-                                  </span>
-                                  <CopyButton
-                                    dataToCopy={validator.public_key}
-                                    label={`Copy validator public key ${validator.public_key}`}
-                                    iconSize={12}
-                                    toastMessage="Validator key copied"
-                                  />
-                                </div>
-                                <SecondaryDetails
-                                  proposed={proposed}
-                                  first={validator.first_seen_block}
-                                  last={validator.last_seen_block}
-                                  showBond={false}
-                                />
-                              </td>
-                              <td className="text-3 text-muted">{displayStake(stakeOf(validator))}</td>
-                              <td className="text-3 text-center validator-col--secondary">{proposed}</td>
-                              <td className="text-3 validator-col--secondary">
-                                <HeightLink value={validator.first_seen_block} />
-                              </td>
-                              <td className="text-3 validator-col--secondary">
-                                <HeightLink value={validator.last_seen_block} />
-                              </td>
-                              <td className="text-3">
-                                <span
-                                  className={`validator-status validator-status--${statusKind(validator.status)}`}
-                                  title={statusTitle(validator.status)}
-                                >
-                                  {statusText(validator.status)}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              )}
+              <SecondaryValidatorsTable
+                id="not-proposing-validators"
+                title="Not Proposing"
+                description={
+                  <>
+                    Active-set validators with no proposed blocks in the last{" "}
+                    {proposalWindow.toLocaleString("en-US")} blocks. This is a proposal-based
+                    signal, not a node health check; they may be offline. Their stake remains in
+                    the on-chain active set but is not counted in the active totals above. The
+                    consensus participation strip reports active-set stake, so it can remain at
+                    100% while a validator is not proposing.
+                  </>
+                }
+                validators={sortedNotProposingValidators}
+                stakeOf={stakeOf}
+                proposedOf={proposedCountOf}
+                renderProposed={renderProposed}
+                statusLabel={() => "Not proposing"}
+                statusTone="warning"
+                statusTitle={() => "No proposed blocks in the observed window; the validator may be offline"}
+              />
+
+              <SecondaryValidatorsTable
+                id="bonded-validators"
+                title="Bonded, Not Active"
+                description={
+                  <>
+                    In the current bond set but not in the active validator set. Their last
+                    recorded stake is not counted in the active totals above.
+                  </>
+                }
+                validators={sortedOtherValidators}
+                stakeOf={stakeOf}
+                proposedOf={proposedCountOf}
+                renderProposed={renderProposed}
+                statusLabel={(validator) => statusText(validator.status)}
+                statusTone="other"
+                statusTitle={() => "In the current bond set but not in the active validator set"}
+              />
+
+              <SecondaryValidatorsTable
+                id="inactive-validators"
+                title="Inactive Validators"
+                description="Not in the current bond set. Their last recorded stake is not counted in the active totals above."
+                validators={sortedInactiveValidators}
+                stakeOf={stakeOf}
+                proposedOf={proposedCountOf}
+                renderProposed={renderProposed}
+                statusLabel={(validator) => statusText(validator.status)}
+                statusTone="inactive"
+                statusTitle={() => "Not in the current bond set"}
+              />
             </>
           )}
         </>
