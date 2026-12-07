@@ -154,6 +154,9 @@ form {
 .form-field textarea {
     min-height: 4.375rem;
     max-height: 9.375rem;
+    resize: vertical;
+    scrollbar-width: thin;
+    scrollbar-color: var(--brand-1-color) transparent;
 }
 
 .feedback-form-launcher {
