@@ -61,8 +61,8 @@ const PendingDeploysPanel: React.FC = () => {
         <PendingSourceNotes status={status.status} />
         {total !== null && (
           <p className="text-warning" role="note" style={{ fontSize: '14px' }}>
-            The indexer tracks {count} distinct deploys. Each validator returns at most 1000 entries.
-            Including entries beyond those limits, the reported total is {total}.
+            The indexer tracks {count} distinct deploys. Some validators returned a partial list.
+            The reported total of {total} may include the same deploy from multiple validators.
           </p>
         )}
         <AnimatePresence initial={false} mode="wait">
