@@ -7,8 +7,9 @@
 //
 // Some explorer operations probe a field that only a newer indexer exposes. They
 // stay discoverable and are validated strictly whenever the schema has the
-// field. Against an older schema only those documented unknown-field errors are
-// skipped; pass --require-optional-fields to turn a skip into a failure.
+// field. Against an older schema those documented unknown-field errors (or the
+// whole optional operation) are skipped; pass --require-optional-fields to turn
+// a skip into a failure.
 'use strict';
 
 const fs = require('fs');
@@ -29,6 +30,16 @@ const OPTIONAL_SCHEMA_FIELDS = [
     operation: 'GetHeightCounts',
     type: 'query_root',
     field: 'blocks_aggregate',
+  },
+];
+
+// Operations that are only meaningful on a newer indexer. Against an older
+// schema the whole operation is skipped, including errors on its subfields.
+const OPTIONAL_SCHEMA_OPERATIONS = [
+  {
+    operation: 'GetPeakTps',
+    type: 'query_root',
+    field: 'get_peak_tps',
   },
 ];
 
@@ -98,7 +109,9 @@ function operationName(ast) {
 
 function optionalFieldForOperation(ast) {
   const name = operationName(ast);
-  return OPTIONAL_SCHEMA_FIELDS.find((entry) => entry.operation === name) || null;
+  return OPTIONAL_SCHEMA_FIELDS.find((entry) => entry.operation === name)
+    || OPTIONAL_SCHEMA_OPERATIONS.find((entry) => entry.operation === name)
+    || null;
 }
 
 function optionalFieldSkipReason(ast, errors, schema) {
@@ -106,6 +119,9 @@ function optionalFieldSkipReason(ast, errors, schema) {
   if (!optional || errors.length === 0) return null;
   const fields = schema.getType(optional.type)?.getFields?.();
   if (fields && fields[optional.field]) return null;
+  if (OPTIONAL_SCHEMA_OPERATIONS.some((entry) => entry.operation === optional.operation)) {
+    return optional;
+  }
   const unknownField = `Cannot query field "${optional.field}" on type "${optional.type}".`;
   const onlyOptionalFieldErrors = errors.every((error) => error.message.startsWith(unknownField));
   return onlyOptionalFieldErrors ? optional : null;
