@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { getPublicConfig } from '../runtimeConfig';
+import { usePageActive } from './usePageActive';
+
+export const INDEXER_STATUS_POLL_MS = 15_000;
 
 export interface IndexerStatus {
   lastIndexedBlock: number | null;
@@ -41,10 +44,12 @@ function readStatus(value: any): IndexerStatus {
 }
 
 export function useIndexerStatus() {
+  const active = usePageActive();
   const [state, setState] = useState<{
     data: IndexerStatus | null; loading: boolean; error: boolean;
   }>({ data: null, loading: true, error: false });
   useEffect(() => {
+    if (!active) return;
     let disposed = false;
     let nextPoll: ReturnType<typeof setTimeout> | undefined;
     let requestTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -63,7 +68,7 @@ export function useIndexerStatus() {
         if (!disposed) setState({ data: null, loading: false, error: true });
       } finally {
         clearTimeout(requestTimeout);
-        if (!disposed) nextPoll = setTimeout(poll, 5000);
+        if (!disposed) nextPoll = setTimeout(poll, INDEXER_STATUS_POLL_MS);
       }
     };
     void poll();
@@ -73,6 +78,6 @@ export function useIndexerStatus() {
       clearTimeout(requestTimeout);
       controller?.abort();
     };
-  }, []);
+  }, [active]);
   return state;
 }

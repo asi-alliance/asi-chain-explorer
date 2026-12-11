@@ -354,10 +354,11 @@ const BlockRow = memo(({ block }) => {
 Configure appropriate polling intervals based on data freshness requirements:
 
 ```typescript
-// GET_LATEST_BLOCKS is the light list query used by Home and Live Activity.
-// It returns no nested deployments; load block details separately when needed.
-useQuery(GET_LATEST_BLOCKS, { 
-  pollInterval: 5000  // Poll every 5 seconds
+// GET_LATEST_BLOCKS is the light list query used by Home. It returns no nested
+// deployments; load block details separately when needed. Poll only the first
+// page, and only while the tab is active. Live Activity has its own 10s poll.
+useQuery(GET_LATEST_BLOCKS, {
+  pollInterval: currentPage === 1 ? 5000 : 0
 });
 ```
 

@@ -7,6 +7,21 @@ This file records what PR #79, PR #84 and PR #86 ship and what remains; indexer
 health is now part of the Statistics dashboard. Backend-dependent scope is
 tracked separately in the indexer repository.
 
+## Shipped in PR #98
+
+- Home, Statistics, Validators and Transactions pause polling in hidden tabs and
+  after five minutes without input; activity, visibility or the next poll
+  resumes it.
+- Home polls statistics every 15s, recent blocks every 30s, the block list every
+  5s on page 1 and Live Activity every 10s. Later block pages do not poll.
+- Statistics polls the indexer status every 15s and peak TPS every 30-60s.
+- Validators polls the validator set every 60s and the proposer window every
+  200s.
+- Transactions polls counts every 5 minutes and the list every 30s on page 1;
+  searches pause the list poll and debounce the count aggregates.
+- The Pending and transaction live views keep WebSocket subscriptions but stop
+  their HTTP fallback polling while idle.
+
 ## Shipped in PR #79
 
 - Optional live pending deploys: one shared status subscription checks the
