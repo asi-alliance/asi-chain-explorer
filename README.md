@@ -39,10 +39,7 @@ Part of the [**Artificial Superintelligence Alliance**](https://superintelligenc
 
 
 ASI Chain Explorer is a React-based web interface that provides real-time visualization and exploration of ASI Chain blockchain data through GraphQL,
-while the Python indexer backend runs separately to synchronize and store blockchain data in PostgreSQL.
-
-**Indexer** [https://github.com/asi-alliance/asi-chain-indexer](https://github.com/asi-alliance/asi-chain-indexer)
-
+while the indexer backend runs separately to synchronize and store blockchain data in PostgreSQL.
 
 **These services run separately and can be deployed independently.**
 
@@ -162,9 +159,8 @@ asi-chain-explorer/
 #### Start Explorer Frontend 
 
 The frontend provides the web UI for browsing blockchain data. Start the
-[indexer stack](https://github.com/asi-alliance/asi-chain-indexer#readme) first
-and run its `scripts/full-init-hasura.sh`. The script gives the public role read
-access to the tables and views that the explorer queries.
+indexer stack first and run its `scripts/full-init-hasura.sh`. The script gives
+the public role read access to the tables and views that the explorer queries.
 
 ```bash
 # In the repository root

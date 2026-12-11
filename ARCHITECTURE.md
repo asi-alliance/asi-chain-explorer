@@ -14,7 +14,7 @@ The ASI Chain Explorer implements a three-tier architecture:
 
 #### Indexer Service
 
-The indexer service is the core backend component responsible for blockchain data extraction and storage. It is developed in a separate repository (`asi-chain-indexer`, branch `dag_support`) and talks to the ASI Chain node **via gRPC** (the previous Rust-CLI based client has been removed — `feat: remove rust-cli`).
+The indexer service is the core backend component responsible for blockchain data extraction and storage. It is developed as a separate service and talks to the ASI Chain node **via gRPC**.
 
 > **DAG-aware design.** The indexer follows the DAG support model: `blocks`
 > primary key is `block_hash` (NOT `block_number`), a single `block_number`
@@ -109,8 +109,7 @@ Deployments are classified by analyzing their Rholang term content:
 
 #### Database Schema
 
-The system uses PostgreSQL to store all blockchain data with the following core tables. Schema follows the `dag_support` migration
-(`asi-chain-indexer/migrations/000_comprehensive_initial_schema.sql`).
+The system uses PostgreSQL to store all blockchain data with the following core tables. Schema follows the `dag_support` indexer migration.
 
 **blocks**
 
