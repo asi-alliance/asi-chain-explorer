@@ -200,6 +200,21 @@ test('shows paused updates for a successful block search', () => {
   expect(screen.getByText('Updates paused')).toBeInTheDocument();
   expect(screen.queryByText('Live Updates')).not.toBeInTheDocument();
 });
+test('polls Home at the reduced intervals', () => {
+  renderHome();
+  const latest = (name: string) => {
+    const calls = (useQuery as jest.Mock).mock.calls;
+    for (let index = calls.length - 1; index >= 0; index -= 1) {
+      if (operationName(calls[index][0]) === name) return calls[index][1].pollInterval;
+    }
+    return undefined;
+  };
+
+  expect(latest('GetNetworkStats')).toBe(15_000);
+  expect(latest('GetRecentBlocks')).toBe(30_000);
+  expect(latest('GetLatestBlocks')).toBe(5_000);
+});
+
 test('pauses Home polling in a hidden tab and refreshes when visible', () => {
   const refetchStats = jest.fn();
   const refetchRecent = jest.fn();

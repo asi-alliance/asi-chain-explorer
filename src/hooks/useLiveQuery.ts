@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useSubscription } from '@apollo/client';
 import type { ApolloError, DocumentNode, OperationVariables } from '@apollo/client';
 import { usePageVisible } from './usePageVisible';
+import { usePageActive } from './usePageActive';
 
 // Used only after the WebSocket subscription failed.
 export const LIVE_FALLBACK_POLL_MS = 5000;
@@ -28,7 +29,8 @@ interface LiveQueryOptions<V> {
  * (for example when a proxy blocks WebSockets and graphql-ws stops reconnecting).
  *
  * Hidden tabs release their subscriptions. Visible tabs continue polling during
- * reconnect attempts until the subscription returns fresh data.
+ * reconnect attempts until the subscription returns fresh data; an idle tab
+ * stops the HTTP fallback until the user interacts again.
  */
 export function useLiveQuery<T = any, V extends OperationVariables = OperationVariables>(
   subscription: DocumentNode,
@@ -36,12 +38,13 @@ export function useLiveQuery<T = any, V extends OperationVariables = OperationVa
   { variables, skip = false, fallbackPollMs = LIVE_FALLBACK_POLL_MS }: LiveQueryOptions<V> = {},
 ): LiveQueryResult<T> {
   const visible = usePageVisible();
+  const active = usePageActive();
   const paused = skip || !visible;
   const [recovering, setRecovering] = useState(false);
   const live = useSubscription<T, V>(subscription, { variables, skip: paused });
   const failed = !!live.error;
   const received = !live.loading && live.data !== undefined && !failed;
-  const fallback = !paused && (failed || (recovering && !received));
+  const fallback = !paused && active && (failed || (recovering && !received));
   useEffect(() => {
     if (paused || received) setRecovering(false);
     else if (failed) setRecovering(true);

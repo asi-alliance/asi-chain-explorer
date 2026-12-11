@@ -23,6 +23,7 @@ import { CURRENT_TOKEN } from '../utils/constants';
 import RecentDataExporter, { ExportEntities } from "./RecentDataExporter";
 import SearchField from "./SearchField";
 import WalletAddressLink from "./WalletAddressLink";
+import { usePageActive } from '../hooks/usePageActive';
 
 // GraphQL Queries
 const GET_TRANSACTION_COUNTS = gql`
@@ -243,11 +244,14 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 }) => {
     const [searchParams, setSearchParams] = useSearchParams();
     const urlQuery = searchParams.get("q") ?? "";
+    const active = usePageActive();
     // State
     const [activeTab, setActiveTab] = useState<TransactionTab>(tabFromParam(searchParams.get("tab")));
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(20);
     const [searchQuery, setSearchQuery] = useState(urlQuery);
+    // Counts are expensive; wait until typing settles like the list search.
+    const [countQuery, setCountQuery] = useState(urlQuery);
 
     useEffect(() => {
         const tab = tabFromParam(searchParams.get("tab"));
@@ -266,9 +270,15 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         setSearchParams(next, { replace: true });
     };
 
+    useEffect(() => {
+        if (countQuery === urlQuery) return;
+        const timer = window.setTimeout(() => setCountQuery(urlQuery), 400);
+        return () => window.clearTimeout(timer);
+    }, [countQuery, urlQuery]);
+
     // Fetch total counts
     const { data: countsData, error: countsError, refetch: refetchCounts } = useQuery(GET_TRANSACTION_COUNTS, {
-        pollInterval: 30000, // Update counts every 30 seconds
+        pollInterval: active ? 300_000 : 0,
     });
 
     const { data: searchCountsData } = useQuery<{
@@ -276,8 +286,8 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         contract_deployments_aggregate?: { aggregate?: { count?: number } };
         transfers_aggregate?: { aggregate?: { count?: number } };
     }>(SEARCH_TRANSACTION_COUNTS, {
-        variables: { query: `%${urlQuery}%` },
-        skip: !urlQuery,
+        variables: { query: `%${countQuery}%` },
+        skip: !countQuery,
         fetchPolicy: 'no-cache',
         errorPolicy: 'ignore',
     });
@@ -348,7 +358,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             transferLimit,
             transferOffset,
         },
-        pollInterval: embedded ? 0 : 10000, // Poll every 10 seconds if not embedded
+        pollInterval: !embedded && active && currentPage === 1 ? 30_000 : 0,
     });
 
     const handleSearchQueryChange = (value: string) => {

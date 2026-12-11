@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
 import ValidatorsPage from './ValidatorsPage';
@@ -45,6 +45,42 @@ test.each([
   });
   expect(row[1]).toBe('1');
   expect(row[6]).toBe(`#${newer}`);
+});
+
+test('polls validators slowly and pauses in a hidden tab', () => {
+  cleanup();
+  (useQuery as jest.Mock).mockReturnValue({
+    data: { validators: [], validator_bonds: [], blocks: [] },
+    loading: false,
+    error: undefined,
+    refetch: jest.fn(),
+  });
+  render(<MemoryRouter><ValidatorsPage /></MemoryRouter>);
+  const interval = (name: string) => {
+    const calls = (useQuery as jest.Mock).mock.calls;
+    for (let index = calls.length - 1; index >= 0; index -= 1) {
+      const operation = calls[index][0].definitions?.find(
+        (definition: any) => definition.kind === 'OperationDefinition'
+      );
+      if (operation?.name?.value === name) {
+        return calls[index][1]?.pollInterval;
+      }
+    }
+    return undefined;
+  };
+
+  expect(interval('GetActiveValidators')).toBe(60_000);
+  expect(interval('GetRecentProposers')).toBe(200_000);
+
+  const visibility = jest.spyOn(document, 'visibilityState', 'get');
+  try {
+    visibility.mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(interval('GetActiveValidators')).toBe(0);
+    expect(interval('GetRecentProposers')).toBe(0);
+  } finally {
+    visibility.mockRestore();
+  }
 });
 
 test('selects the numerically newest bond regardless of response order and legacy number heights', () => {

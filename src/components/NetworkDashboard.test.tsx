@@ -10,7 +10,10 @@ jest.mock('@apollo/client', () => ({
   useQuery: jest.fn(),
 }));
 
-jest.mock('../hooks/useIndexerStatus', () => ({ useIndexerStatus: jest.fn() }));
+jest.mock('../hooks/useIndexerStatus', () => ({
+  INDEXER_STATUS_POLL_MS: 15_000,
+  useIndexerStatus: jest.fn(),
+}));
 
 jest.mock('react-router-dom', () => {
   Object.assign(global, { TextEncoder: require('util').TextEncoder });
@@ -343,7 +346,7 @@ test('shows the indexer status, sync progress and last indexed block', () => {
   expect(screen.getByText('Synced')).toBeInTheDocument();
   expect(screen.getByText('100.00%')).toBeInTheDocument();
   expect(screen.getByText('0 blocks behind node #10,450')).toBeInTheDocument();
-  expect(screen.getByText('Checked every 5 seconds')).toBeInTheDocument();
+  expect(screen.getByText('Checked every 15 seconds')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '10,450' })).toHaveAttribute(
     'href',
     '/height/10450'
@@ -428,7 +431,7 @@ test('slows polling for large ranges and pauses it in a hidden tab', () => {
   });
   renderPage();
   expect(statsIntervals.at(-1)).toBe(10_000);
-  expect(peakIntervals.at(-1)).toBe(15_000);
+  expect(peakIntervals.at(-1)).toBe(30_000);
 
   fireEvent.click(screen.getByRole('button', { name: '30d' }));
   expect(statsIntervals.at(-1)).toBe(60_000);

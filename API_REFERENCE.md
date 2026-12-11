@@ -887,7 +887,7 @@ GET /api/indexer/status
 ```
 
 `last_sync_time` is the timestamp of the last indexed block, not the time of the
-status request. The dashboard polls the endpoint every five seconds and renders
+status request. The dashboard polls the endpoint every 15 seconds and renders
 the status, sync progress and last indexed block cards.
 
 ### Aggregate Queries

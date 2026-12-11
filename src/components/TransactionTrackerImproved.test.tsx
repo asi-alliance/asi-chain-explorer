@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useLazyQuery, useQuery } from '@apollo/client';
 import TransactionTrackerImproved from './TransactionTrackerImproved';
@@ -236,6 +236,30 @@ test('shows a retryable error instead of an empty transaction list', () => {
   fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
   expect(refetch).toHaveBeenCalledTimes(1);
 });
+test('debounces search count queries while typing', () => {
+  jest.useFakeTimers();
+  try {
+    render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+    const input = screen.getByPlaceholderText('Search by ID, address, or block hash...');
+
+    fireEvent.change(input, { target: { value: 'a' } });
+    fireEvent.change(input, { target: { value: 'ab' } });
+
+    const countCalls = () => queryCalls.filter(
+      (call) => call.name === 'SearchTransactionCounts' && call.variables?.query === '%ab%'
+    );
+    expect(countCalls()).toHaveLength(0);
+
+    act(() => { jest.advanceTimersByTime(399); });
+    expect(countCalls()).toHaveLength(0);
+
+    act(() => { jest.advanceTimersByTime(1); });
+    expect(countCalls().length).toBeGreaterThan(0);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('uses aggregate totals for search tabs and the footer', async () => {
   (useQuery as jest.Mock).mockImplementation((query) => {
     const name = query.definitions?.[0]?.name?.value;

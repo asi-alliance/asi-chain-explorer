@@ -7,10 +7,10 @@ import { GET_LATEST_BLOCKS, GET_LATEST_TRANSFERS, GET_LATEST_DEPLOYMENTS } from 
 import { CURRENT_TOKEN } from '../utils/constants';
 import { getBlockPath } from '../utils/blockPath';
 import { useNow } from '../hooks/useNow';
-import { usePageVisible } from '../hooks/usePageVisible';
+import { usePageActive } from '../hooks/usePageActive';
 
 const ACTIVITY_QUERY_LIMIT = 10;
-const ACTIVITY_POLL_MS = 3000;
+const ACTIVITY_POLL_MS = 10_000;
 const NOW_REFRESH_MS = 10_000;
 
 interface ActivityBlock {
@@ -133,8 +133,8 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const activitiesRef = useRef<ActivityItem[]>([]);
   const now = useNow(NOW_REFRESH_MS);
-  const visible = usePageVisible();
-  const pollInterval = visible ? ACTIVITY_POLL_MS : 0;
+  const active = usePageActive();
+  const pollInterval = active ? ACTIVITY_POLL_MS : 0;
 
   // Fetch real-time data using GraphQL queries with polling
   const {

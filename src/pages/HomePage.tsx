@@ -16,7 +16,7 @@ import RealtimeActivityFeed from "../components/RealtimeActivityFeed";
 import RecentDataExporter, { ExportEntities } from "../components/RecentDataExporter";
 import SearchField from "../components/SearchField";
 import { getBlockPath } from "../utils/blockPath";
-import { usePageVisible } from "../hooks/usePageVisible";
+import { usePageActive } from "../hooks/usePageActive";
 import { heightInput } from "../utils/blockHeight";
 import { searchPattern } from "../utils/search";
 // import { useRealtimeBlocks } from '../services/websocketService';
@@ -107,8 +107,8 @@ const HomePage: React.FC = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const [searchQuery, setSearchQuery] = useState(urlQuery);
     const blocksPerPage = 20;
-    const visible = usePageVisible();
-    const wasVisible = useRef(visible);
+    const active = usePageActive();
+    const wasActive = useRef(active);
 
     useEffect(() => {
         setSearchQuery(urlQuery);
@@ -137,7 +137,7 @@ const HomePage: React.FC = () => {
         error: statsError,
         refetch: refetchStats,
     } = useQuery(GET_NETWORK_STATS, {
-        pollInterval: visible ? 3000 : 0,
+        pollInterval: active ? 15_000 : 0,
     });
 
     // Get recent blocks for calculating average block time
@@ -147,7 +147,7 @@ const HomePage: React.FC = () => {
         error: recentBlocksError,
         refetch: refetchRecentBlocks,
     } = useQuery(GET_RECENT_BLOCKS, {
-        pollInterval: visible ? 5000 : 0,
+        pollInterval: active ? 30_000 : 0,
     });
 
     // Get paginated blocks with polling - use search query if present.
@@ -199,19 +199,19 @@ const HomePage: React.FC = () => {
         refetch: refetchBlocks,
     } = useQuery(queryToUse, {
         variables: queryVariables,
-        // Only a text search pauses polling: its results do not change, while
-        // the finalized-only filter keeps showing new finalized blocks.
-        pollInterval: isSearching || !visible ? 0 : 2000,
+        // Only page 1 is live. A text search and older pages do not change,
+        // while the finalized-only filter keeps showing new finalized blocks.
+        pollInterval: isSearching || !active || currentPage !== 1 ? 0 : 5000,
     });
 
     useEffect(() => {
-        if (visible && !wasVisible.current) {
+        if (active && !wasActive.current) {
             void refetchStats();
             void refetchRecentBlocks();
-            if (!isSearching) void refetchBlocks();
+            if (!isSearching && currentPage === 1) void refetchBlocks();
         }
-        wasVisible.current = visible;
-    }, [visible, isSearching, refetchStats, refetchRecentBlocks, refetchBlocks]);
+        wasActive.current = active;
+    }, [active, currentPage, isSearching, refetchStats, refetchRecentBlocks, refetchBlocks]);
 
     const stats = statsData?.network_stats?.[0] as NetworkStats;
     // The lookahead row only decides whether Next is available.

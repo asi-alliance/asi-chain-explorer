@@ -2,6 +2,7 @@ import { normalizedRaw, formatRaw, percentage, groupThousands } from "../utils/a
 import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@apollo/client";
+import { usePageActive } from "../hooks/usePageActive";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { GET_ACTIVE_VALIDATORS, GET_RECENT_PROPOSERS } from "../graphql/queries";
 import { Block, NetworkStats, Validator, ValidatorBond } from "../types";
@@ -221,6 +222,7 @@ const SecondaryValidatorsTable: React.FC<SecondaryValidatorsTableProps> = ({
 };
 
 const ValidatorsPage: React.FC = () => {
+  const active = usePageActive();
   const {
     data,
     loading,
@@ -231,7 +233,7 @@ const ValidatorsPage: React.FC = () => {
     validator_bonds: ValidatorBond[];
     network_stats: NetworkStats[];
   }>(GET_ACTIVE_VALIDATORS, {
-    pollInterval: 15000,
+    pollInterval: active ? 60_000 : 0,
   });
 
   const {
@@ -242,7 +244,7 @@ const ValidatorsPage: React.FC = () => {
   } = useQuery<{
     blocks: Pick<Block, "block_hash" | "block_number" | "proposer">[];
   }>(GET_RECENT_PROPOSERS, {
-    pollInterval: 60000,
+    pollInterval: active ? 200_000 : 0,
   });
 
   const rawValidators = data?.validators || [];
