@@ -4,8 +4,8 @@ Current focus: PR #86 carries the layout, Live Activity, block-page, search and
 accessibility fixes on top of the PR #84 polish tracked in
 [asi-chain-explorer#83](https://github.com/asi-alliance/asi-chain-explorer/issues/83).
 This file records what PR #79, PR #84 and PR #86 ship and what remains; indexer
-health is now part of the Statistics dashboard. Backend-dependent scope lives in
-[asi-chain-indexer#66](https://github.com/asi-alliance/asi-chain-indexer/issues/66).
+health is now part of the Statistics dashboard. Backend-dependent scope is
+tracked separately in the indexer repository.
 
 ## Shipped in PR #79
 
@@ -245,8 +245,7 @@ Tracked in
 
 ## Available with indexer #70
 
-[Indexer #70](https://github.com/asi-alliance/asi-chain-indexer/pull/70)
-merged at `e2bb2aa`. The explorer can use `blocks_aggregate`,
+Indexer #70 merged at `e2bb2aa`. The explorer can use `blocks_aggregate`,
 `block_heights_view`, the public deployment/transfer aggregates and the
 prefix/trigram search indexes without another indexer code change.
 
