@@ -39,10 +39,7 @@ Part of the [**Artificial Superintelligence Alliance**](https://superintelligenc
 
 
 ASI Chain Explorer is a React-based web interface that provides real-time visualization and exploration of ASI Chain blockchain data through GraphQL,
-while the Python indexer backend runs separately to synchronize and store blockchain data in PostgreSQL.
-
-**Indexer** [https://github.com/asi-alliance/asi-chain-indexer](https://github.com/asi-alliance/asi-chain-indexer)
-
+while the indexer backend runs separately to synchronize and store blockchain data in PostgreSQL.
 
 **These services run separately and can be deployed independently.**
 
@@ -57,10 +54,10 @@ The system indexes blockchain data including blocks, deployments, transfers, val
 - **Pending Deploys** (optional): Deploys in the validators' deploy buffers that no indexed block includes yet, updated live over the GraphQL WebSocket (Pending page). Shown only when the indexer reads validator buffers; deploy details state the earliest possible proposal height
 - **Native Transfer Calls**: Calls that a deploy started or completed, with pending, completed, rejected or coalesced status (Transfers tab of a deploy)
 - **Validator Dashboard**: Current validators with stake distribution; inactive validators are listed separately and are not counted in totals
-- **Network Statistics**: Network Dashboard with latest height, block time, TPS, validator and consensus cards, links into the height and validators pages, and explicit loading, retry and empty-range states; polling slows to 10s/30s/60s for 1d/7d/30d and pauses in a hidden tab; a range whose first active bucket starts late is labelled partial and shows the first covered time. Home pauses its stats, recent-block and block-list polls in a hidden tab and refreshes them on return
+- **Network Statistics**: Network Dashboard with latest height, block time, AVG TPS (bucket width shown), Peak TPS (1-second window), validator and consensus cards, links into the height and validators pages, and explicit loading, retry and empty-range states; polling slows to 10s/30s/60s for 1d/7d/30d and pauses in a hidden tab or after five minutes without input; a range whose first active bucket starts late is labelled partial. Home pauses its stats, recent-block and block-list polls in a hidden tab or after five minutes without input and refreshes them on return
 - **Genesis Funding**: Complete visibility of initial token distribution
 - **Shareable views**: Home filters (`?q=`, `?finalized=0` for all blocks), the `/transactions` tabs (`?tab=contract`, `?tab=transfers`) and transaction detail tabs (`?tab=code`, `?tab=transfers`, `?tab=block`) live in the URL; every route also sets a descriptive browser title
-- **Live status**: Live Activity reports `Connecting`, `Live`, `Degraded` or `Offline`, and Recent Blocks reports `Connecting:`, `Live Updates`, `Updates paused` or `Offline`, from the actual query state instead of a fixed green badge; a failed feed shows **Activity is unavailable** with a compact Retry, relative ages refresh on a timer, up to 30 activities are kept, polling pauses in a hidden tab, new rows wait behind an `N new` action while the list is scrolled, and DAG siblings at one height share a single `Height #...` row
+- **Live status**: Live Activity reports `Connecting`, `Live`, `Degraded` or `Offline`, and Recent Blocks reports `Connecting:`, `Live Updates`, `Updates paused` or `Offline`, from the actual query state instead of a fixed green badge; a failed feed shows **Activity is unavailable** with a compact Retry, relative ages refresh on a timer, up to 30 activities are kept, polling pauses in a hidden tab or after five minutes without input, new rows wait behind an `N new` action while the list is scrolled, and DAG siblings at one height share a single `Height #...` row
 - **Bounded lists**: Height siblings, height deployments and address contract deployments show the exact aggregate total and grow with **Load more**; the deployment lists advance the offset by 50 rows with a deploy-ID tie-breaker instead of growing the first request; Block Details keeps the full proposer key behind **Copy proposer**, while the height copy action stays on the summary card
 - **Address contract deployments**: `/address/{address}` lists non-transfer deploys submitted by the address, with a real total, Load more and links to the deploy and its height
 - **Accessibility**: Transaction tabs use `tablist`/`tab`/`tabpanel` roles with a roving tab stop and arrow/Home/End navigation; status badges and icon-only actions carry accessible names; pending-deploy and native-transfer addresses link to the address page
@@ -102,7 +99,7 @@ The system indexes blockchain data including blocks, deployments, transfers, val
 2. **Data Processing**: Each block is processed to extract deployments, transfers, validator bonds, and network state
 3. **Database Storage**: Processed data is stored in PostgreSQL with proper relationships and indices
 4. **GraphQL Exposure**: Hasura automatically generates GraphQL API from database schema
-5. **Frontend Query**: React application queries the GraphQL API over HTTP and polls for block and statistics updates; pending deploys and outgoing pending deploys use WebSocket subscriptions with an HTTP fallback, while indexer status polls its `/status` endpoint every five seconds
+5. **Frontend Query**: React application queries the GraphQL API over HTTP and polls for block and statistics updates; pending deploys and outgoing pending deploys use WebSocket subscriptions with an HTTP fallback, while indexer status polls its `/status` endpoint every 15 seconds
 6. **User Interface**: Data is rendered in the web interface with visualizations and navigation
 
 ## Technology Stack
@@ -162,9 +159,8 @@ asi-chain-explorer/
 #### Start Explorer Frontend 
 
 The frontend provides the web UI for browsing blockchain data. Start the
-[indexer stack](https://github.com/asi-alliance/asi-chain-indexer#readme) first
-and run its `scripts/full-init-hasura.sh`. The script gives the public role read
-access to the tables and views that the explorer queries.
+indexer stack first and run its `scripts/full-init-hasura.sh`. The script gives
+the public role read access to the tables and views that the explorer queries.
 
 ```bash
 # In the repository root
@@ -335,7 +331,7 @@ docker run -p 3001:80 \
 ## API Endpoints
 
 The indexer cards on the Network Dashboard poll the current indexer's `/status`
-response every five seconds after the preceding request completes. They show the
+response every 15 seconds after the preceding request completes. They show the
 stored sync cursor, the node's finalized height, sync progress and the time of the
 last indexed block, not the time of the latest status check. Missing data and
 failed requests show an unavailable state; failed refreshes clear the previous
@@ -396,7 +392,7 @@ resolves before nginx starts.
 - `/transaction/:transactionId` - Deploy details: executed fee in ASI, code, transfers with native transfer calls and block. Shows one copyable ID, a status tooltip, local and relative timestamps; block-0 records carry a Genesis label. `?tab=code`, `?tab=transfers` and `?tab=block` open a tab directly. A pending deploy shows its pending state until it is indexed.
 - `/validators` - Current validators with consensus health, stake-share bars, copyable keys, height links, the latest stake snapshot (labelled as a snapshot, not a new bond event), proposer counts over the latest 1,000 blocks and a separate inactive table
 - `/validator-history` - Bond set at a chosen height; the height links to the height overview, the proposer links to the validators page, and the block time carries an absolute-time tooltip
-- `/statistics` - Network Dashboard with height, block time, TPS, validators, consensus, indexer status, sync progress and the last indexed block
+- `/statistics` - Network Dashboard with height, block time, AVG TPS, Peak TPS, validators, consensus, indexer status, sync progress and the last indexed block
 - `/search` - Search results for a height, hash, deploy ID or address, with type tabs and copy/share actions
 - `/address/:address` - Spendable balance at the latest finalized block, indexed transfer history with direction filters, pending submissions, and non-transfer contract deployments with a real total and Load more
 - `/indexer-status` - Redirects to `/statistics`; indexer health is part of the Network Dashboard
@@ -441,7 +437,7 @@ docker rmi asi-explorer:latest
 
 - **Initial JS**: ~228 kB gzip for the shell and home page
 - **On-demand chunks**: Statistics (charts) ~135 kB gzip; the transaction detail vendor chunk (code highlighter and toast styles) ~229 kB gzip
-- **Recent Blocks**: 2 s polling, also while the finalized-only filter is on; a text search pauses it
+- **Recent Blocks**: 5 s polling on the first page, also while the finalized-only filter is on; a text search, older pages and an idle tab pause it
 - **Live pending data**: WebSocket subscriptions with a 5 s HTTP fallback
 - **Home filter**: 250 ms debounce; the header omnibox uses six-row batches per result type
 - **Docker Image**: ~80MB (nginx Alpine runtime)
@@ -507,10 +503,11 @@ The Pending page reads the list
 through GraphQL subscriptions on `REACT_APP_GRAPHQL_WS_URL`.
 Hasura can batch subscribers to each query shape. With a 500 ms refetch interval,
 even one visible Pending page refreshes both the list and status twice per second.
-Hidden tabs pause their subscriptions and fallback polling. If the WebSocket
-fails, or the server does not acknowledge the connection within 5 seconds,
-visible pages poll over HTTP every 5 seconds and retry the subscription
-every 30 seconds until live data arrives. If both transports fail, the deploy
+Hidden tabs pause their subscriptions and fallback polling; a visible tab that
+has been idle for five minutes stops its fallback polling until the next user
+interaction. If the WebSocket fails, or the server does not acknowledge the
+connection within 5 seconds, active pages poll over HTTP every 5 seconds and
+retry the subscription every 30 seconds until live data arrives. If both transports fail, the deploy
 detail page reports that it cannot verify the status.
 An empty detail lookup starts an inclusion watch even when pending tracking is
 off or the deploy has already left the buffer. The watch stops after three

@@ -58,6 +58,44 @@ test('reads the current status endpoint and exposes the real cursor and node hei
   });
 });
 
+test('pauses polling in a hidden tab and reads again when visible', async () => {
+  const visibility = jest.spyOn(document, 'visibilityState', 'get');
+  try {
+    visibility.mockReturnValue('hidden');
+    fetchMock.mockResolvedValue(reply(status()));
+    render(<Probe />);
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    visibility.mockReturnValue('visible');
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(state()).toMatchObject({ label: 'Synced' });
+  } finally {
+    visibility.mockRestore();
+  }
+});
+
+test('stops polling after five minutes without input', async () => {
+  fetchMock.mockResolvedValue(reply(status()));
+  render(<Probe />);
+  await flush();
+
+  await act(async () => {
+    jest.advanceTimersByTime(5 * 60 * 1000 + 1000);
+    await Promise.resolve();
+  });
+  const calls = fetchMock.mock.calls.length;
+  await act(async () => {
+    jest.advanceTimersByTime(60_000);
+    await Promise.resolve();
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(calls);
+});
+
 test('marks a truly caught-up cursor as synced, including indexed genesis', async () => {
   fetchMock.mockResolvedValue(reply(status(0, 0)));
   render(<Probe />);
@@ -72,7 +110,7 @@ test('reports a cursor ahead of the node without claiming successful synchroniza
   await flush();
   expect(state()).toMatchObject({ label: 'Ahead of node', lag: -20, percentage: null });
 
-  await act(async () => { jest.advanceTimersByTime(5000); await Promise.resolve(); });
+  await act(async () => { jest.advanceTimersByTime(15_000); await Promise.resolve(); });
   expect(state()).toMatchObject({ label: 'Synced', lag: 0, percentage: 100 });
 });
 
@@ -122,7 +160,7 @@ test('node disconnection hides progress and a stopped indexer cannot look synced
   await flush();
   expect(state()).toMatchObject({ label: 'Unavailable', latestBlock: null, percentage: null });
 
-  await act(async () => { jest.advanceTimersByTime(5000); await Promise.resolve(); });
+  await act(async () => { jest.advanceTimersByTime(15_000); await Promise.resolve(); });
   expect(state()).toMatchObject({ label: 'Stopped', latestBlock: 100 });
 });
 
@@ -133,10 +171,10 @@ test('poll failure clears an earlier green snapshot and a later poll recovers', 
   await flush();
   expect(state().label).toBe('Synced');
 
-  await act(async () => { jest.advanceTimersByTime(5000); await Promise.resolve(); });
+  await act(async () => { jest.advanceTimersByTime(15_000); await Promise.resolve(); });
   expect(state()).toMatchObject({ label: 'Unavailable', lastIndexedBlock: null, error: true });
 
-  await act(async () => { jest.advanceTimersByTime(5000); await Promise.resolve(); });
+  await act(async () => { jest.advanceTimersByTime(15_000); await Promise.resolve(); });
   expect(state()).toMatchObject({ label: 'Syncing', lastIndexedBlock: 120, error: false });
 });
 
@@ -145,11 +183,10 @@ test('bounds slow requests, avoids overlap, and aborts when leaving the page', a
     options.signal.addEventListener('abort', () => reject(new Error('aborted')));
   }));
   const { unmount } = render(<Probe />);
-  await act(async () => { jest.advanceTimersByTime(5000); });
+  await act(async () => { jest.advanceTimersByTime(15_000); });
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  await act(async () => { jest.advanceTimersByTime(5000); });
   expect(state()).toMatchObject({ label: 'Unavailable', error: true });
-  await act(async () => { jest.advanceTimersByTime(5000); });
+  await act(async () => { jest.advanceTimersByTime(15_000); });
   expect(fetchMock).toHaveBeenCalledTimes(2);
   const signal = fetchMock.mock.calls[1][1].signal;
   unmount();

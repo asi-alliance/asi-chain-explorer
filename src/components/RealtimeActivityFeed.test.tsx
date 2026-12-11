@@ -248,7 +248,7 @@ test('pauses polling while the tab is hidden and resumes when visible', () => {
     (useQuery as jest.Mock).mockReturnValue({ data: undefined, loading: false });
     renderFeed({ compact: true });
     const intervals = () => (useQuery as jest.Mock).mock.calls.slice(-3).map(([, options]) => options.pollInterval);
-    expect(intervals()).toEqual([3000, 3000, 3000]);
+    expect(intervals()).toEqual([10_000, 10_000, 10_000]);
 
     visibility.mockReturnValue('hidden');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
@@ -256,7 +256,7 @@ test('pauses polling while the tab is hidden and resumes when visible', () => {
 
     visibility.mockReturnValue('visible');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(intervals()).toEqual([3000, 3000, 3000]);
+    expect(intervals()).toEqual([10_000, 10_000, 10_000]);
   } finally {
     visibility.mockRestore();
   }

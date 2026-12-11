@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useLazyQuery, useQuery } from '@apollo/client';
 import TransactionTrackerImproved from './TransactionTrackerImproved';
@@ -42,13 +42,13 @@ const deployments = Array.from({ length: 20 }, (_, index) => ({
   error_message: null,
 }));
 
-const queryCalls: Array<{ name: string; variables: any }> = [];
+const queryCalls: Array<{ name: string; variables: any; pollInterval?: number }> = [];
 
 beforeEach(() => {
   queryCalls.length = 0;
   (useQuery as jest.Mock).mockImplementation((query, options) => {
     const name = query.definitions?.[0]?.name?.value;
-    queryCalls.push({ name, variables: options?.variables });
+    queryCalls.push({ name, variables: options?.variables, pollInterval: options?.pollInterval });
     if (name === 'GetTransactionCounts') {
       return {
         data: {
@@ -163,7 +163,7 @@ test('does not filter the all deploys tab', () => {
   expect(paginated?.variables.deploymentWhere).toEqual({});
 });
 
-test('uses the contract-filtered search stream before its limit', () => {
+test('uses the contract-filtered search stream before its limit', async () => {
   const withTransfer = deployments.slice(0, 30).map((deployment) => ({
     ...deployment,
     transfers: [{ id: 1 }],
@@ -189,8 +189,7 @@ test('uses the contract-filtered search stream before its limit', () => {
   fireEvent.change(screen.getByPlaceholderText('Search by ID, address, or block hash...'), {
     target: { value: 'contract' },
   });
-  expect(screen.getByRole('tab', { name: 'Contract deploys (1)' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('tab', { name: 'Contract deploys (1)' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Contract deploys (1)' }));
 
   expect(screen.getByText('1 matching contract deploys')).toBeInTheDocument();
   expect(screen.getByText('Deploy by 04ababab...')).toBeInTheDocument();
@@ -236,6 +235,113 @@ test('shows a retryable error instead of an empty transaction list', () => {
   fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
   expect(refetch).toHaveBeenCalledTimes(1);
 });
+
+test('debounces search count queries while typing', () => {
+  jest.useFakeTimers();
+  try {
+    render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+    const input = screen.getByPlaceholderText('Search by ID, address, or block hash...');
+
+    fireEvent.change(input, { target: { value: 'a' } });
+    fireEvent.change(input, { target: { value: 'ab' } });
+
+    const countCalls = () => queryCalls.filter(
+      (call) => call.name === 'SearchTransactionCounts' && call.variables?.query === '%ab%'
+    );
+    expect(countCalls()).toHaveLength(0);
+
+    act(() => { jest.advanceTimersByTime(399); });
+    expect(countCalls()).toHaveLength(0);
+
+    act(() => { jest.advanceTimersByTime(1); });
+    expect(countCalls().length).toBeGreaterThan(0);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('shows pending search totals during the debounce window', () => {
+  jest.useFakeTimers();
+  try {
+    (useQuery as jest.Mock).mockImplementation((query, options) => {
+      const name = query.definitions?.[0]?.name?.value;
+      queryCalls.push({ name, variables: options?.variables, pollInterval: options?.pollInterval });
+      if (name === 'GetTransactionCounts') {
+        return {
+          data: {
+            deployments_aggregate: { aggregate: { count: 51 } },
+            contract_deployments: { aggregate: { count: 30 } },
+            transfers_aggregate: { aggregate: { count: 21 } },
+          },
+          loading: false,
+        };
+      }
+      if (name === 'SearchTransactionCounts') {
+        return {
+          data: {
+            deployments_aggregate: { aggregate: { count: 120 } },
+            contract_deployments_aggregate: { aggregate: { count: 7 } },
+            transfers_aggregate: { aggregate: { count: 8 } },
+          },
+          loading: false,
+        };
+      }
+      return { data: { deployments, transfers: [] }, loading: false };
+    });
+    render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+    fireEvent.change(screen.getByPlaceholderText('Search by ID, address, or block hash...'), {
+      target: { value: 'ab' },
+    });
+    expect(screen.getByRole('tab', { name: 'All deploys (…)' })).toBeInTheDocument();
+
+    act(() => { jest.advanceTimersByTime(400); });
+    expect(screen.getByRole('tab', { name: 'All deploys (120)' })).toBeInTheDocument();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('polls counts every five minutes and the list only on the live first page', () => {
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+  const poll = (name: string) => {
+    const calls = queryCalls.filter((call) => call.name === name);
+    return calls.length ? calls[calls.length - 1].pollInterval : undefined;
+  };
+
+  expect(poll('GetTransactionCounts')).toBe(300_000);
+  expect(poll('GetPaginatedTransactions')).toBe(30_000);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(poll('GetPaginatedTransactions')).toBe(0);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+  expect(poll('GetPaginatedTransactions')).toBe(30_000);
+
+  fireEvent.change(screen.getByPlaceholderText('Search by ID, address, or block hash...'), {
+    target: { value: 'ab' },
+  });
+  expect(poll('GetPaginatedTransactions')).toBe(0);
+});
+
+test('pauses transaction polling in a hidden tab', () => {
+  const visibility = jest.spyOn(document, 'visibilityState', 'get');
+  try {
+    render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+    const poll = (name: string) => {
+      const calls = queryCalls.filter((call) => call.name === name);
+      return calls.length ? calls[calls.length - 1].pollInterval : undefined;
+    };
+
+    visibility.mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(poll('GetTransactionCounts')).toBe(0);
+    expect(poll('GetPaginatedTransactions')).toBe(0);
+  } finally {
+    visibility.mockRestore();
+  }
+});
+
 test('uses aggregate totals for search tabs and the footer', async () => {
   (useQuery as jest.Mock).mockImplementation((query) => {
     const name = query.definitions?.[0]?.name?.value;

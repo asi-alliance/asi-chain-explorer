@@ -75,13 +75,13 @@ test('lists pending deploys with links and their buffer status (issue #70)', () 
 
 test('states when the node responses truncated the pending list', () => {
   renderPanel({
-    status: { data: { indexer_state: pendingStatusRows({ count: 1000, total_available: 1500 }) } },
+    status: { data: { indexer_state: pendingStatusRows({ count: 12, total_available: 19 }) } },
     list: { data: { pending_deploys: [deploy()] } },
   });
 
-  expect(screen.getByRole('note')).toHaveTextContent('Each validator returns at most 1000 entries');
-  expect(screen.getByRole('note')).toHaveTextContent('1500');
-  expect(screen.getByText(/Showing the latest 1 of 1000/)).toBeInTheDocument();
+  expect(screen.getByRole('note')).toHaveTextContent('The indexer tracks 12 distinct deploys. Some validators returned a partial list.');
+  expect(screen.getByRole('note')).toHaveTextContent('The reported total of 19');
+  expect(screen.getByText(/Showing the latest 1 of 12/)).toBeInTheDocument();
   expect(rows()).toHaveLength(1);
 });
 

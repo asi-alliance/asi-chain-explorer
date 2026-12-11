@@ -4,8 +4,23 @@ Current focus: PR #86 carries the layout, Live Activity, block-page, search and
 accessibility fixes on top of the PR #84 polish tracked in
 [asi-chain-explorer#83](https://github.com/asi-alliance/asi-chain-explorer/issues/83).
 This file records what PR #79, PR #84 and PR #86 ship and what remains; indexer
-health is now part of the Statistics dashboard. Backend-dependent scope lives in
-[asi-chain-indexer#66](https://github.com/asi-alliance/asi-chain-indexer/issues/66).
+health is now part of the Statistics dashboard. Backend-dependent scope is
+tracked separately in the indexer repository.
+
+## Shipped in PR #98
+
+- Home, Statistics, Validators and Transactions pause polling in hidden tabs and
+  after five minutes without input; activity, visibility or the next poll
+  resumes it.
+- Home polls statistics every 15s, recent blocks every 30s, the block list every
+  5s on page 1 and Live Activity every 10s. Later block pages do not poll.
+- Statistics polls the indexer status every 15s and peak TPS every 30-60s.
+- Validators polls the validator set every 60s and the proposer window every
+  200s.
+- Transactions polls counts every 5 minutes and the list every 30s on page 1;
+  searches pause the list poll and debounce the count aggregates.
+- The Pending and transaction live views keep WebSocket subscriptions but stop
+  their HTTP fallback polling while idle.
 
 ## Shipped in PR #79
 
@@ -176,9 +191,9 @@ Tracked in
   default remains the indexer's `/api/address/` path; the Public Testnet
   explorer override points at `/api/indexer/address/`, so the local Docker
   image can read balances without changing the production route.
-- Statistics adds a 30-day range, Peak TPS for the highest bucket, and a
-  metrics freshness line that warns when `network_metrics_buckets` is more
-  than 30 minutes old.
+- Statistics adds a 30-day range, an AVG TPS card that shows the bucket width,
+  a real 1-second Peak TPS card, and a compact warning when
+  `network_metrics_buckets` is more than 30 minutes old.
 - Home overview cards link to the latest height, validators and statistics
   views, with a hover/focus treatment and an arrow.
 - Transaction search accepts vault addresses through `deployer_address` and is
@@ -217,7 +232,7 @@ Tracked in
   tiny rates use `< 0.0001` instead of the misleading `< 0.01`.
 - Statistics polling slows to 10s, 30s and 60s for 1d, 7d and 30d, and pauses
   while the tab is hidden. A range whose first active bucket starts late is
-  labelled `Transactions (…, partial)` and shows the first covered time.
+  labelled `Transactions (…, partial)`.
 - Live Activity filters transfer deployments before its ten-row limit and shows
   `Updates paused` when a successful Home search stops block polling.
 - Live Activity groups DAG siblings at one height into a single `Height #...`
@@ -245,8 +260,7 @@ Tracked in
 
 ## Available with indexer #70
 
-[Indexer #70](https://github.com/asi-alliance/asi-chain-indexer/pull/70)
-merged at `e2bb2aa`. The explorer can use `blocks_aggregate`,
+Indexer #70 merged at `e2bb2aa`. The explorer can use `blocks_aggregate`,
 `block_heights_view`, the public deployment/transfer aggregates and the
 prefix/trigram search indexes without another indexer code change.
 

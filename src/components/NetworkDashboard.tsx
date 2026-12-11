@@ -7,8 +7,8 @@ import {
 } from "../utils/calculateBlockTime";
 import { groupThousands } from "../utils/amounts";
 import { formatLocalTime, formatRelativeTime, toMillis } from "../utils/time";
-import { useIndexerStatus } from "../hooks/useIndexerStatus";
-import { usePageVisible } from "../hooks/usePageVisible";
+import { INDEXER_STATUS_POLL_MS, useIndexerStatus } from "../hooks/useIndexerStatus";
+import { usePageActive } from "../hooks/usePageActive";
 import {
     Activity,
     Database,
@@ -20,6 +20,7 @@ import {
     ShieldCheck,
     AlertTriangle,
     RefreshCw,
+    TrendingUp,
 } from "lucide-react";
 import { gql, useQuery } from "@apollo/client";
 import { motion } from "framer-motion";
@@ -86,6 +87,43 @@ const GET_STATS = gql`
         }
     }
 `;
+
+const GET_PEAK_TPS = gql`
+    query GetPeakTps($hours: Int!, $windowSeconds: Int!) {
+        get_peak_tps(
+            args: { p_range_hours: $hours, p_window_seconds: $windowSeconds }
+        ) {
+            peak_tps
+            window_start
+            window_end
+            deployments_count
+            window_seconds
+        }
+    }
+`;
+
+/** The peak card asks for a true one-second maximum. */
+const PEAK_WINDOW_SECONDS = 1;
+
+/** Human-readable width of a chart bucket or peak window. */
+export const formatWindow = (seconds: number): string => {
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+        return "—";
+    }
+    if (seconds < 60) {
+        return `${seconds}s`;
+    }
+    if (seconds < 3600) {
+        const minutes = seconds / 60;
+        return `${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)}m`;
+    }
+    if (seconds < 86400) {
+        const hours = seconds / 3600;
+        return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
+    }
+    const days = seconds / 86400;
+    return `${Number.isInteger(days) ? days : days.toFixed(1)}d`;
+};
 
 interface ITimeSet {
     value: number;
@@ -194,8 +232,8 @@ const NetworkDashboard: React.FC = () => {
     const [timeRange, setTimeRange] = useState<ITimeSet>(
         timeValues[TimeRanges.ONE_DAY]
     );
-    const visible = usePageVisible();
-    const pollInterval = visible ? statsPollInterval(timeRange.value) : 0;
+    const active = usePageActive();
+    const pollInterval = active ? statsPollInterval(timeRange.value) : 0;
 
     const {
         data: stats,
@@ -205,6 +243,24 @@ const NetworkDashboard: React.FC = () => {
     } = useQuery(GET_STATS, {
         variables: { hours: timeRange.value, divisions: timeRange.divisions },
         pollInterval,
+    });
+
+    // Peak TPS comes from a separate resolver so an older indexer without the
+    // new function only hides this one card instead of breaking the dashboard.
+    const peakPollInterval = active
+        ? Math.max(statsPollInterval(timeRange.value), 30_000)
+        : 0;
+    const {
+        data: peakStats,
+        loading: isPeakLoading,
+        error: peakError,
+    } = useQuery(GET_PEAK_TPS, {
+        variables: {
+            hours: timeRange.value,
+            windowSeconds: PEAK_WINDOW_SECONDS,
+        },
+        pollInterval: peakPollInterval,
+        errorPolicy: "all",
     });
 
     const statsUnavailable = Boolean(statsError) && !stats;
@@ -241,11 +297,15 @@ const NetworkDashboard: React.FC = () => {
             0
         );
         const rangeTps = deploymentTotal / Math.max(timeRange.value * 3600, 1);
-        const peakBucket = buckets.reduce(
-            (peak: any, item: any) => Number(item.avg_tps) > Number(peak?.avg_tps ?? -1) ? item : peak,
+        const bucketWindowSeconds = timeRange.value * 3600 / timeRange.divisions;
+        const avgBucket = buckets.reduce(
+            (best: any, item: any) => Number(item.avg_tps) > Number(best?.avg_tps ?? -1) ? item : best,
             buckets[0]
         );
-        const peakTps = Number(peakBucket?.avg_tps ?? 0);
+        const avgTps = Number(avgBucket?.avg_tps ?? 0);
+        const peakRecord = peakStats?.get_peak_tps?.[0];
+        const peakTps = Number(peakRecord?.peak_tps ?? 0);
+        const peakUnavailable = Boolean(peakError) && !peakStats;
         const network = stats?.network_stats[0];
         const blockNumber = lastBlock.block_number;
         // Heights are Hasura bigints; format the string exactly instead of
@@ -267,13 +327,15 @@ const NetworkDashboard: React.FC = () => {
         const indexerColor = indexerLabel === "Synced"
             ? "#93e27c"
             : indexerLabel === "Syncing" ? "#3b82f6" : "#f59e0b";
-        const indexerDescription = indexerLoading
-            ? "Waiting for the indexer"
-            : indexer.error
-                ? "Status unavailable; retrying"
-                : indexerStatus?.label === "Unavailable"
-                    ? "The indexer cannot reach the node"
-                    : "Checked every 5 seconds";
+        const indexerDescription = !active
+            ? "Updates paused"
+            : indexerLoading
+                ? "Waiting for the indexer"
+                : indexer.error
+                    ? "Status unavailable; retrying"
+                    : indexerStatus?.label === "Unavailable"
+                        ? "The indexer cannot reach the node"
+                        : `Checked every ${INDEXER_STATUS_POLL_MS / 1000} seconds`;
         // Do not round a nearly caught-up indexer to a misleading 100.00%.
         const progress = indexerStatus?.percentage == null
             ? null
@@ -319,15 +381,28 @@ const NetworkDashboard: React.FC = () => {
                 loading: statsLoading,
             },
             {
-                title: "Peak TPS",
-                value: formatMetric(peakTps),
+                title: "AVG TPS",
+                value: formatMetric(avgTps),
                 icon: <Gauge size={20} />,
                 color: "#3b82f6",
-                description: peakBucket?.bucket_end
-                    ? `Bucket ending ${formatLocalTime(peakBucket.bucket_end)}`
+                description: avgBucket?.bucket_end
+                    ? `${formatWindow(bucketWindowSeconds)} average · bucket ending ${formatLocalTime(avgBucket.bucket_end)}`
                     : "No activity in this range",
-                descriptionTitle: "Highest bucket average in the selected range",
+                descriptionTitle: `Average TPS over each ${formatWindow(bucketWindowSeconds)} bucket. The card shows the busiest bucket in the selected range.`,
                 loading: statsLoading,
+            },
+            {
+                title: "Peak TPS",
+                value: peakUnavailable ? "—" : formatMetric(peakTps),
+                icon: <TrendingUp size={20} />,
+                color: "#22c55e",
+                description: peakUnavailable
+                    ? "Peak metric unavailable; retrying"
+                    : peakRecord?.window_start
+                        ? `${formatWindow(PEAK_WINDOW_SECONDS)} window · ${formatLocalTime(peakRecord.window_start)}`
+                        : "No activity in this range",
+                descriptionTitle: `Highest throughput over a ${formatWindow(PEAK_WINDOW_SECONDS)} sliding window in the selected range. Based on included deployments and refreshed by the indexer cron.`,
+                loading: isPeakLoading && !peakStats,
             },
             {
                 title: "Active Validators",
@@ -382,7 +457,7 @@ const NetworkDashboard: React.FC = () => {
                 loading: indexerLoading,
             },
         ];
-    }, [stats, indexer, isStatsLoading, timeRange, metricsCoveragePartial]);
+    }, [active, stats, indexer, isStatsLoading, timeRange, metricsCoveragePartial, peakStats, isPeakLoading, peakError]);
 
     const chartsData = useMemo((): ChartPoint[] => {
         if (!stats) {
@@ -403,13 +478,15 @@ const NetworkDashboard: React.FC = () => {
         (item) => item.deployments > 0 || item.transfers > 0
     );
     const showSkeletons = isStatsLoading && !stats;
-    const indexerAlert = indexer.error
-        ? "Indexer status is unavailable. Retrying automatically."
-        : indexer.data?.label === "Unavailable"
-            ? "The indexer cannot reach the node."
-            : indexer.data?.lag != null && indexer.data.lag < 0
-                ? "The indexer is ahead of the node. Check that both are using the same network and current chain state."
-                : null;
+    const indexerAlert = !active
+        ? null
+        : indexer.error
+            ? "Indexer status is unavailable. Retrying automatically."
+            : indexer.data?.label === "Unavailable"
+                ? "The indexer cannot reach the node."
+                : indexer.data?.lag != null && indexer.data.lag < 0
+                    ? "The indexer is ahead of the node. Check that both are using the same network and current chain state."
+                    : null;
 
     return (
         <div>
@@ -430,26 +507,17 @@ const NetworkDashboard: React.FC = () => {
                     <p style={{ margin: 0, color: "#9ca3af" }}>
                         Real-time ASI Chain network monitoring and analytics
                     </p>
-                    <p
-                        style={{
-                            margin: "0.35rem 0 0",
-                            color: metricsStale ? "#f59e0b" : "#6b7280",
-                            fontSize: "0.78rem",
-                        }}
-                        title="network_metrics_buckets is refreshed by the indexer. A value older than 30 minutes means the pre-aggregation is stale."
-                    >
-                        {metricsThrough
-                            ? `Metrics through ${formatLocalTime(metricsThrough)} (${formatRelativeTime(metricsThrough)})`
-                            : "Metrics freshness unavailable"}
-                        {metricsStale ? " · pre-aggregation is stale" : ""}
-                    </p>
-                    {metricsCoveragePartial && (
+                    {metricsStale && (
                         <p
                             role="status"
-                            style={{ margin: "0.25rem 0 0", color: "#f59e0b", fontSize: "0.78rem" }}
-                            title="The selected range starts before the first metrics bucket with activity. Totals and TPS for earlier periods are incomplete."
+                            style={{
+                                margin: "0.35rem 0 0",
+                                color: "#f59e0b",
+                                fontSize: "0.78rem",
+                            }}
+                            title="network_metrics_buckets has not been refreshed for more than 30 minutes."
                         >
-                            Metrics start {formatLocalTime(firstActiveMetrics?.bucket_start)}; earlier activity is not included in this range.
+                            Metrics are stale
                         </p>
                     )}
                 </div>

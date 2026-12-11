@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useSubscription } from '@apollo/client';
 import type { ApolloError, DocumentNode, OperationVariables } from '@apollo/client';
 import { usePageVisible } from './usePageVisible';
+import { usePageActive } from './usePageActive';
 
 // Used only after the WebSocket subscription failed.
 export const LIVE_FALLBACK_POLL_MS = 5000;
@@ -28,7 +29,8 @@ interface LiveQueryOptions<V> {
  * (for example when a proxy blocks WebSockets and graphql-ws stops reconnecting).
  *
  * Hidden tabs release their subscriptions. Visible tabs continue polling during
- * reconnect attempts until the subscription returns fresh data.
+ * reconnect attempts until the subscription returns fresh data; an idle tab
+ * stops the HTTP fallback until the user interacts again.
  */
 export function useLiveQuery<T = any, V extends OperationVariables = OperationVariables>(
   subscription: DocumentNode,
@@ -36,31 +38,32 @@ export function useLiveQuery<T = any, V extends OperationVariables = OperationVa
   { variables, skip = false, fallbackPollMs = LIVE_FALLBACK_POLL_MS }: LiveQueryOptions<V> = {},
 ): LiveQueryResult<T> {
   const visible = usePageVisible();
+  const active = usePageActive();
   const paused = skip || !visible;
   const [recovering, setRecovering] = useState(false);
   const live = useSubscription<T, V>(subscription, { variables, skip: paused });
   const failed = !!live.error;
   const received = !live.loading && live.data !== undefined && !failed;
-  const fallback = !paused && (failed || (recovering && !received));
+  const polling = !paused && active && (failed || (recovering && !received));
   useEffect(() => {
     if (paused || received) setRecovering(false);
     else if (failed) setRecovering(true);
   }, [paused, failed, received]);
   const { restart } = live;
   useEffect(() => {
-    if (!fallback) return;
+    if (!polling) return;
     const timer = window.setInterval(restart, LIVE_RETRY_MS);
     return () => window.clearInterval(timer);
-  }, [fallback, restart]);
+  }, [polling, restart]);
   const polled = useQuery<T, V>(query, {
     variables,
-    skip: !fallback,
-    pollInterval: fallback ? fallbackPollMs : 0,
+    skip: !polling,
+    pollInterval: polling ? fallbackPollMs : 0,
     notifyOnNetworkStatusChange: false,
   });
 
-  const current = fallback ? polled.data ?? live.data : live.data;
-  const loading = !skip && (!visible || (fallback ? polled.loading : live.loading));
+  const current = polling ? polled.data ?? live.data : live.data;
+  const loading = !skip && (!visible || (polling ? polled.loading : live.loading));
   const variablesKey = JSON.stringify(variables);
   const previous = useRef<{ subscription: DocumentNode; variablesKey?: string; data: T } | null>(null);
   useEffect(() => {
@@ -69,8 +72,10 @@ export function useLiveQuery<T = any, V extends OperationVariables = OperationVa
     }
     if (!paused && current !== undefined) previous.current = { subscription, variablesKey, data: current };
   }, [skip, paused, subscription, variablesKey, current]);
-  const retained = loading && previous.current?.subscription === subscription && previous.current.variablesKey === variablesKey
+  const retained = previous.current?.subscription === subscription && previous.current.variablesKey === variablesKey
     ? previous.current.data : undefined;
   const data = skip ? undefined : current ?? retained;
-  return { data, loading: loading && data === undefined, error: fallback ? polled.error : undefined, live: !paused && !fallback };
+  // A failed socket is not live even while the HTTP fallback is paused or idle.
+  const isLive = !paused && !failed && !(recovering && !received);
+  return { data, loading: loading && data === undefined, error: polling ? polled.error : undefined, live: isLive };
 }
