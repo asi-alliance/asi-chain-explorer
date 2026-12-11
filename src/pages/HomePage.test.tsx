@@ -200,6 +200,7 @@ test('shows paused updates for a successful block search', () => {
   expect(screen.getByText('Updates paused')).toBeInTheDocument();
   expect(screen.queryByText('Live Updates')).not.toBeInTheDocument();
 });
+
 test('polls Home at the reduced intervals', () => {
   renderHome();
   const latest = (name: string) => {
@@ -213,6 +214,35 @@ test('polls Home at the reduced intervals', () => {
   expect(latest('GetNetworkStats')).toBe(15_000);
   expect(latest('GetRecentBlocks')).toBe(30_000);
   expect(latest('GetLatestBlocks')).toBe(5_000);
+});
+
+test('stops polling Home blocks after the first page', () => {
+  const blocks = Array.from({ length: 21 }, (_, index) => ({
+    block_number: String(10451 - index),
+    block_hash: 'a'.repeat(64),
+    proposer: '04' + 'b'.repeat(64),
+    timestamp: String(Date.now() - index * 1000),
+    deployment_count: 0,
+    finalization_status: 'finalized',
+  }));
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = operationName(query);
+    if (name === 'GetLatestBlocks') return { data: { blocks }, loading: false, refetch: jest.fn() };
+    if (name === 'GetRecentBlocks') return { data: { blocks: blocks.slice(0, 20) }, loading: false, refetch: jest.fn() };
+    return { data: { network_stats: [] }, loading: false, refetch: jest.fn() };
+  });
+  renderHome();
+  const blocksInterval = () => {
+    const calls = (useQuery as jest.Mock).mock.calls;
+    for (let index = calls.length - 1; index >= 0; index -= 1) {
+      if (operationName(calls[index][0]) === 'GetLatestBlocks') return calls[index][1].pollInterval;
+    }
+    return undefined;
+  };
+
+  expect(blocksInterval()).toBe(5_000);
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  expect(blocksInterval()).toBe(0);
 });
 
 test('pauses Home polling in a hidden tab and refreshes when visible', () => {

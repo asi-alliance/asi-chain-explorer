@@ -421,6 +421,21 @@ test('reports indexer failure and an ahead cursor without a progress bar', () =>
   );
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
+test('marks indexer status as paused in a hidden tab', () => {
+  (useQuery as jest.Mock).mockReturnValue(queryResult({ data: statsData(), loading: false }));
+  const visibility = jest.spyOn(document, 'visibilityState', 'get');
+  try {
+    renderPage();
+    expect(screen.getByText('Checked every 15 seconds')).toBeInTheDocument();
+
+    visibility.mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(screen.getByText('Updates paused')).toBeInTheDocument();
+  } finally {
+    visibility.mockRestore();
+  }
+});
+
 test('slows polling for large ranges and pauses it in a hidden tab', () => {
   const statsIntervals: number[] = [];
   const peakIntervals: number[] = [];

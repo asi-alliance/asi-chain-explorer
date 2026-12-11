@@ -327,13 +327,15 @@ const NetworkDashboard: React.FC = () => {
         const indexerColor = indexerLabel === "Synced"
             ? "#93e27c"
             : indexerLabel === "Syncing" ? "#3b82f6" : "#f59e0b";
-        const indexerDescription = indexerLoading
-            ? "Waiting for the indexer"
-            : indexer.error
-                ? "Status unavailable; retrying"
-                : indexerStatus?.label === "Unavailable"
-                    ? "The indexer cannot reach the node"
-                    : `Checked every ${INDEXER_STATUS_POLL_MS / 1000} seconds`;
+        const indexerDescription = !active
+            ? "Updates paused"
+            : indexerLoading
+                ? "Waiting for the indexer"
+                : indexer.error
+                    ? "Status unavailable; retrying"
+                    : indexerStatus?.label === "Unavailable"
+                        ? "The indexer cannot reach the node"
+                        : `Checked every ${INDEXER_STATUS_POLL_MS / 1000} seconds`;
         // Do not round a nearly caught-up indexer to a misleading 100.00%.
         const progress = indexerStatus?.percentage == null
             ? null
@@ -455,7 +457,7 @@ const NetworkDashboard: React.FC = () => {
                 loading: indexerLoading,
             },
         ];
-    }, [stats, indexer, isStatsLoading, timeRange, metricsCoveragePartial, peakStats, isPeakLoading, peakError]);
+    }, [active, stats, indexer, isStatsLoading, timeRange, metricsCoveragePartial, peakStats, isPeakLoading, peakError]);
 
     const chartsData = useMemo((): ChartPoint[] => {
         if (!stats) {
@@ -476,13 +478,15 @@ const NetworkDashboard: React.FC = () => {
         (item) => item.deployments > 0 || item.transfers > 0
     );
     const showSkeletons = isStatsLoading && !stats;
-    const indexerAlert = indexer.error
-        ? "Indexer status is unavailable. Retrying automatically."
-        : indexer.data?.label === "Unavailable"
-            ? "The indexer cannot reach the node."
-            : indexer.data?.lag != null && indexer.data.lag < 0
-                ? "The indexer is ahead of the node. Check that both are using the same network and current chain state."
-                : null;
+    const indexerAlert = !active
+        ? null
+        : indexer.error
+            ? "Indexer status is unavailable. Retrying automatically."
+            : indexer.data?.label === "Unavailable"
+                ? "The indexer cannot reach the node."
+                : indexer.data?.lag != null && indexer.data.lag < 0
+                    ? "The indexer is ahead of the node. Check that both are using the same network and current chain state."
+                    : null;
 
     return (
         <div>

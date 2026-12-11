@@ -43,6 +43,22 @@ test('continues polling during a reconnect and stops after a new live result', (
   expect(restart).toHaveBeenCalledTimes(1);
 });
 
+test('keeps the last value and stops reporting live when an idle tab loses the socket', () => {
+  jest.useFakeTimers();
+  const data = { things: [{ id: 'a' }] };
+  const subscription = useSubscription as jest.Mock;
+  subscription.mockReturnValue({ data, loading: false });
+  (useQuery as jest.Mock).mockReturnValue({});
+  const hook = renderHook(() => useLiveQuery(WATCH, GET, { variables }));
+  expect(hook.result.current).toMatchObject({ data, live: true });
+
+  subscription.mockReturnValue({ error: new Error('closed'), loading: false, restart: jest.fn() });
+  hook.rerender();
+  act(() => { jest.advanceTimersByTime(5 * 60 * 1000); });
+
+  expect(hook.result.current).toMatchObject({ data, live: false });
+});
+
 test('pauses a hidden page and subscribes again when visible', () => {
   const visibility = jest.spyOn(document, 'visibilityState', 'get');
   try {

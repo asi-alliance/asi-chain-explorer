@@ -79,6 +79,23 @@ test('pauses polling in a hidden tab and reads again when visible', async () => 
   }
 });
 
+test('stops polling after five minutes without input', async () => {
+  fetchMock.mockResolvedValue(reply(status()));
+  render(<Probe />);
+  await flush();
+
+  await act(async () => {
+    jest.advanceTimersByTime(5 * 60 * 1000 + 1000);
+    await Promise.resolve();
+  });
+  const calls = fetchMock.mock.calls.length;
+  await act(async () => {
+    jest.advanceTimersByTime(60_000);
+    await Promise.resolve();
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(calls);
+});
+
 test('marks a truly caught-up cursor as synced, including indexed genesis', async () => {
   fetchMock.mockResolvedValue(reply(status(0, 0)));
   render(<Probe />);
