@@ -139,6 +139,38 @@ test('keeps list tab switches out of browser history', () => {
   expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
 });
 
+test('shows an unverified transfer with a neutral badge instead of an error', () => {
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = query.definitions?.[0]?.name?.value;
+    if (name === 'GetTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 1 } },
+          contract_deployments: { aggregate: { count: 0 } },
+          transfer_deployments: { aggregate: { count: 1 } },
+          transfers_aggregate: { aggregate: { count: 1 } },
+        },
+        loading: false,
+      };
+    }
+    return {
+      data: {
+        deployments: [],
+        transfers: [{
+          id: '77', deploy_id: 'deploy-77', from_address: '1111' + 'a'.repeat(40),
+          to_address: '1111' + 'b'.repeat(40), amount_asi: '1.5', status: 'unverified',
+          block_number: '2048', created_at: '2026-11-11T00:00:00',
+        }],
+      },
+      loading: false,
+    };
+  });
+  render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByLabelText('Unverified transfer')).toHaveTextContent('Unverified');
+  expect(screen.getByText('Transfer 1.5 ASI')).toBeInTheDocument();
+});
+
 test('opens the transfers tab from the URL', () => {
   render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
 

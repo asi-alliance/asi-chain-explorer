@@ -304,6 +304,27 @@
     color: var(--asi-pulse-blue);
 }
 
+.search-results__status {
+    flex: 0 0 auto;
+    align-self: center;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.search-results__status--neutral {
+    background: rgba(156, 163, 175, 0.16);
+    color: #9ca3af;
+}
+
+.search-results__status--error {
+    background: rgba(239, 68, 68, 0.16);
+    color: #ef4444;
+}
+
 .search-results__body {
     display: flex;
     flex: 1 1 auto;

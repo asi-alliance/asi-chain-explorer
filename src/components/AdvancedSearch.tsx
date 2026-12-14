@@ -222,6 +222,14 @@ const isAbortError = (error: unknown): boolean =>
     "name" in error &&
     (error as { name?: string }).name === "AbortError";
 
+const statusLabel = (status: string): string =>
+    ({
+        unverified: "Unverified",
+        failed: "Failed",
+        pending: "Pending",
+        rejected: "Rejected",
+    }[status] ?? status);
+
 const optionId = (result: QuickResult): string =>
     `asi-search-option-${result.key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 
@@ -828,7 +836,7 @@ const AdvancedSearch: React.FC<AdvancedSearchProps> = ({
                                                     to={result.path}
                                                     role="option"
                                                     title={result.tooltip ?? result.title}
-                                                    aria-label={[result.tooltip ?? result.title, result.meta, result.status].filter(Boolean).join(". ")}
+                                                    aria-label={[result.tooltip ?? result.title, result.meta, result.status ? statusLabel(result.status) : undefined].filter(Boolean).join(". ")}
                                                     aria-selected={active}
                                                     tabIndex={-1}
                                                     onMouseEnter={() => setActiveIndex(index)}
@@ -852,7 +860,7 @@ const AdvancedSearch: React.FC<AdvancedSearchProps> = ({
                                                     <span className="asi-search__side">
                                                         {result.status && (
                                                             <span className={`asi-search__badge asi-search__badge--${result.status}`}>
-                                                                {result.status}
+                                                                {statusLabel(result.status)}
                                                             </span>
                                                         )}
                                                         {result.timestamp > 0 && (

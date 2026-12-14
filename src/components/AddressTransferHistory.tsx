@@ -8,6 +8,7 @@ import WalletAddressLink from './WalletAddressLink';
 import { groupThousands, decimalText } from '../utils/amounts';
 import { blockHeight } from '../utils/blockHeight';
 import { CURRENT_TOKEN } from '../utils/constants';
+import { isUnverifiedStatus, transferStatusView } from '../utils/transferStatus';
 
 const PAGE_SIZE = 20;
 
@@ -21,7 +22,7 @@ const HISTORY_BOUNDS = gql`
 const ADDRESS_TRANSFERS = gql`
   query AddressTransfers($where: transfers_bool_exp!, $limit: Int!) {
     transfers(where: $where, order_by: [{block_number: desc}, {id: desc}], limit: $limit) {
-      id deploy_id from_address to_address amount_asi block_number
+      id deploy_id from_address to_address amount_asi block_number status
     }
   }
 `;
@@ -33,6 +34,7 @@ interface Transfer extends Cursor {
   from_address: string;
   to_address: string;
   amount_asi: unknown;
+  status?: string | null;
 }
 
 const DIRECTIONS: Array<{ value: Direction; label: string; icon: React.ReactNode }> = [
@@ -131,6 +133,11 @@ function TransferPages({ address, direction, maxId, indexedHeight }: PageProps) 
                       </span>
                     )}
                     <span>{groupThousands(row.amount_asi)} {CURRENT_TOKEN}</span>
+                    {isUnverifiedStatus(row.status) && (
+                      <span className="address-status address-status--unverified">
+                        {transferStatusView(row.status).label}
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td>
