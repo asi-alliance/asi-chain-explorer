@@ -270,7 +270,7 @@ Type: ${transaction.deployment_type || 'Unknown'}
 
 ${transaction.error_message ? `Error: ${transaction.error_message}\n` : ''}
 ${transfers.length > 0 ? `\nTransfers (${transfers.length}):\n${transfers.map((t: any) => 
-  `- ${t.amount_asi} ${CURRENT_TOKEN} from ${t.from_address} to ${t.to_address} (${t.status})`
+  `- ${t.amount_asi} ${CURRENT_TOKEN} from ${t.from_address} to ${t.to_address} (${transferStatusView(t.status).label})`
 ).join('\n')}` : ''}
 
 Exported at: ${new Date().toLocaleString()}
@@ -286,9 +286,12 @@ Exported at: ${new Date().toLocaleString()}
     }
   };
 
-  const transferStatusColors = (status: unknown) => transferStatusView(status).completed
-    ? { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10b981' }
-    : { backgroundColor: 'rgba(156, 163, 175, 0.2)', color: '#9ca3af' };
+  const transferStatusColors = (status: unknown) => {
+    const view = transferStatusView(status);
+    if (view.completed) return { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10b981' };
+    if (view.tone === 'error') return { backgroundColor: 'rgba(239, 68, 68, 0.2)', color: '#ef4444' };
+    return { backgroundColor: 'rgba(156, 163, 175, 0.2)', color: '#9ca3af' };
+  };
 
   const getStatusIcon = (errored: boolean, status?: string) => {
     if (errored) return <XCircle size={20} style={{ color: '#ef4444' }} />;
@@ -846,7 +849,14 @@ Exported at: ${new Date().toLocaleString()}
                   ...transferStatusColors(transfer.status),
                   fontWeight: '500'
                 }}>
-                  {transferStatusView(transfer.status).completed ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
+                  {transferStatusView(transfer.status).completed ? (
+                    <CheckCircle size={16} />
+                  ) : (
+                    <AlertCircle
+                      size={16}
+                      style={{ color: transferStatusView(transfer.status).tone === 'neutral' ? '#9ca3af' : '#ef4444' }}
+                    />
+                  )}
                   {transferStatusView(transfer.status).label}
                 </div>
               </div>

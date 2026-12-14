@@ -180,7 +180,7 @@ export function searchResults(data: SearchIndexData | undefined, order: 'asc' | 
     })),
     ...(data?.transfers || []).map(t => ({
       type: 'transfer' as const, id: `transfer:${t.id}`, title: `${decimalText(t.amount_asi)} ASI Transfer`,
-      description: `${shortIdentifier(t.from_address)} → ${shortIdentifier(t.to_address)} (${t.status})`,
+      description: `${shortIdentifier(t.from_address)} → ${shortIdentifier(t.to_address)}`,
       path: `/transaction/${encodeURIComponent(String(t.deploy_id ?? ''))}`, timestamp: Number(t.timestamp), data: t
     })),
     ...(data?.deployments || []).map(d => ({

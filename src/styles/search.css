@@ -348,6 +348,11 @@
     color: #ffb4b5;
 }
 
+.asi-search__badge--unverified {
+    background: rgba(156, 163, 175, 0.16);
+    color: #9ca3af;
+}
+
 .asi-search__wallet {
     display: flex;
     align-items: center;

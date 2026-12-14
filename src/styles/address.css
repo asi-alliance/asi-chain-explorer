@@ -608,6 +608,22 @@
     color: var(--text-tertiary);
 }
 
+.address-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.address-status--unverified {
+    background: rgba(156, 163, 175, 0.16);
+    color: #9ca3af;
+}
+
 .address-tx-link {
     display: inline-flex;
     align-items: center;

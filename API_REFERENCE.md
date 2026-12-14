@@ -154,7 +154,7 @@ type transfers {
   to_address: String!
   amount_dust: bigint!
   amount_asi: numeric!
-  status: String                  # "success" | "failed" | "genesis_mint" | "genesis_bond"
+  status: String                  # "success" | "unverified" | "failed" | "genesis_mint" | "genesis_bond"
   timestamp: bigint!             # epoch ms (when the transfer happened)
   created_at: timestamp!         # when indexed
 

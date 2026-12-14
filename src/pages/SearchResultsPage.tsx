@@ -12,6 +12,7 @@ import { useRecentSearches } from '../hooks/useRecentSearches';
 import CopyButton from '../components/CopyButton';
 import ShareLinkButton from '../components/ShareLinkButton';
 import SearchField from '../components/SearchField';
+import { transferStatusView } from '../utils/transferStatus';
 import '../styles/search-results.css';
 
 function looksLikeDeploySignature(value: string): boolean {
@@ -254,6 +255,9 @@ const SearchResultsPage: React.FC = () => {
                 const displayTitle = duplicateHeight && row.data?.block_hash
                   ? `${row.title} · ${shortHash(String(row.data.block_hash))}`
                   : row.title;
+                const transferStatus = row.type === 'transfer' && row.data?.status
+                  ? transferStatusView(row.data.status)
+                  : null;
                 return <li key={row.id} className="search-results__row">
                   <span className={`search-results__badge search-results__badge--${row.type}`}>{label}</span>
                   <div className="search-results__body">
@@ -262,6 +266,11 @@ const SearchResultsPage: React.FC = () => {
                         title={row.data?.deploy_id || row.data?.block_hash || row.title}>
                         {displayTitle}
                       </Link>
+                      {transferStatus && !transferStatus.completed && (
+                        <span className={`search-results__status search-results__status--${transferStatus.tone}`}>
+                          {transferStatus.label}
+                        </span>
+                      )}
                       <CopyButton
                         dataToCopy={String(row.data?.deploy_id || row.data?.block_hash || row.title)}
                         label={`Copy ${label.toLowerCase()}`}

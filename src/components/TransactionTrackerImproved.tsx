@@ -14,12 +14,14 @@ import {
   Layers,
   ArrowRightLeft,
   Activity,
+  AlertCircle,
   CheckCircle,
   XCircle,
   AlertTriangle,
 } from 'lucide-react';
 import { formatLocalTime, formatRelativeTime, toMillis } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
+import { transferStatusView } from '../utils/transferStatus';
 import RecentDataExporter, { ExportEntities } from "./RecentDataExporter";
 import SearchField from "./SearchField";
 import WalletAddressLink from "./WalletAddressLink";
@@ -401,13 +403,16 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         // if (activeTab === 'all' || activeTab === 'transfers') {
         if (activeTab === "transfers") {
             transactionsSearchData?.transfers?.forEach((transfer: any) => {
+                const status = transferStatusView(transfer.status);
                 results.push({
                     ...transfer,
                     type: "transfer",
                     id: transfer.id,
                     displayTitle: `Transfer ${transfer.amount_asi} ${CURRENT_TOKEN}`,
                     displayTime: transfer.created_at,
-                    isError: transfer.status !== "success",
+                    isError: status.tone === 'error',
+                    isNeutral: status.tone === 'neutral',
+                    statusLabel: status.label,
                 });
             });
         }
@@ -451,13 +456,16 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         // if (activeTab === 'all' || activeTab === 'transfers') {
         if (activeTab === "transfers") {
             transactionData.transfers?.forEach((transfer: any) => {
+                const status = transferStatusView(transfer.status);
                 results.push({
                     ...transfer,
                     type: "transfer",
                     id: transfer.id,
                     displayTitle: `Transfer ${transfer.amount_asi} ${CURRENT_TOKEN}`,
                     displayTime: transfer.created_at,
-                    isError: transfer.status !== "success",
+                    isError: status.tone === 'error',
+                    isNeutral: status.tone === 'neutral',
+                    statusLabel: status.label,
                 });
             });
         }
@@ -769,12 +777,35 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                                     </div>
                                 </div>
 
-                                {/* Status Icon */}
+                                {/* Status */}
                                 <div>
-                                    {tx.isError ? (
+                                    {tx.status === "unverified" ? (
+                                        <span
+                                            aria-label="Unverified transfer"
+                                            style={{
+                                                display: "inline-flex",
+                                                alignItems: "center",
+                                                gap: "0.3rem",
+                                                padding: "0.25rem 0.5rem",
+                                                borderRadius: "4px",
+                                                backgroundColor: "rgba(156, 163, 175, 0.2)",
+                                                color: "#9ca3af",
+                                                fontSize: "0.75rem",
+                                                fontWeight: "600",
+                                            }}
+                                        >
+                                            <AlertCircle size={14} aria-hidden="true" />
+                                            {tx.statusLabel}
+                                        </span>
+                                    ) : tx.isError ? (
                                         <XCircle
                                             size={20}
                                             style={{ color: "#ef4444" }}
+                                        />
+                                    ) : tx.isNeutral ? (
+                                        <AlertCircle
+                                            size={20}
+                                            style={{ color: "#9ca3af" }}
                                         />
                                     ) : (
                                         <CheckCircle

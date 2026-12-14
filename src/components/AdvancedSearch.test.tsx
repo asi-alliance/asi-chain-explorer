@@ -116,6 +116,20 @@ test('shows grouped results, de-duplicates one deploy, and links to the full sea
     .toHaveAttribute('href', `/search?q=${deployId}`);
 });
 
+test('shows unverified transfers with a neutral Unverified badge', async () => {
+  const client = clientWith(new ApolloLink(() => Observable.of({ data: {
+    blocks: [], deployments: [],
+    transfers: [{ id: '7', deploy_id: 'draft-deploy', block_number: '42',
+      timestamp: '1700000000000', from_address: address, to_address: '1111recipient',
+      amount_asi: '5', status: 'unverified' }],
+  } })));
+  render(<ApolloProvider client={client}><MemoryRouter><AdvancedSearch /></MemoryRouter></ApolloProvider>);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'draft' } });
+
+  const option = await screen.findByRole('option', { name: /5 ASI.*Unverified/ });
+  expect(option).toHaveTextContent('Unverified');
+});
+
 test('shows a pending deploy when the indexed rows are empty', async () => {
   const sig = 'a'.repeat(128);
   const client = clientWith(new ApolloLink(() => Observable.of({ data: {

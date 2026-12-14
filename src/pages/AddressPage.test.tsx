@@ -181,9 +181,10 @@ test.each([
 });
 
 type HistoryRow = ReturnType<typeof transfer>;
-function transfer(n: number, height: number, from = address, to = address) {
+function transfer(n: number, height: number, from = address, to = address, status?: string) {
   return { id: String(9007199254740992n + BigInt(n)), deploy_id: String(n),
-    block_number: String(height), from_address: from, to_address: to, amount_asi: '1' };
+    block_number: String(height), from_address: from, to_address: to, amount_asi: '1',
+    ...(status ? { status } : {}) };
 }
 
 type Predicate = {
@@ -223,6 +224,15 @@ function historySource(rows: HistoryRow[], height: () => string) {
   });
   return { link, boundsRead };
 }
+
+test('marks source-derived transfers as unverified in address history', async () => {
+  fetchMock.mockResolvedValue(balanceResponse('0', 10, hash));
+  const rows = [transfer(1, 10, address, '1111recipient', 'unverified')];
+  const { link } = historySource(rows, () => '10');
+  show('/address/' + address, [], null, link);
+  expect(await screen.findByText('View transaction')).toBeInTheDocument();
+  expect(screen.getByText('Unverified')).toBeInTheDocument();
+});
 
 test('a malformed lookahead transfer only fails the page where it is displayed', async () => {
   fetchMock.mockResolvedValue(balanceResponse('42', 10, hash));
