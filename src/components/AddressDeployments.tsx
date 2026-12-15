@@ -10,7 +10,7 @@ export const GET_ADDRESS_DEPLOYMENTS = gql`
     deployments(
       where: {
         deployer_address: { _eq: $address }
-        _not: { transfers: {} }
+        deployment_type: { _eq: "smart_contract" }
       }
       order_by: [{ timestamp: desc }, { deploy_id: desc }]
       limit: $limit
@@ -26,7 +26,7 @@ export const GET_ADDRESS_DEPLOYMENTS = gql`
     deployments_aggregate(
       where: {
         deployer_address: { _eq: $address }
-        _not: { transfers: {} }
+        deployment_type: { _eq: "smart_contract" }
       }
     ) {
       aggregate { count }
@@ -96,7 +96,7 @@ export default function AddressDeployments({ address }: { address: string }) {
       <div className="address-history__header">
         <div>
           <h2 id="address-deployments-heading">Contract deployments</h2>
-          <p className="address-history__subtitle">Deploys by this address without transfer events.</p>
+          <p className="address-history__subtitle">Smart-contract deployments submitted by this address.</p>
         </div>
       </div>
 
@@ -169,7 +169,7 @@ export default function AddressDeployments({ address }: { address: string }) {
         <div className="address-empty">
           <Inbox size={32} aria-hidden="true" />
           <h3>No contract deployments found.</h3>
-          <p>Deploys without transfer events appear here once the indexer processes them.</p>
+          <p>Smart-contract deployments appear here once the indexer processes them.</p>
         </div>
       )}
     </section>

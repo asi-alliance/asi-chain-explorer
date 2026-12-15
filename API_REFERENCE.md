@@ -500,9 +500,13 @@ query GetLatestBlocks($limit: Int = 10, $offset: Int = 0, $where: blocks_bool_ex
 }
 ```
 
-Transaction search (`SEARCH_TRANSACTIONS`) matches `deployer_address` in both
-the All deploys and Contract deploys branches, so a vault address finds its
-deploys in either tab.
+Transaction search (`SEARCH_TRANSACTIONS`) matches `deployer_address` in the
+All deploys, Contract deploys and Other deploys branches, so a vault address
+finds its deploys in any deploy tab. Contract deploys filter on
+`deployment_type: { _eq: "smart_contract" }`; Other deploys filter on
+`deployment_type: { _neq: "smart_contract" }` together with
+`_not: { transfers: {} }`. The ASI transfers tab queries rows from `transfers`
+directly, without a deployment-type filter.
 
 ### Get Height Counts
 
@@ -567,15 +571,15 @@ query GetHeightDeployments($where: deployments_bool_exp!, $limit: Int!, $offset:
 
 ### Get Address Deployments
 
-`GET_ADDRESS_DEPLOYMENTS` lists deploys submitted by an address that emitted no
-transfer events. Both the page and the total use the same filter.
+`GET_ADDRESS_DEPLOYMENTS` lists `smart_contract` deployments submitted by an
+address. Both the page and the total use the same filter.
 
 ```graphql
 query GetAddressDeployments($address: String!, $limit: Int!, $offset: Int!) {
   deployments(
     where: {
       deployer_address: { _eq: $address }
-      _not: { transfers: {} }
+      deployment_type: { _eq: "smart_contract" }
     }
     order_by: { timestamp: desc }
     limit: $limit
@@ -591,7 +595,7 @@ query GetAddressDeployments($address: String!, $limit: Int!, $offset: Int!) {
   deployments_aggregate(
     where: {
       deployer_address: { _eq: $address }
-      _not: { transfers: {} }
+      deployment_type: { _eq: "smart_contract" }
     }
   ) {
     aggregate { count }

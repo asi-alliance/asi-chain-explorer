@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
+import { print } from 'graphql';
 import AddressDeployments, { GET_ADDRESS_DEPLOYMENTS } from './AddressDeployments';
 
 jest.mock('@apollo/client', () => ({
@@ -42,6 +43,9 @@ test('lists contract deployments for the address and links them', () => {
   expect(screen.getByRole('heading', { name: 'Contract deployments' })).toBeInTheDocument();
   expect(screen.getByText('Smart Contract')).toBeInTheDocument();
   expect(screen.getByText('Showing 1 of 1 contract deployments.')).toBeInTheDocument();
+  const queryText = print(GET_ADDRESS_DEPLOYMENTS);
+  expect(queryText).toContain('deployment_type: {_eq: "smart_contract"}');
+  expect(queryText).not.toContain('_not: {transfers: {}}');
   expect(screen.getByRole('link', { name: '#42' })).toHaveAttribute('href', '/height/42');
   expect(screen.getByRole('link', { name: new RegExp(deployId.slice(0, 8)) }))
     .toHaveAttribute('href', `/transaction/${deployId}`);

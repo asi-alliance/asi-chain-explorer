@@ -37,13 +37,20 @@ const GET_TRANSACTION_COUNTS = gql`
             }
         }
         contract_deployments: deployments_aggregate(
-            where: { _not: { transfers: {} } }
+            where: { deployment_type: { _eq: "smart_contract" } }
         ) {
             aggregate {
                 count
             }
         }
-        transfer_deployments: deployments_aggregate(where: { transfers: {} }) {
+        other_deployments: deployments_aggregate(
+            where: {
+                _and: [
+                    { deployment_type: { _neq: "smart_contract" } }
+                    { _not: { transfers: {} } }
+                ]
+            }
+        ) {
             aggregate {
                 count
             }
@@ -104,8 +111,8 @@ const SEARCH_TRANSACTIONS = gql`
             }
         }
 
-        # Apply the Contract deploys partition before its cap. Otherwise newer
-        # deploy-with-transfer matches can hide every matching contract deploy.
+        # Apply each deploy-type filter before its cap. Otherwise newer other
+        # deploys can hide every matching contract, ASI transfer or other deploy.
         contract_deployments: deployments(
             where: {
                 _and: [
@@ -117,6 +124,36 @@ const SEARCH_TRANSACTIONS = gql`
                             { block_hash: { _ilike: $query } }
                         ]
                     }
+                    { deployment_type: { _eq: "smart_contract" } }
+                ]
+            }
+            limit: 30
+            order_by: { timestamp: desc }
+        ) {
+            deploy_id
+            deployer
+            deployer_address
+            deployment_type
+            block_number
+            timestamp
+            errored
+            transfers {
+                id
+            }
+        }
+
+        other_deployments: deployments(
+            where: {
+                _and: [
+                    {
+                        _or: [
+                            { deployer: { _ilike: $query } }
+                            { deployer_address: { _ilike: $query } }
+                            { deploy_id: { _ilike: $query } }
+                            { block_hash: { _ilike: $query } }
+                        ]
+                    }
+                    { deployment_type: { _neq: "smart_contract" } }
                     { _not: { transfers: {} } }
                 ]
             }
@@ -162,6 +199,24 @@ const SEARCH_TRANSACTION_COUNTS = gql`
               { block_hash: { _ilike: $query } }
             ]
           }
+          { deployment_type: { _eq: "smart_contract" } }
+        ]
+      }
+    ) {
+      aggregate { count }
+    }
+    other_deployments_aggregate: deployments_aggregate(
+      where: {
+        _and: [
+          {
+            _or: [
+              { deployer: { _ilike: $query } }
+              { deployer_address: { _ilike: $query } }
+              { deploy_id: { _ilike: $query } }
+              { block_hash: { _ilike: $query } }
+            ]
+          }
+          { deployment_type: { _neq: "smart_contract" } }
           { _not: { transfers: {} } }
         ]
       }
@@ -232,11 +287,12 @@ interface TransactionTrackerImprovedProps {
     embedded?: boolean;
 }
 
-type TransactionTab = "all" | "contract" | "transfers";
+type TransactionTab = "all" | "contract" | "other" | "transfers";
 
 const tabFromParam = (value: string | null): TransactionTab => {
     if (value === "transfers") return "transfers";
     if (value === "contract") return "contract";
+    if (value === "other") return "other";
     // Older links used ?tab=deployments for the full deploy list.
     return "all";
 };
@@ -287,6 +343,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     const { data: searchCountsData, loading: searchCountsLoading } = useQuery<{
         deployments_aggregate?: { aggregate?: { count?: number } };
         contract_deployments_aggregate?: { aggregate?: { count?: number } };
+        other_deployments_aggregate?: { aggregate?: { count?: number } };
         transfers_aggregate?: { aggregate?: { count?: number } };
     }>(SEARCH_TRANSACTION_COUNTS, {
         variables: { query: `%${countQuery}%` },
@@ -310,6 +367,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 
     const totalDeployments = countsData?.deployments_aggregate?.aggregate?.count || 0;
     const contractDeployments = countsData?.contract_deployments?.aggregate?.count || 0;
+    const otherDeployments = countsData?.other_deployments?.aggregate?.count || 0;
     const totalTransfers = countsData?.transfers_aggregate?.aggregate?.count || 0;
 
     const allSearchDeployments = useMemo(
@@ -320,9 +378,17 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         () => transactionsSearchData?.contract_deployments ?? [],
         [transactionsSearchData]
     );
+    const otherSearchDeployments = useMemo(
+        () => transactionsSearchData?.other_deployments ?? [],
+        [transactionsSearchData]
+    );
     const searchDeployments = useMemo(
-        () => activeTab === "contract" ? contractSearchDeployments : allSearchDeployments,
-        [activeTab, allSearchDeployments, contractSearchDeployments]
+        () => activeTab === "contract"
+            ? contractSearchDeployments
+            : activeTab === "other"
+                ? otherSearchDeployments
+                : allSearchDeployments,
+        [activeTab, allSearchDeployments, contractSearchDeployments, otherSearchDeployments]
     );
 
     // The aggregate counts follow the debounced query. Until they match the
@@ -339,6 +405,12 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                 ?? contractSearchDeployments.length
             : null
         : contractDeployments;
+    const totalSearchOther = searchQuery
+        ? searchCountsReady
+            ? searchCountsData?.other_deployments_aggregate?.aggregate?.count
+                ?? otherSearchDeployments.length
+            : null
+        : otherDeployments;
     const totalSearchTransfers = searchQuery
         ? searchCountsReady
             ? searchCountsData?.transfers_aggregate?.aggregate?.count
@@ -348,11 +420,20 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 
     // Calculate pagination
     const deploymentWhere =
-        activeTab === "contract" ? { _not: { transfers: {} } } : {};
+        activeTab === "contract"
+            ? { deployment_type: { _eq: "smart_contract" } }
+            : activeTab === "other"
+                ? {
+                    _and: [
+                        { deployment_type: { _neq: "smart_contract" } },
+                        { _not: { transfers: {} } },
+                    ],
+                }
+                : {};
     const deploymentOffset =
         activeTab === "transfers" ? 0 : (currentPage - 1) * itemsPerPage;
     const transferOffset =
-        activeTab === "all" || activeTab === "contract" ? 0 : (currentPage - 1) * itemsPerPage;
+        activeTab === "transfers" ? (currentPage - 1) * itemsPerPage : 0;
     const deploymentLimit = activeTab === "transfers" ? 0 : itemsPerPage;
     const transferLimit = activeTab === "transfers" ? itemsPerPage : 0;
 
@@ -491,16 +572,27 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     const totalItemsForTab =
         activeTab === "contract"
             ? contractDeployments
-            : activeTab === "transfers"
-            ? totalTransfers
-            : totalDeployments;
+            : activeTab === "other"
+                ? otherDeployments
+                : activeTab === "transfers"
+                    ? totalTransfers
+                    : totalDeployments;
 
     const totalPages = Math.ceil(totalItemsForTab / itemsPerPage);
     const searchTotal = activeTab === "contract"
         ? totalSearchContract
-        : activeTab === "transfers" ? totalSearchTransfers : totalSearchDeployments;
-    const searchLabel = activeTab === "contract" ? "contract deploys"
-        : activeTab === "transfers" ? "transfers" : "deploys";
+        : activeTab === "other"
+            ? totalSearchOther
+            : activeTab === "transfers"
+                ? totalSearchTransfers
+                : totalSearchDeployments;
+    const searchLabel = activeTab === "contract"
+        ? "contract deploys"
+        : activeTab === "other"
+            ? "other deploys"
+            : activeTab === "transfers"
+                ? "ASI transfers"
+                : "deploys";
     // const startIndex = (currentPage - 1) * itemsPerPage + 1;
     // const endIndex = Math.min(currentPage * itemsPerPage, totalItemsForTab);
 
@@ -509,13 +601,20 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         if (activeTab === "contract") {
             return {
                 title: "Contract deploys",
-                subtitle: "Deploys without transfer events",
+                subtitle: "Smart-contract deployments",
+                exportEntity: ExportEntities.DEPLOYMENTS
+            };
+        }
+        if (activeTab === "other") {
+            return {
+                title: "Other deploys",
+                subtitle: "Non-contract deploys without transfer events",
                 exportEntity: ExportEntities.DEPLOYMENTS
             };
         }
         if (activeTab === "transfers") {
             return {
-                title: "Transfers",
+                title: "ASI transfers",
                 subtitle: "Transfer events emitted by deploys",
                 exportEntity: ExportEntities.TRANSFERS
             };
@@ -543,8 +642,14 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             icon: <FileText size={15} aria-hidden="true" />,
         },
         {
+            tab: "other" as const,
+            label: "Other deploys",
+            count: searchQuery ? totalSearchOther : otherDeployments,
+            icon: <Activity size={15} aria-hidden="true" />,
+        },
+        {
             tab: "transfers" as const,
-            label: "Transfers",
+            label: "ASI transfers",
             count: searchQuery ? totalSearchTransfers : totalTransfers,
             icon: <ArrowRightLeft size={15} aria-hidden="true" />,
         },
