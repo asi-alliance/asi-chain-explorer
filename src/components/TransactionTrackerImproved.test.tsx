@@ -357,15 +357,21 @@ test('exposes the transaction tabs as an ARIA tablist and moves with the keyboar
   render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
 
   expect(screen.getByRole('tablist', { name: 'Transaction list tabs' })).toBeInTheDocument();
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'All deploys (51)',
+    'ASI transfers (21)',
+    'Contract deploys (30)',
+    'Other deploys (10)',
+  ]);
   const all = screen.getByRole('tab', { name: 'All deploys (51)' });
   expect(all).toHaveAttribute('aria-selected', 'true');
 
   fireEvent.keyDown(all, { key: 'ArrowRight' });
-  const contract = screen.getByRole('tab', { name: 'Contract deploys (30)' });
-  expect(contract).toHaveAttribute('aria-selected', 'true');
-  expect(contract).toHaveFocus();
+  const transfers = screen.getByRole('tab', { name: 'ASI transfers (21)' });
+  expect(transfers).toHaveAttribute('aria-selected', 'true');
+  expect(transfers).toHaveFocus();
 
-  fireEvent.keyDown(contract, { key: 'ArrowLeft' });
+  fireEvent.keyDown(transfers, { key: 'ArrowLeft' });
   expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toHaveAttribute('aria-selected', 'true');
 });
 test('shows a retryable error instead of an empty transaction list', () => {

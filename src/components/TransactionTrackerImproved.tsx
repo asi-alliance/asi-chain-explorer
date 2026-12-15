@@ -636,6 +636,12 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             icon: <Layers size={15} aria-hidden="true" />,
         },
         {
+            tab: "transfers" as const,
+            label: "ASI transfers",
+            count: searchQuery ? totalSearchTransfers : totalTransfers,
+            icon: <ArrowRightLeft size={15} aria-hidden="true" />,
+        },
+        {
             tab: "contract" as const,
             label: "Contract deploys",
             count: searchQuery ? totalSearchContract : contractDeployments,
@@ -646,12 +652,6 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             label: "Other deploys",
             count: searchQuery ? totalSearchOther : otherDeployments,
             icon: <Activity size={15} aria-hidden="true" />,
-        },
-        {
-            tab: "transfers" as const,
-            label: "ASI transfers",
-            count: searchQuery ? totalSearchTransfers : totalTransfers,
-            icon: <ArrowRightLeft size={15} aria-hidden="true" />,
         },
     ];
 
