@@ -10,6 +10,10 @@ const NEUTRAL_LABELS: Record<string, string> = {
   unverified: 'Unverified',
 };
 
+/** Explains the neutral label without implying that the deploy is missing from a block. */
+export const UNVERIFIED_TRANSFER_TITLE =
+  'Unverified transfer: inferred from the deploy request because ledger replay verification is unavailable. The deploy is included on-chain, but the transfer is not counted as a confirmed balance movement.';
+
 export type TransferStatusTone = 'success' | 'neutral' | 'error';
 
 export interface TransferStatusView {

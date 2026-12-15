@@ -12,7 +12,7 @@ import { useRecentSearches } from '../hooks/useRecentSearches';
 import CopyButton from '../components/CopyButton';
 import ShareLinkButton from '../components/ShareLinkButton';
 import SearchField from '../components/SearchField';
-import { transferStatusView } from '../utils/transferStatus';
+import { isUnverifiedStatus, transferStatusView, UNVERIFIED_TRANSFER_TITLE } from '../utils/transferStatus';
 import '../styles/search-results.css';
 
 function looksLikeDeploySignature(value: string): boolean {
@@ -267,7 +267,10 @@ const SearchResultsPage: React.FC = () => {
                         {displayTitle}
                       </Link>
                       {transferStatus && !transferStatus.completed && (
-                        <span className={`search-results__status search-results__status--${transferStatus.tone}`}>
+                        <span
+                          className={`search-results__status search-results__status--${transferStatus.tone}`}
+                          title={isUnverifiedStatus(row.data?.status) ? UNVERIFIED_TRANSFER_TITLE : undefined}
+                        >
                           {transferStatus.label}
                         </span>
                       )}

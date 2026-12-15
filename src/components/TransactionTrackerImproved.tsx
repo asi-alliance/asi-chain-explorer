@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { formatLocalTime, formatRelativeTime, toMillis } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
+import { formatCompactCount } from '../utils/counts';
 import { transferStatusView } from '../utils/transferStatus';
 import RecentDataExporter, { ExportEntities } from "./RecentDataExporter";
 import SearchField from "./SearchField";
@@ -610,6 +611,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                             aria-selected={activeTab === tab}
                             aria-controls="transaction-list-panel"
                             tabIndex={activeTab === tab ? 0 : -1}
+                            title={count == null ? undefined : `${label}: ${count.toLocaleString("en-US")}`}
                             onClick={() => selectTab(tab)}
                             style={{
                                 display: "flex",
@@ -629,7 +631,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                             }}
                         >
                             {icon}
-                            {`${label} (${count ?? '…'})`}
+                            {`${label} (${count == null ? '…' : formatCompactCount(count)})`}
                         </button>
                     ))}
                 </div>
@@ -777,41 +779,34 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                                     </div>
                                 </div>
 
-                                {/* Status */}
+                                {/* Status: unverified rows stay blank; confirmed rows keep their status icon. */}
                                 <div>
-                                    {tx.status === "unverified" ? (
+                                    {tx.status !== "unverified" && (
                                         <span
-                                            aria-label="Unverified transfer"
-                                            style={{
-                                                display: "inline-flex",
-                                                alignItems: "center",
-                                                gap: "0.3rem",
-                                                padding: "0.25rem 0.5rem",
-                                                borderRadius: "4px",
-                                                backgroundColor: "rgba(156, 163, 175, 0.2)",
-                                                color: "#9ca3af",
-                                                fontSize: "0.75rem",
-                                                fontWeight: "600",
-                                            }}
+                                            role="img"
+                                            title={tx.type === "transfer" ? tx.statusLabel : tx.isError ? "Failed" : "Success"}
+                                            aria-label={`Status: ${tx.type === "transfer" ? tx.statusLabel : tx.isError ? "Failed" : "Success"}`}
                                         >
-                                            <AlertCircle size={14} aria-hidden="true" />
-                                            {tx.statusLabel}
+                                            {tx.isError ? (
+                                                <XCircle
+                                                    size={20}
+                                                    style={{ color: "#ef4444" }}
+                                                    aria-hidden="true"
+                                                />
+                                            ) : tx.isNeutral ? (
+                                                <AlertCircle
+                                                    size={20}
+                                                    style={{ color: "#9ca3af" }}
+                                                    aria-hidden="true"
+                                                />
+                                            ) : (
+                                                <CheckCircle
+                                                    size={20}
+                                                    style={{ color: "#10b981" }}
+                                                    aria-hidden="true"
+                                                />
+                                            )}
                                         </span>
-                                    ) : tx.isError ? (
-                                        <XCircle
-                                            size={20}
-                                            style={{ color: "#ef4444" }}
-                                        />
-                                    ) : tx.isNeutral ? (
-                                        <AlertCircle
-                                            size={20}
-                                            style={{ color: "#9ca3af" }}
-                                        />
-                                    ) : (
-                                        <CheckCircle
-                                            size={20}
-                                            style={{ color: "#10b981" }}
-                                        />
                                     )}
                                 </div>
                             </motion.div>
@@ -868,7 +863,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                             </button>
 
                             <span style={{ padding: "0 1rem", whiteSpace: "nowrap" }}>
-                                Page {currentPage} of {totalPages}
+                                Page {currentPage} of {totalPages.toLocaleString("en-US")}
                             </span>
 
                             <button
@@ -928,8 +923,10 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                         {searchQuery
                             ? searchTotal === null
                                 ? 'Loading search totals…'
-                                : `${transactions.length < searchTotal ? `Showing ${transactions.length} of ${searchTotal}` : searchTotal} matching ${searchLabel}`
-                            : `Showing ${(currentPage - 1) * itemsPerPage + 1}-${(currentPage - 1) * itemsPerPage + transactions.length} of ${totalItemsForTab}`}
+                                : `${transactions.length < searchTotal
+                                    ? `Showing ${transactions.length.toLocaleString("en-US")} of ${searchTotal.toLocaleString("en-US")}`
+                                    : searchTotal.toLocaleString("en-US")} matching ${searchLabel}`
+                            : `Showing ${((currentPage - 1) * itemsPerPage + 1).toLocaleString("en-US")}-${((currentPage - 1) * itemsPerPage + transactions.length).toLocaleString("en-US")} of ${totalItemsForTab.toLocaleString("en-US")}`}
                     </span>
                     <RecentDataExporter entityToExport={heading.exportEntity} />
                 </div>

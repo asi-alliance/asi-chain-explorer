@@ -139,7 +139,7 @@ test('keeps list tab switches out of browser history', () => {
   expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
 });
 
-test('shows an unverified transfer with a neutral badge instead of an error', () => {
+test('leaves an unverified transfer blank instead of showing a status badge', () => {
   (useQuery as jest.Mock).mockImplementation((query) => {
     const name = query.definitions?.[0]?.name?.value;
     if (name === 'GetTransactionCounts') {
@@ -167,8 +167,68 @@ test('shows an unverified transfer with a neutral badge instead of an error', ()
   });
   render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
 
-  expect(screen.getByLabelText('Unverified transfer')).toHaveTextContent('Unverified');
   expect(screen.getByText('Transfer 1.5 ASI')).toBeInTheDocument();
+  expect(screen.queryByText('Unverified')).not.toBeInTheDocument();
+  expect(screen.queryByRole('img', { name: /^Status:/ })).not.toBeInTheDocument();
+});
+
+test('shows the status indicator for a confirmed transfer', () => {
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = query.definitions?.[0]?.name?.value;
+    if (name === 'GetTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 0 } },
+          contract_deployments: { aggregate: { count: 0 } },
+          transfer_deployments: { aggregate: { count: 1 } },
+          transfers_aggregate: { aggregate: { count: 1 } },
+        },
+        loading: false,
+      };
+    }
+    return {
+      data: {
+        deployments: [],
+        transfers: [{
+          id: '78', deploy_id: 'deploy-78', from_address: '1111' + 'a'.repeat(40),
+          to_address: '1111' + 'b'.repeat(40), amount_asi: '2', status: 'success',
+          block_number: '2049', created_at: '2026-11-11T00:00:00',
+        }],
+      },
+      loading: false,
+    };
+  });
+  render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('img', { name: 'Status: Success' })).toHaveAttribute('title', 'Success');
+});
+
+test('formats large tab counts compactly and keeps exact totals on hover and in the footer', () => {
+  (useQuery as jest.Mock).mockImplementation((query) => {
+    const name = query.definitions?.[0]?.name?.value;
+    if (name === 'GetTransactionCounts') {
+      return {
+        data: {
+          deployments_aggregate: { aggregate: { count: 316565 } },
+          contract_deployments: { aggregate: { count: 123638 } },
+          transfer_deployments: { aggregate: { count: 192928 } },
+          transfers_aggregate: { aggregate: { count: 192928 } },
+        },
+        loading: false,
+      };
+    }
+    return { data: { deployments, transfers: [] }, loading: false };
+  });
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  const all = screen.getByRole('tab', { name: 'All deploys (316.5K+)' });
+  expect(all).toHaveAttribute('title', 'All deploys: 316,565');
+  expect(screen.getByRole('tab', { name: 'Contract deploys (123.6K+)' }))
+    .toHaveAttribute('title', 'Contract deploys: 123,638');
+  expect(screen.getByRole('tab', { name: 'Transfers (192.9K+)' }))
+    .toHaveAttribute('title', 'Transfers: 192,928');
+  expect(screen.getByText('Showing 1-20 of 316,565')).toBeInTheDocument();
+  expect(screen.getByText('Page 1 of 15,829')).toBeInTheDocument();
 });
 
 test('opens the transfers tab from the URL', () => {

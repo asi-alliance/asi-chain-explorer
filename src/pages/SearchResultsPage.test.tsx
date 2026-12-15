@@ -273,7 +273,7 @@ test('marks unverified transfer results with a neutral badge', async () => {
   }));
   const link = await screen.findByRole('link', { name: '1 ASI Transfer' });
   expect(link).toHaveAttribute('href', '/transaction/draft-deploy');
-  expect(await screen.findByText('Unverified')).toBeInTheDocument();
+  expect(await screen.findByText('Unverified')).toHaveAttribute('title', expect.stringContaining('deploy request'));
 });
 
 test('shows request failures without retaining the previous results', async () => {

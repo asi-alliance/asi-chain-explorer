@@ -288,10 +288,16 @@ test('shows an unverified transfer as a neutral Unverified label', async () => {
       refetch: jest.fn(),
     },
   });
-  expect(await screen.findByText('Unverified')).toBeInTheDocument();
+  const summaryBadge = await screen.findByText('Unverified');
+  expect(summaryBadge).toHaveAttribute(
+    'title',
+    expect.stringContaining('not counted as a confirmed balance movement')
+  );
   fireEvent.click(screen.getByRole('tab', { name: /^Transfers/ }));
   expect(await screen.findByText('Transfer #77')).toBeInTheDocument();
-  expect(screen.getAllByText('Unverified').length).toBeGreaterThan(0);
+  const badges = screen.getAllByText('Unverified');
+  expect(badges.length).toBeGreaterThan(0);
+  expect(badges.every(badge => badge.getAttribute('title')?.includes('The deploy is included on-chain'))).toBe(true);
 });
 
 test('shows the executed deploy fee in ASI using the block decimals', async () => {
