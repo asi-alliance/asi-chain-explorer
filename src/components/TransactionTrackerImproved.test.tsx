@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useLazyQuery, useQuery } from '@apollo/client';
+import { print } from 'graphql';
 import TransactionTrackerImproved from './TransactionTrackerImproved';
 
 jest.mock('@apollo/client', () => ({
@@ -54,7 +55,7 @@ beforeEach(() => {
         data: {
           deployments_aggregate: { aggregate: { count: 51 } },
           contract_deployments: { aggregate: { count: 30 } },
-          transfer_deployments: { aggregate: { count: 21 } },
+          other_deployments: { aggregate: { count: 10 } },
           transfers_aggregate: { aggregate: { count: 21 } },
         },
         loading: false,
@@ -69,12 +70,13 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test('splits deploys into non-overlapping all, contract and transfer tabs', () => {
+test('shows all, contract, other and ASI transfer tabs with exact counts', () => {
   render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
 
   expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Contract deploys (30)' })).toBeInTheDocument();
-  expect(screen.getByRole('tab', { name: 'Transfers (21)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Other deploys (10)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'ASI transfers (21)' })).toBeInTheDocument();
   expect(
     screen.queryByText(/deploys: .* contract \+ .* with transfers/)
   ).not.toBeInTheDocument();
@@ -119,6 +121,22 @@ test('restores a transaction search from the URL', () => {
   expect(serialized.slice(serialized.indexOf('contract_deployments'))).toContain('deployer_address');
 });
 
+test('queries smart-contract, other-deploy and ASI-transfer counters separately', () => {
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  const countsDocument = (useQuery as jest.Mock).mock.calls
+    .map(([query]) => query)
+    .find((query) => query?.definitions?.[0]?.name?.value === 'GetTransactionCounts');
+  const query = print(countsDocument);
+  expect(query).toContain('contract_deployments: deployments_aggregate');
+  expect(query).toContain('other_deployments: deployments_aggregate');
+  expect(query).toContain('transfers_aggregate');
+  expect(query).toMatch(/deployment_type:\s*\{\s*_eq:\s*"smart_contract"\s*\}/);
+  expect(query).toMatch(/_not:\s*\{\s*transfers:\s*\{\s*\}\s*\}/);
+  expect(query).not.toContain('transfer_deployments');
+  expect(query).not.toContain('asi_transfer');
+});
+
 test('keeps list tab switches out of browser history', () => {
   render(
     <MemoryRouter initialEntries={['/', '/transactions']} initialIndex={1}>
@@ -132,7 +150,7 @@ test('keeps list tab switches out of browser history', () => {
   );
 
   fireEvent.click(screen.getByRole('tab', { name: 'Contract deploys (30)' }));
-  fireEvent.click(screen.getByRole('tab', { name: 'Transfers (21)' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'ASI transfers (21)' }));
   expect(screen.getByTestId('location')).toHaveTextContent('/transactions?tab=transfers');
 
   fireEvent.click(screen.getByRole('button', { name: 'History back' }));
@@ -147,7 +165,7 @@ test('leaves an unverified transfer blank instead of showing a status badge', ()
         data: {
           deployments_aggregate: { aggregate: { count: 1 } },
           contract_deployments: { aggregate: { count: 0 } },
-          transfer_deployments: { aggregate: { count: 1 } },
+          other_deployments: { aggregate: { count: 0 } },
           transfers_aggregate: { aggregate: { count: 1 } },
         },
         loading: false,
@@ -180,7 +198,7 @@ test('shows the status indicator for a confirmed transfer', () => {
         data: {
           deployments_aggregate: { aggregate: { count: 0 } },
           contract_deployments: { aggregate: { count: 0 } },
-          transfer_deployments: { aggregate: { count: 1 } },
+          other_deployments: { aggregate: { count: 0 } },
           transfers_aggregate: { aggregate: { count: 1 } },
         },
         loading: false,
@@ -211,7 +229,7 @@ test('formats large tab counts compactly and keeps exact totals on hover and in 
         data: {
           deployments_aggregate: { aggregate: { count: 316565 } },
           contract_deployments: { aggregate: { count: 123638 } },
-          transfer_deployments: { aggregate: { count: 192928 } },
+          other_deployments: { aggregate: { count: 12345 } },
           transfers_aggregate: { aggregate: { count: 192928 } },
         },
         loading: false,
@@ -225,8 +243,10 @@ test('formats large tab counts compactly and keeps exact totals on hover and in 
   expect(all).toHaveAttribute('title', 'All deploys: 316,565');
   expect(screen.getByRole('tab', { name: 'Contract deploys (123.6K+)' }))
     .toHaveAttribute('title', 'Contract deploys: 123,638');
-  expect(screen.getByRole('tab', { name: 'Transfers (192.9K+)' }))
-    .toHaveAttribute('title', 'Transfers: 192,928');
+  expect(screen.getByRole('tab', { name: 'Other deploys (12.3K+)' }))
+    .toHaveAttribute('title', 'Other deploys: 12,345');
+  expect(screen.getByRole('tab', { name: 'ASI transfers (192.9K+)' }))
+    .toHaveAttribute('title', 'ASI transfers: 192,928');
   expect(screen.getByText('Showing 1-20 of 316,565')).toBeInTheDocument();
   expect(screen.getByText('Page 1 of 15,829')).toBeInTheDocument();
 });
@@ -234,18 +254,33 @@ test('formats large tab counts compactly and keeps exact totals on hover and in 
 test('opens the transfers tab from the URL', () => {
   render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
 
-  expect(screen.getByRole('tab', { name: 'Transfers (21)' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: 'ASI transfers (21)' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toHaveAttribute('aria-selected', 'false');
 });
 
-test('filters the contract tab to deploys without transfers', () => {
+test('filters the contract tab to smart-contract deploys', () => {
   render(<MemoryRouter initialEntries={['/transactions?tab=contract']}><TransactionTrackerImproved /></MemoryRouter>);
 
   expect(screen.getByRole('tab', { name: 'Contract deploys (30)' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByText('Showing 1-20 of 30')).toBeInTheDocument();
 
   const paginated = queryCalls.find((call) => call.name === 'GetPaginatedTransactions');
-  expect(paginated?.variables.deploymentWhere).toEqual({ _not: { transfers: {} } });
+  expect(paginated?.variables.deploymentWhere).toEqual({
+    deployment_type: { _eq: 'smart_contract' },
+  });
+});
+
+test('filters the other tab to non-contract deploys without transfers', () => {
+  render(<MemoryRouter initialEntries={['/transactions?tab=other']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  expect(screen.getByRole('tab', { name: 'Other deploys (10)' })).toHaveAttribute('aria-selected', 'true');
+  const paginated = queryCalls.find((call) => call.name === 'GetPaginatedTransactions');
+  expect(paginated?.variables.deploymentWhere).toEqual({
+    _and: [
+      { deployment_type: { _neq: 'smart_contract' } },
+      { _not: { transfers: {} } },
+    ],
+  });
 });
 
 test('does not filter the all deploys tab', () => {
@@ -271,6 +306,7 @@ test('uses the contract-filtered search stream before its limit', async () => {
       data: {
         deployments: withTransfer,
         contract_deployments: [contractOnly],
+        other_deployments: [],
         transfers: [],
       },
       loading: false,
@@ -287,20 +323,55 @@ test('uses the contract-filtered search stream before its limit', async () => {
   expect(screen.getByText('Deploy by 04ababab...')).toBeInTheDocument();
 });
 
+test('uses the other-deployments search stream before its limit', async () => {
+  const otherOnly = {
+    ...deployments[0],
+    deploy_id: 'registry-only',
+    deployment_type: 'registry_lookup',
+  };
+  (useLazyQuery as jest.Mock).mockReturnValue([
+    jest.fn(),
+    {
+      data: {
+        deployments: deployments.slice(0, 30),
+        contract_deployments: [],
+        other_deployments: [otherOnly],
+        transfers: [],
+      },
+      loading: false,
+    },
+  ]);
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+
+  fireEvent.change(screen.getByPlaceholderText('Search by ID, address, or block hash...'), {
+    target: { value: 'registry' },
+  });
+  fireEvent.click(await screen.findByRole('tab', { name: 'Other deploys (1)' }));
+
+  expect(screen.getByText('1 matching other deploys')).toBeInTheDocument();
+  expect(screen.getByText('Deploy by 04ababab...')).toBeInTheDocument();
+});
+
 
 test('exposes the transaction tabs as an ARIA tablist and moves with the keyboard', () => {
   render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
 
   expect(screen.getByRole('tablist', { name: 'Transaction list tabs' })).toBeInTheDocument();
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'All deploys (51)',
+    'ASI transfers (21)',
+    'Contract deploys (30)',
+    'Other deploys (10)',
+  ]);
   const all = screen.getByRole('tab', { name: 'All deploys (51)' });
   expect(all).toHaveAttribute('aria-selected', 'true');
 
   fireEvent.keyDown(all, { key: 'ArrowRight' });
-  const contract = screen.getByRole('tab', { name: 'Contract deploys (30)' });
-  expect(contract).toHaveAttribute('aria-selected', 'true');
-  expect(contract).toHaveFocus();
+  const transfers = screen.getByRole('tab', { name: 'ASI transfers (21)' });
+  expect(transfers).toHaveAttribute('aria-selected', 'true');
+  expect(transfers).toHaveFocus();
 
-  fireEvent.keyDown(contract, { key: 'ArrowLeft' });
+  fireEvent.keyDown(transfers, { key: 'ArrowLeft' });
   expect(screen.getByRole('tab', { name: 'All deploys (51)' })).toHaveAttribute('aria-selected', 'true');
 });
 test('shows a retryable error instead of an empty transaction list', () => {
@@ -312,7 +383,7 @@ test('shows a retryable error instead of an empty transaction list', () => {
         data: {
           deployments_aggregate: { aggregate: { count: 51 } },
           contract_deployments: { aggregate: { count: 30 } },
-          transfer_deployments: { aggregate: { count: 21 } },
+          other_deployments: { aggregate: { count: 10 } },
           transfers_aggregate: { aggregate: { count: 21 } },
         },
         loading: false,
@@ -363,6 +434,7 @@ test('shows pending search totals during the debounce window', () => {
           data: {
             deployments_aggregate: { aggregate: { count: 51 } },
             contract_deployments: { aggregate: { count: 30 } },
+            other_deployments: { aggregate: { count: 10 } },
             transfers_aggregate: { aggregate: { count: 21 } },
           },
           loading: false,
@@ -373,6 +445,7 @@ test('shows pending search totals during the debounce window', () => {
           data: {
             deployments_aggregate: { aggregate: { count: 120 } },
             contract_deployments_aggregate: { aggregate: { count: 7 } },
+            other_deployments_aggregate: { aggregate: { count: 3 } },
             transfers_aggregate: { aggregate: { count: 8 } },
           },
           loading: false,
@@ -442,7 +515,7 @@ test('uses aggregate totals for search tabs and the footer', async () => {
         data: {
           deployments_aggregate: { aggregate: { count: 51 } },
           contract_deployments: { aggregate: { count: 30 } },
-          transfer_deployments: { aggregate: { count: 21 } },
+          other_deployments: { aggregate: { count: 10 } },
           transfers_aggregate: { aggregate: { count: 21 } },
         },
         loading: false,
@@ -453,6 +526,7 @@ test('uses aggregate totals for search tabs and the footer', async () => {
         data: {
           deployments_aggregate: { aggregate: { count: 120 } },
           contract_deployments_aggregate: { aggregate: { count: 7 } },
+          other_deployments_aggregate: { aggregate: { count: 3 } },
           transfers_aggregate: { aggregate: { count: 8 } },
         },
         loading: false,
@@ -463,7 +537,7 @@ test('uses aggregate totals for search tabs and the footer', async () => {
   (useLazyQuery as jest.Mock).mockReturnValue([
     jest.fn(),
     {
-      data: { deployments: [deployments[0]], contract_deployments: [], transfers: [] },
+      data: { deployments: [deployments[0]], contract_deployments: [], other_deployments: [], transfers: [] },
       loading: false,
     },
   ]);
@@ -471,6 +545,7 @@ test('uses aggregate totals for search tabs and the footer', async () => {
 
   expect(screen.getByRole('tab', { name: 'All deploys (120)' })).toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Contract deploys (7)' })).toBeInTheDocument();
-  expect(screen.getByRole('tab', { name: 'Transfers (8)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Other deploys (3)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'ASI transfers (8)' })).toBeInTheDocument();
   expect(await screen.findByText('Showing 1 of 120 matching deploys')).toBeInTheDocument();
 });

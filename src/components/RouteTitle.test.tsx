@@ -21,8 +21,9 @@ test('builds route-specific titles', () => {
   expect(routeTitle('/', '?q=2045')).toBe('Search: 2045');
   expect(routeTitle('/', '?finalized=1')).toBe('Finalized blocks');
   expect(routeTitle('/', '?finalized=0')).toBe('Latest blocks');
-  expect(routeTitle('/transactions', '?tab=transfers')).toBe('Transfers');
+  expect(routeTitle('/transactions', '?tab=transfers')).toBe('ASI transfers');
   expect(routeTitle('/transactions', '?tab=contract')).toBe('Contract deploys');
+  expect(routeTitle('/transactions', '?tab=other')).toBe('Other deploys');
   expect(routeTitle('/transactions')).toBe('All deploys');
   expect(routeTitle('/height/2045')).toBe('Height #2045');
   expect(routeTitle('/block/2045')).toBe('Height #2045');
