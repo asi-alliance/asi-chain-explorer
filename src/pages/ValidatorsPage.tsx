@@ -76,7 +76,7 @@ const HeightLink: React.FC<{ value: unknown }> = ({ value }) => {
 const ValidatorsSkeleton: React.FC = () => (
   <div role="status" aria-label="Loading validators">
     <div className="summary-grid mb-3">
-      {[0, 1, 2].map((index) => (
+      {[0, 1].map((index) => (
         <div className="asi-card glass" key={index}>
           <span className="skeleton skeleton--short" aria-hidden="true" />
           <span className="skeleton skeleton--stat" aria-hidden="true" />
@@ -462,10 +462,6 @@ const ValidatorsPage: React.FC = () => {
           )}
 
           <div className="summary-grid mb-3">
-            <section className="asi-card glass" aria-labelledby="validators-total-heading">
-              <h2 id="validators-total-heading" className="summary-card__label">Active Validators</h2>
-              <p className="summary-card__value">{activeValidators.length}</p>
-            </section>
             <section className="asi-card glass" aria-labelledby="validators-staked-heading">
               <h2 id="validators-staked-heading" className="summary-card__label">
                 Active {CURRENT_TOKEN} Staked
@@ -494,15 +490,17 @@ const ValidatorsPage: React.FC = () => {
             </div>
           ) : (
             <>
-              {activeValidators.length === 0 ? (
-                <p className="text-muted text-center" style={{ padding: "2rem" }}>
-                  {activeSetValidators.length === 0
-                    ? "No validators are in the current active set"
-                    : `No active validator proposed a block in the last ${proposalWindow.toLocaleString("en-US")} blocks`}
-                </p>
-              ) : (
-                <div style={{ overflowX: "auto" }}>
-                  <table aria-label="Active validators">
+              <section aria-labelledby="active-validators-heading">
+                <h2 id="active-validators-heading">Active Validators</h2>
+                {activeValidators.length === 0 ? (
+                  <p className="text-muted text-center" style={{ padding: "2rem" }}>
+                    {activeSetValidators.length === 0
+                      ? "No validators are in the current active set"
+                      : `No active validator proposed a block in the last ${proposalWindow.toLocaleString("en-US")} blocks`}
+                  </p>
+                ) : (
+                  <div style={{ overflowX: "auto" }}>
+                    <table aria-labelledby="active-validators-heading">
                     <thead>
                       <tr>
                         <th className="text-1">Public Key</th>
@@ -598,9 +596,10 @@ const ValidatorsPage: React.FC = () => {
                         );
                       })}
                     </tbody>
-                  </table>
-                </div>
-              )}
+                    </table>
+                  </div>
+                )}
+              </section>
 
               <SecondaryValidatorsTable
                 id="not-proposing-validators"

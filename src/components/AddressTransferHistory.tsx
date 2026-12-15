@@ -8,7 +8,7 @@ import WalletAddressLink from './WalletAddressLink';
 import { groupThousands, decimalText } from '../utils/amounts';
 import { blockHeight } from '../utils/blockHeight';
 import { CURRENT_TOKEN } from '../utils/constants';
-import { isUnverifiedStatus, transferStatusView } from '../utils/transferStatus';
+import { isUnverifiedStatus, transferStatusView, UNVERIFIED_TRANSFER_TITLE } from '../utils/transferStatus';
 
 const PAGE_SIZE = 20;
 
@@ -134,7 +134,10 @@ function TransferPages({ address, direction, maxId, indexedHeight }: PageProps) 
                     )}
                     <span>{groupThousands(row.amount_asi)} {CURRENT_TOKEN}</span>
                     {isUnverifiedStatus(row.status) && (
-                      <span className="address-status address-status--unverified">
+                      <span
+                        className="address-status address-status--unverified"
+                        title={UNVERIFIED_TRANSFER_TITLE}
+                      >
                         {transferStatusView(row.status).label}
                       </span>
                     )}

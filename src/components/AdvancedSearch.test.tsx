@@ -128,6 +128,8 @@ test('shows unverified transfers with a neutral Unverified badge', async () => {
 
   const option = await screen.findByRole('option', { name: /5 ASI.*Unverified/ });
   expect(option).toHaveTextContent('Unverified');
+  expect(option.querySelector('.asi-search__badge--unverified'))
+    .toHaveAttribute('title', expect.stringContaining('deploy request'));
 });
 
 test('shows a pending deploy when the indexed rows are empty', async () => {

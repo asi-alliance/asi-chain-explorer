@@ -231,7 +231,7 @@ test('marks source-derived transfers as unverified in address history', async ()
   const { link } = historySource(rows, () => '10');
   show('/address/' + address, [], null, link);
   expect(await screen.findByText('View transaction')).toBeInTheDocument();
-  expect(screen.getByText('Unverified')).toBeInTheDocument();
+  expect(screen.getByText('Unverified')).toHaveAttribute('title', expect.stringContaining('deploy request'));
 });
 
 test('a malformed lookahead transfer only fails the page where it is displayed', async () => {

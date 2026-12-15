@@ -45,7 +45,7 @@ import {
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { usePendingDeploysStatus } from '../hooks/usePendingDeploysStatus';
 import PendingDeployDetails, { PendingDeployLeftBuffer } from '../components/PendingDeployDetails';
-import { transferStatusView } from '../utils/transferStatus';
+import { isUnverifiedStatus, transferStatusView, UNVERIFIED_TRANSFER_TITLE } from '../utils/transferStatus';
 import type { Deployment } from '../types';
 import '../styles/transaction.css';
 
@@ -685,13 +685,17 @@ Exported at: ${new Date().toLocaleString()}
                   <span style={{ fontWeight: '600', color: '#3b82f6' }}>
                     {transfer.amount_asi} {CURRENT_TOKEN}
                   </span>
-                  <span style={{
-                    padding: '0.25rem 0.5rem',
-                    borderRadius: '4px',
-                    ...transferStatusColors(transfer.status),
-                    fontSize: '0.75rem',
-                    fontWeight: '500'
-                  }}>
+                  <span
+                    title={isUnverifiedStatus(transfer.status) ? UNVERIFIED_TRANSFER_TITLE : undefined}
+                    style={{
+                      padding: '0.25rem 0.5rem',
+                      borderRadius: '4px',
+                      ...transferStatusColors(transfer.status),
+                      fontSize: '0.75rem',
+                      fontWeight: '500',
+                      cursor: isUnverifiedStatus(transfer.status) ? 'help' : undefined,
+                    }}
+                  >
                     {transferStatusView(transfer.status).label}
                   </span>
                 </div>
@@ -840,15 +844,19 @@ Exported at: ${new Date().toLocaleString()}
                     Transfer #{transfer.id}
                   </div>
                 </div>
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.5rem 1rem',
-                  borderRadius: '6px',
-                  ...transferStatusColors(transfer.status),
-                  fontWeight: '500'
-                }}>
+                <div
+                  title={isUnverifiedStatus(transfer.status) ? UNVERIFIED_TRANSFER_TITLE : undefined}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.5rem 1rem',
+                    borderRadius: '6px',
+                    ...transferStatusColors(transfer.status),
+                    fontWeight: '500',
+                    cursor: isUnverifiedStatus(transfer.status) ? 'help' : undefined,
+                  }}
+                >
                   {transferStatusView(transfer.status).completed ? (
                     <CheckCircle size={16} />
                   ) : (

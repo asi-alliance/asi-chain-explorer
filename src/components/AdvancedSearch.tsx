@@ -21,6 +21,7 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { addressPath, isVaultAddress } from "../utils/addressPath";
 import { compactDecimal, decimalText } from "../utils/amounts";
+import { UNVERIFIED_TRANSFER_TITLE } from "../utils/transferStatus";
 import { heightInput } from "../utils/blockHeight";
 import { getBlockPath } from "../utils/blockPath";
 import { CURRENT_TOKEN } from "../utils/constants";
@@ -859,7 +860,10 @@ const AdvancedSearch: React.FC<AdvancedSearchProps> = ({
                                                     </span>
                                                     <span className="asi-search__side">
                                                         {result.status && (
-                                                            <span className={`asi-search__badge asi-search__badge--${result.status}`}>
+                                                            <span
+                                                                className={`asi-search__badge asi-search__badge--${result.status}`}
+                                                                title={result.status === "unverified" ? UNVERIFIED_TRANSFER_TITLE : undefined}
+                                                            >
                                                                 {statusLabel(result.status)}
                                                             </span>
                                                         )}
