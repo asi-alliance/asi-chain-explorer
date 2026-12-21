@@ -14,7 +14,6 @@ on:
       indexer_ref:
         description: Rust indexer branch, tag or commit
         required: false
-        default: dev
       require_block_size:
         description: Require blocks.block_size (use with the paired indexer schema)
         type: boolean
@@ -45,43 +44,22 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: asi-alliance/asi-chain-indexer
-          ref: ${{ inputs.indexer_ref || 'dev' }}
+          # Paired revision for asi-alliance/asi-chain-indexer#8.
+          ref: ${{ inputs.indexer_ref || '862530486ba5daf8833571dfdcb169348f6dc7a5' }}
           path: indexer
-
-      - name: Check out Hasura service and metadata
-        uses: actions/checkout@v7
-        with:
-          repository: asi-alliance/asi-chain-indexer-python
-          ref: dev
-          path: metadata
           persist-credentials: false
 
       - name: Record revisions
         run: |
           echo "explorer: $(git -C explorer rev-parse HEAD)"
           echo "indexer:  $(git -C indexer rev-parse HEAD)"
-          echo "metadata: $(git -C metadata rev-parse HEAD)"
 
-      - name: Start PostgreSQL and apply Rust indexer migrations
+      - name: Migrate PostgreSQL and start Hasura
         working-directory: indexer
-        run: |
-          # Import only Hasura so it uses the Rust stack's postgres and network.
-          cat > docker-compose.override.yml <<'YAML'
-          services:
-            hasura:
-              extends:
-                file: ../metadata/docker-compose.yml
-                service: hasura
-          YAML
-          docker compose up -d --wait --wait-timeout 120 postgres
-          docker compose run --rm --build --no-deps migrate
-
-      - name: Start Hasura
-        working-directory: indexer
-        run: docker compose up -d hasura
+        run: docker compose -f docker-compose.yml -f docker-compose.hasura.yml up -d --build hasura
 
       - name: Apply public Hasura metadata
-        working-directory: metadata
+        working-directory: indexer
         timeout-minutes: 3
         run: bash scripts/full-init-hasura.sh </dev/null
 
@@ -105,4 +83,4 @@ jobs:
       - name: Show indexer service logs
         if: failure()
         working-directory: indexer
-        run: docker compose logs --tail 200 postgres hasura
+        run: docker compose -f docker-compose.yml -f docker-compose.hasura.yml logs --tail 200 postgres migrate hasura
