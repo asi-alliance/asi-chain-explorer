@@ -161,15 +161,14 @@ asi-chain-explorer/
 If you already have an indexer and a public GraphQL endpoint, skip to the
 Explorer commands below. For a new stack, set up the backend first.
 
-1. Follow the [Rust indexer quick start](https://github.com/asi-alliance/asi-chain-indexer#quick-start).
+1. Follow the [Rust indexer quick start](https://github.com/asi-alliance/asi-chain-indexer/blob/dev/README.md#quick-start).
    Its Compose stack applies the PostgreSQL migrations and starts the indexer.
-2. Run Hasura separately against the same PostgreSQL database. Set
-   `HASURA_GRAPHQL_UNAUTHORIZED_ROLE=public` and
-   `HASURA_GRAPHQL_STRINGIFY_NUMERIC_TYPES=true`.
-3. Use the [Hasura initialization script](https://github.com/asi-alliance/asi-chain-indexer-python/blob/dev/scripts/full-init-hasura.sh)
-   from `asi-chain-indexer-python`. Set `HASURA_BASE` and `HASURA_ADMIN_SECRET`
-   for that Hasura instance and run `bash scripts/full-init-hasura.sh` from
-   the Python repository root. This grants the public role read access.
+2. In the same indexer checkout, follow the
+   [Hasura setup](https://github.com/asi-alliance/asi-chain-indexer/blob/dev/README.md#optional-graphql-api-for-explorer).
+   Export `HASURA_ADMIN_SECRET` in the indexer shell, start the optional
+   Hasura service and run `bash scripts/full-init-hasura.sh` with curl and jq
+   installed. The script grants the public role read access. Keep the admin
+   secret out of the Explorer environment.
 
 Start the frontend from the Explorer repository root.
 
@@ -567,7 +566,9 @@ npm run validate:graphql -- http://127.0.0.1:8080/v1/graphql --require-optional-
 The `GraphQL Schema` workflow runs on pull requests to `dev`, on pushes to
 `dev` and once a day. Validation requires a migrated PostgreSQL database and
 Hasura with the [public permissions](#start-explorer-frontend) applied.
-A manual run can select another indexer branch, tag or commit and
+By default, the workflow uses the Rust indexer's `dev` branch for the migrations,
+Hasura Compose service and initialization script. A manual run can use
+`indexer_ref` to select another branch, tag or commit and
 set `require_block_size` to make the paired schema check strict, including
 `blocks.block_size` and the public aggregate permissions.
 
