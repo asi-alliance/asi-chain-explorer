@@ -1,7 +1,6 @@
 name: GraphQL Schema
 
-# Validates the explorer GraphQL operations against the Hasura schema of the
-# indexer: its docker-compose PostgreSQL with migrations and its Hasura metadata.
+# Validate Explorer against the Rust indexer's schema with public Hasura metadata.
 on:
   pull_request:
     branches: [dev]
@@ -13,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       indexer_ref:
-        description: asi-chain-indexer branch, tag or commit
+        description: Rust indexer branch, tag or commit
         required: false
         default: dev
       require_block_size:
@@ -42,41 +41,49 @@ jobs:
           path: explorer
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
 
-      - name: Check out indexer
+      - name: Check out Rust indexer
         uses: actions/checkout@v7
         with:
           repository: asi-alliance/asi-chain-indexer
           ref: ${{ inputs.indexer_ref || 'dev' }}
           path: indexer
 
+      - name: Check out Hasura service and metadata
+        uses: actions/checkout@v7
+        with:
+          repository: asi-alliance/asi-chain-indexer-python
+          ref: dev
+          path: metadata
+          persist-credentials: false
+
       - name: Record revisions
         run: |
           echo "explorer: $(git -C explorer rev-parse HEAD)"
           echo "indexer:  $(git -C indexer rev-parse HEAD)"
+          echo "metadata: $(git -C metadata rev-parse HEAD)"
 
-      - name: Start indexer PostgreSQL and apply migrations
+      - name: Start PostgreSQL and apply Rust indexer migrations
         working-directory: indexer
         run: |
-          docker compose up -d postgres
-          # TCP accepts connections only after the init scripts (migrations) complete.
-          for attempt in $(seq 90); do
-            if docker compose exec -T -e PGPASSWORD=indexer_pass postgres \
-                psql -h 127.0.0.1 -U indexer -d asichain -tAc 'SELECT 1' >/dev/null 2>&1; then
-              exit 0
-            fi
-            if [ "$(docker compose ps -a --format '{{.State}}' postgres)" = "exited" ]; then
-              break
-            fi
-            sleep 2
-          done
-          docker compose logs postgres
-          exit 1
+          # Import only Hasura so it uses the Rust stack's postgres and network.
+          cat > docker-compose.override.yml <<'YAML'
+          services:
+            hasura:
+              extends:
+                file: ../metadata/docker-compose.yml
+                service: hasura
+          YAML
+          docker compose up -d --wait --wait-timeout 120 postgres
+          docker compose run --rm --build --no-deps migrate
 
-      - name: Start Hasura and apply indexer metadata
+      - name: Start Hasura
         working-directory: indexer
-        run: |
-          docker compose up -d hasura
-          bash scripts/full-init-hasura.sh </dev/null
+        run: docker compose up -d hasura
+
+      - name: Apply public Hasura metadata
+        working-directory: metadata
+        timeout-minutes: 3
+        run: bash scripts/full-init-hasura.sh </dev/null
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
