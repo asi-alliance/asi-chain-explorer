@@ -302,10 +302,10 @@ const HomePage: React.FC = () => {
                     loading={recentBlocksLoading && !recentBlocksData}
                 />
                 <SummaryCard
-                    title="Validators"
+                    title="Bonded Validators"
                     value={stats?.active_validators || stats?.total_validators || "—"}
                     to="/validators"
-                    ariaLabel="Validators. Open validators"
+                    ariaLabel="Bonded Validators. Open validators"
                     loading={statsLoading && !stats}
                 />
                 <SummaryCard
