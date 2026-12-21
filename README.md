@@ -38,12 +38,11 @@ Part of the [**Artificial Superintelligence Alliance**](https://superintelligenc
 ## Overview
 
 
-ASI Chain Explorer is a React-based web interface that provides real-time visualization and exploration of ASI Chain blockchain data through GraphQL,
-while the indexer backend runs separately to synchronize and store blockchain data in PostgreSQL.
-
-**These services run separately and can be deployed independently.**
-
-The system indexes blockchain data including blocks, deployments, transfers, validators, and network statistics, making it accessible through a GraphQL API powered by Hasura.
+ASI Chain Explorer is a React web interface for browsing blocks, deployments,
+transfers, validators and network statistics. The
+[Rust indexer](https://github.com/asi-alliance/asi-chain-indexer) stores chain
+data in PostgreSQL. Explorer reads that data through Hasura's GraphQL API.
+You can deploy Explorer independently of the indexer.
 
 ## Core Functionality
 - **Block Explorer**: Real-time block monitoring with detailed information, grouped by DAG height
@@ -157,14 +156,24 @@ asi-chain-explorer/
 
 ### Quick Start with Docker Compose
 
-#### Start Explorer Frontend 
+#### Start Explorer Frontend
 
-The frontend provides the web UI for browsing blockchain data. Start the
-indexer stack first and run its `scripts/full-init-hasura.sh`. The script gives
-the public role read access to the tables and views that the explorer queries.
+If you already have an indexer and a public GraphQL endpoint, skip to the
+Explorer commands below. For a new stack, set up the backend first.
+
+1. Follow the [Rust indexer quick start](https://github.com/asi-alliance/asi-chain-indexer#quick-start).
+   Its Compose stack applies the PostgreSQL migrations and starts the indexer.
+2. Run Hasura separately against the same PostgreSQL database. Set
+   `HASURA_GRAPHQL_UNAUTHORIZED_ROLE=public` and
+   `HASURA_GRAPHQL_STRINGIFY_NUMERIC_TYPES=true`.
+3. Use the [Hasura initialization script](https://github.com/asi-alliance/asi-chain-indexer-python/blob/dev/scripts/full-init-hasura.sh)
+   from `asi-chain-indexer-python`. Set `HASURA_BASE` and `HASURA_ADMIN_SECRET`
+   for that Hasura instance and run `bash scripts/full-init-hasura.sh` from
+   the Python repository root. This grants the public role read access.
+
+Start the frontend from the Explorer repository root.
 
 ```bash
-# In the repository root
 cp .env.example .env
 # Set the GraphQL URLs and INDEXER_STATUS_URL for your indexer stack
 
@@ -290,7 +299,7 @@ the Hasura `public` role. Before you deploy this image, make sure that the targe
 Hasura has:
 
 - `HASURA_GRAPHQL_UNAUTHORIZED_ROLE=public`. Without it, every page fails.
-- The public-role permissions of the indexer's `scripts/full-init-hasura.sh`:
+- The public-role permissions granted by [the Hasura initialization script](#start-explorer-frontend):
   `select` on the explorer tables and views with `limit: 5000`, and aggregates
   on `blocks`, `block_heights_view`, `deployments`, `transfers`,
   `transaction_history_view` and `pending_deploys`.
@@ -486,10 +495,11 @@ GraphQL as decimal strings and stay strings for display; monetary values must no
 be parsed as JavaScript floating-point numbers. Unsafe numeric responses are
 rejected instead of displaying a rounded balance.
 
-Deploy the matching indexer before this explorer: migrations through **008**,
-the documented history repair when required, the indexer code that records
-`block_size` and maintains `block_heights`, and Hasura metadata from
-`scripts/full-init-hasura.sh`. That metadata exposes `pending_deploys`,
+Apply the [Rust indexer migrations](https://github.com/asi-alliance/asi-chain-indexer/tree/dev/migrations)
+before deploying Explorer. The baseline includes legacy migrations 000–009.
+For existing databases, complete any required history repair. The indexer
+records `block_size` and maintains `block_heights`. The
+[Hasura setup](#start-explorer-frontend) exposes `pending_deploys`,
 `native_transfer_lifecycle`, `block_heights_view` and the public `blocks`
 aggregates. Blocks indexed before migration 008 show `N/A` for block size until
 they are re-indexed; other pages fall back cleanly on an older schema. Keep
@@ -554,10 +564,10 @@ reports them as skips. Pass `--require-optional-fields` to make a skip fail:
 npm run validate:graphql -- http://127.0.0.1:8080/v1/graphql --require-optional-fields
 ```
 
-The `GraphQL Schema` workflow runs this check against the indexer stack: the
-indexer `docker-compose.yml` with its migrations and `scripts/full-init-hasura.sh`.
-It runs on pull requests to `dev`, on pushes to `dev` and once a day, against
-indexer `dev`. A manual run can select another indexer branch, tag or commit and
+The `GraphQL Schema` workflow runs on pull requests to `dev`, on pushes to
+`dev` and once a day. Validation requires a migrated PostgreSQL database and
+Hasura with the [public permissions](#start-explorer-frontend) applied.
+A manual run can select another indexer branch, tag or commit and
 set `require_block_size` to make the paired schema check strict, including
 `blocks.block_size` and the public aggregate permissions.
 
