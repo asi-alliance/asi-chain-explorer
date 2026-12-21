@@ -259,6 +259,23 @@ test('runs an amount-range transfer search without a text query', async () => {
   expect(screen.getByLabelText('Maximum ASI amount')).toHaveValue('2');
 });
 
+test('marks unverified transfer results with a neutral badge', async () => {
+  renderSearch('q=draft&type=transfers', new ApolloLink(operation => {
+    if (operation.operationName === 'GetPendingDeploy') return Observable.of({ data: { pending_deploys: [] } });
+    return Observable.of({ data: {
+      blocks: [],
+      deployments: [],
+      transfers: [{
+        id: '7', deploy_id: 'draft-deploy', block_number: '42', timestamp: '1700000000000',
+        from_address: '1111sender', to_address: '1111receiver', amount_asi: '1', status: 'unverified',
+      }],
+    } });
+  }));
+  const link = await screen.findByRole('link', { name: '1 ASI Transfer' });
+  expect(link).toHaveAttribute('href', '/transaction/draft-deploy');
+  expect(await screen.findByText('Unverified')).toHaveAttribute('title', expect.stringContaining('deploy request'));
+});
+
 test('shows request failures without retaining the previous results', async () => {
   let request = 0;
   renderSearch('q=hash&type=blocks&order=asc', new ApolloLink(() => new Observable(observer => {

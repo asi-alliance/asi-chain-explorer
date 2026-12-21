@@ -177,11 +177,13 @@ test('keeps inactive and bonded validators out of the active count, total, avera
   const cardValue = (label: string) =>
     screen.getByText(label).closest('section')?.querySelector('.summary-card__value');
 
-  const active = cells(screen.getByRole('table', { name: 'Active validators' }));
+  const active = cells(screen.getByRole('table', { name: 'Active Validators' }));
   expect(active).toHaveLength(1);
   expect(active[0][1]).toBe('1');
   expect(active[0][2]).toBe('100%');
-  expect(cardValue('Active Validators')).toHaveTextContent('1');
+  const activeHeading = screen.getByRole('heading', { name: 'Active Validators' });
+  expect(activeHeading.closest('.summary-grid')).toBeNull();
+  expect(document.querySelectorAll('.summary-grid .summary-card__value')).toHaveLength(2);
   expect(cardValue('Active ASI Staked')).toHaveTextContent('1 ASI');
   expect(cardValue('Avg. Active Stake')).toHaveTextContent('1 ASI');
 
@@ -230,7 +232,7 @@ test('separates active-set validators with no proposed blocks from active and in
   const cells = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
     .map(row => within(row).getAllByRole('cell').map(cell => cell.textContent));
 
-  const active = cells(screen.getByRole('table', { name: 'Active validators' }));
+  const active = cells(screen.getByRole('table', { name: 'Active Validators' }));
   expect(active).toHaveLength(1);
   expect(active[0][1]).toBe('1');
   expect(active[0][2]).toBe('100%');
@@ -269,7 +271,7 @@ test('does not call a validator not proposing before it has been eligible for th
   });
   render(<MemoryRouter><ValidatorsPage /></MemoryRouter>);
 
-  const active = within(screen.getByRole('table', { name: 'Active validators' }))
+  const active = within(screen.getByRole('table', { name: 'Active Validators' }))
     .getAllByRole('row').slice(1);
   expect(active).toHaveLength(1);
   expect(screen.queryByRole('table', { name: 'Not Proposing' })).not.toBeInTheDocument();
@@ -285,9 +287,11 @@ test('shows no active validators when every validator is inactive', () => {
   });
   render(<MemoryRouter><ValidatorsPage /></MemoryRouter>);
 
-  expect(screen.queryByRole('table', { name: 'Active validators' })).not.toBeInTheDocument();
-  expect(screen.getByText('0', { selector: '.summary-card__value' })).toBeInTheDocument();
+  expect(screen.queryByRole('table', { name: 'Active Validators' })).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Active Validators' })).toBeInTheDocument();
+  expect(screen.getByText('No validators are in the current active set')).toBeInTheDocument();
   expect(screen.getByText(/^0 ASI$/)).toBeInTheDocument();
+  expect(screen.getByText(/^0\.00 ASI$/)).toBeInTheDocument();
   expect(screen.getByRole('table', { name: 'Inactive Validators' })).toBeInTheDocument();
 });
 

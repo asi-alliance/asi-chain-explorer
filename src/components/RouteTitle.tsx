@@ -51,8 +51,9 @@ export function routeTitle(pathname: string, search = ''): string {
     }
 
     if (segments[0] === 'transactions') {
-        if (params.get('tab') === 'transfers') return 'Transfers';
+        if (params.get('tab') === 'transfers') return 'ASI transfers';
         if (params.get('tab') === 'contract') return 'Contract deploys';
+        if (params.get('tab') === 'other') return 'Other deploys';
         return 'All deploys';
     }
 

@@ -45,7 +45,7 @@ import {
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { usePendingDeploysStatus } from '../hooks/usePendingDeploysStatus';
 import PendingDeployDetails, { PendingDeployLeftBuffer } from '../components/PendingDeployDetails';
-import { transferStatusView } from '../utils/transferStatus';
+import { isUnverifiedStatus, transferStatusView, UNVERIFIED_TRANSFER_TITLE } from '../utils/transferStatus';
 import type { Deployment } from '../types';
 import '../styles/transaction.css';
 
@@ -270,7 +270,7 @@ Type: ${transaction.deployment_type || 'Unknown'}
 
 ${transaction.error_message ? `Error: ${transaction.error_message}\n` : ''}
 ${transfers.length > 0 ? `\nTransfers (${transfers.length}):\n${transfers.map((t: any) => 
-  `- ${t.amount_asi} ${CURRENT_TOKEN} from ${t.from_address} to ${t.to_address} (${t.status})`
+  `- ${t.amount_asi} ${CURRENT_TOKEN} from ${t.from_address} to ${t.to_address} (${transferStatusView(t.status).label})`
 ).join('\n')}` : ''}
 
 Exported at: ${new Date().toLocaleString()}
@@ -286,9 +286,12 @@ Exported at: ${new Date().toLocaleString()}
     }
   };
 
-  const transferStatusColors = (status: unknown) => transferStatusView(status).completed
-    ? { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10b981' }
-    : { backgroundColor: 'rgba(156, 163, 175, 0.2)', color: '#9ca3af' };
+  const transferStatusColors = (status: unknown) => {
+    const view = transferStatusView(status);
+    if (view.completed) return { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10b981' };
+    if (view.tone === 'error') return { backgroundColor: 'rgba(239, 68, 68, 0.2)', color: '#ef4444' };
+    return { backgroundColor: 'rgba(156, 163, 175, 0.2)', color: '#9ca3af' };
+  };
 
   const getStatusIcon = (errored: boolean, status?: string) => {
     if (errored) return <XCircle size={20} style={{ color: '#ef4444' }} />;
@@ -682,13 +685,17 @@ Exported at: ${new Date().toLocaleString()}
                   <span style={{ fontWeight: '600', color: '#3b82f6' }}>
                     {transfer.amount_asi} {CURRENT_TOKEN}
                   </span>
-                  <span style={{
-                    padding: '0.25rem 0.5rem',
-                    borderRadius: '4px',
-                    ...transferStatusColors(transfer.status),
-                    fontSize: '0.75rem',
-                    fontWeight: '500'
-                  }}>
+                  <span
+                    title={isUnverifiedStatus(transfer.status) ? UNVERIFIED_TRANSFER_TITLE : undefined}
+                    style={{
+                      padding: '0.25rem 0.5rem',
+                      borderRadius: '4px',
+                      ...transferStatusColors(transfer.status),
+                      fontSize: '0.75rem',
+                      fontWeight: '500',
+                      cursor: isUnverifiedStatus(transfer.status) ? 'help' : undefined,
+                    }}
+                  >
                     {transferStatusView(transfer.status).label}
                   </span>
                 </div>
@@ -837,16 +844,27 @@ Exported at: ${new Date().toLocaleString()}
                     Transfer #{transfer.id}
                   </div>
                 </div>
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.5rem 1rem',
-                  borderRadius: '6px',
-                  ...transferStatusColors(transfer.status),
-                  fontWeight: '500'
-                }}>
-                  {transferStatusView(transfer.status).completed ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
+                <div
+                  title={isUnverifiedStatus(transfer.status) ? UNVERIFIED_TRANSFER_TITLE : undefined}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.5rem 1rem',
+                    borderRadius: '6px',
+                    ...transferStatusColors(transfer.status),
+                    fontWeight: '500',
+                    cursor: isUnverifiedStatus(transfer.status) ? 'help' : undefined,
+                  }}
+                >
+                  {transferStatusView(transfer.status).completed ? (
+                    <CheckCircle size={16} />
+                  ) : (
+                    <AlertCircle
+                      size={16}
+                      style={{ color: transferStatusView(transfer.status).tone === 'neutral' ? '#9ca3af' : '#ef4444' }}
+                    />
+                  )}
                   {transferStatusView(transfer.status).label}
                 </div>
               </div>

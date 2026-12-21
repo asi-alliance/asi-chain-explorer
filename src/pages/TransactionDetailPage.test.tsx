@@ -266,6 +266,40 @@ test('keeps detail tab switches out of browser history', async () => {
   await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/));
 });
 
+test('shows an unverified transfer as a neutral Unverified label', async () => {
+  renderLookup({
+    details: {
+      data: {
+        deployments: [{
+          __typename: 'deployments', deploy_id: SIG, sig: SIG, deployer: '04' + 'ab'.repeat(32),
+          term: 'new x in { x!(1) }', timestamp: '1762770000000', deployment_type: 'asi_transfer',
+          phlo_cost: '0', phlo_price: '1', phlo_limit: '1',
+          valid_after_block_number: '0', status: 'included', errored: false,
+          block_number: '904', block_hash: 'b'.repeat(64), created_at: '2026-11-11T00:00:00',
+          transfers: [{
+            __typename: 'transfers', id: '77', deploy_id: SIG, from_address: '1111' + 'a'.repeat(40),
+            to_address: '1111' + 'b'.repeat(40), amount_asi: '1.000000000000000000',
+            amount_dust: '1000000000000000000', token_decimals: 18, status: 'unverified',
+            created_at: '2026-11-11T00:00:00',
+          }],
+          block: null,
+        }],
+      },
+      refetch: jest.fn(),
+    },
+  });
+  const summaryBadge = await screen.findByText('Unverified');
+  expect(summaryBadge).toHaveAttribute(
+    'title',
+    expect.stringContaining('not counted as a confirmed balance movement')
+  );
+  fireEvent.click(screen.getByRole('tab', { name: /^Transfers/ }));
+  expect(await screen.findByText('Transfer #77')).toBeInTheDocument();
+  const badges = screen.getAllByText('Unverified');
+  expect(badges.length).toBeGreaterThan(0);
+  expect(badges.every(badge => badge.getAttribute('title')?.includes('The deploy is included on-chain'))).toBe(true);
+});
+
 test('shows the executed deploy fee in ASI using the block decimals', async () => {
   renderLookup({
     details: {

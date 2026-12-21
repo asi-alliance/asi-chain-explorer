@@ -38,28 +38,28 @@ Part of the [**Artificial Superintelligence Alliance**](https://superintelligenc
 ## Overview
 
 
-ASI Chain Explorer is a React-based web interface that provides real-time visualization and exploration of ASI Chain blockchain data through GraphQL,
-while the indexer backend runs separately to synchronize and store blockchain data in PostgreSQL.
-
-**These services run separately and can be deployed independently.**
-
-The system indexes blockchain data including blocks, deployments, transfers, validators, and network statistics, making it accessible through a GraphQL API powered by Hasura.
+ASI Chain Explorer is a React web interface for browsing blocks, deployments,
+transfers, validators and network statistics. The
+[Rust indexer](https://github.com/asi-alliance/asi-chain-indexer) stores chain
+data in PostgreSQL. Explorer reads that data through Hasura's GraphQL API.
+You can deploy Explorer independently of the indexer.
 
 ## Core Functionality
 - **Block Explorer**: Real-time block monitoring with detailed information, grouped by DAG height
 - **Height Overview**: A height can contain several sibling blocks; `/height/{height}` lists every sibling with finalization status, parent/child links, previous/next height navigation, a copy-height action and per-sibling block-hash copy buttons; siblings page 100 at a time and the deployments across the height page 50 at a time with **Load more** and exact aggregate totals
-- **Search**: One header omnibox for heights, block hashes, deploy IDs, indexed transfers and vault addresses, with grouped results, an exact block count at a height, a `Ctrl/Cmd+K` palette, recent searches and ASI amount-range filters on the Transfers tab; `/transactions` searches deployer keys and vault addresses too, keeps `?q=` in the URL, and shows exact tab totals instead of the 30-row sample; `/search` offers Best match ranking: exact IDs, then prefixes, then substrings, with at most 20 matches per type
+- **Search**: One header omnibox for heights, block hashes, deploy IDs, indexed transfers and vault addresses, with grouped results, an exact block count at a height, a `Ctrl/Cmd+K` palette, recent searches and ASI amount-range filters on the Transfers tab; `/transactions` searches deployer keys and vault addresses too, keeps `?q=` in the URL, and shows aggregate tab totals (compact on the tabs, exact on hover and in the footer) instead of the 30-row sample; `/search` offers Best match ranking: exact IDs, then prefixes, then substrings, with at most 20 matches per type
 - **Transaction Viewer**: Details with the executed fee in ASI (`phlo_cost × phlo_price`), one copyable transaction ID, a compact status tooltip, local absolute timestamps, relative age and `Genesis` labels for block-0 RChain mainnet records; deployment cards and transaction pages no longer repeat block-level Sequence Number and Shard ID metadata. Overview, Code, Transfers and Block Info form an ARIA tab set with arrow, Home and End keys
 - **CSV Export**: An `Export CSV` action at the bottom of Recent Blocks and the transaction tables downloads up to 5000 recent rows (`recent_blocks.csv`, `recent_deployments.csv` or `recent_transfers.csv`)
 - **Pending Deploys** (optional): Deploys in the validators' deploy buffers that no indexed block includes yet, updated live over the GraphQL WebSocket (Pending page). Shown only when the indexer reads validator buffers; deploy details state the earliest possible proposal height
 - **Native Transfer Calls**: Calls that a deploy started or completed, with pending, completed, rejected or coalesced status (Transfers tab of a deploy)
-- **Validator Dashboard**: Current validators with stake distribution; inactive validators are listed separately and are not counted in totals
+- **Unverified Transfers**: When the indexer runs with replay extraction disabled, standard Rust client and Wallet SDK requests are stored as unverified transfers. The ASI transfers list leaves their status blank so only confirmed rows show a status indicator; transaction details, search results and address history keep the neutral **Unverified** label with a tooltip explaining that the transfer was inferred from the deploy request, the deploy is on-chain, and the movement is not counted as a confirmed balance movement
+- **Validator Dashboard**: Active validators with stake distribution appear under an **Active Validators** heading, while the summary cards show active ASI staked and average active stake; not-proposing, bonded-not-active and inactive validators are listed separately and are not counted in active totals
 - **Network Statistics**: Network Dashboard with latest height, block time, AVG TPS (bucket width shown), Peak TPS (1-second window), validator and consensus cards, links into the height and validators pages, and explicit loading, retry and empty-range states; polling slows to 10s/30s/60s for 1d/7d/30d and pauses in a hidden tab or after five minutes without input; a range whose first active bucket starts late is labelled partial. Home pauses its stats, recent-block and block-list polls in a hidden tab or after five minutes without input and refreshes them on return
 - **Genesis Funding**: Complete visibility of initial token distribution
-- **Shareable views**: Home filters (`?q=`, `?finalized=0` for all blocks), the `/transactions` tabs (`?tab=contract`, `?tab=transfers`) and transaction detail tabs (`?tab=code`, `?tab=transfers`, `?tab=block`) live in the URL; every route also sets a descriptive browser title
+- **Shareable views**: Home filters (`?q=`, `?finalized=0` for all blocks), the `/transactions` tabs (`?tab=contract`, `?tab=other`, `?tab=transfers`) and transaction detail tabs (`?tab=code`, `?tab=transfers`, `?tab=block`) live in the URL; every route also sets a descriptive browser title
 - **Live status**: Live Activity reports `Connecting`, `Live`, `Degraded` or `Offline`, and Recent Blocks reports `Connecting:`, `Live Updates`, `Updates paused` or `Offline`, from the actual query state instead of a fixed green badge; a failed feed shows **Activity is unavailable** with a compact Retry, relative ages refresh on a timer, up to 30 activities are kept, polling pauses in a hidden tab or after five minutes without input, new rows wait behind an `N new` action while the list is scrolled, and DAG siblings at one height share a single `Height #...` row
 - **Bounded lists**: Height siblings, height deployments and address contract deployments show the exact aggregate total and grow with **Load more**; the deployment lists advance the offset by 50 rows with a deploy-ID tie-breaker instead of growing the first request; Block Details keeps the full proposer key behind **Copy proposer**, while the height copy action stays on the summary card
-- **Address contract deployments**: `/address/{address}` lists non-transfer deploys submitted by the address, with a real total, Load more and links to the deploy and its height
+- **Address contract deployments**: `/address/{address}` lists smart-contract deployments submitted by the address, with a real total, Load more and links to the deploy and its height
 - **Accessibility**: Transaction tabs use `tablist`/`tab`/`tabpanel` roles with a roving tab stop and arrow/Home/End navigation; status badges and icon-only actions carry accessible names; pending-deploy and native-transfer addresses link to the address page
 - **Finalized by default**: Recent Blocks starts with Finalized only checked; `?finalized=0` explicitly shows all blocks, and the browser title follows the selected view
 - **Validator links**: proposer addresses in Recent Blocks open the Validators page with the full public key in the tooltip and accessible name
@@ -156,14 +156,23 @@ asi-chain-explorer/
 
 ### Quick Start with Docker Compose
 
-#### Start Explorer Frontend 
+#### Start Explorer Frontend
 
-The frontend provides the web UI for browsing blockchain data. Start the
-indexer stack first and run its `scripts/full-init-hasura.sh`. The script gives
-the public role read access to the tables and views that the explorer queries.
+If you already have an indexer and a public GraphQL endpoint, skip to the
+Explorer commands below. For a new stack, set up the backend first.
+
+1. Follow the [Rust indexer quick start](https://github.com/asi-alliance/asi-chain-indexer/blob/dev/README.md#quick-start).
+   Its Compose stack applies the PostgreSQL migrations and starts the indexer.
+2. In the same indexer checkout, follow the
+   [Hasura setup](https://github.com/asi-alliance/asi-chain-indexer/blob/dev/README.md#optional-graphql-api-for-explorer).
+   Export `HASURA_ADMIN_SECRET` in the indexer shell, start the optional
+   Hasura service and run `bash scripts/full-init-hasura.sh` with curl and jq
+   installed. The script grants the public role read access. Keep the admin
+   secret out of the Explorer environment.
+
+Start the frontend from the Explorer repository root.
 
 ```bash
-# In the repository root
 cp .env.example .env
 # Set the GraphQL URLs and INDEXER_STATUS_URL for your indexer stack
 
@@ -289,7 +298,7 @@ the Hasura `public` role. Before you deploy this image, make sure that the targe
 Hasura has:
 
 - `HASURA_GRAPHQL_UNAUTHORIZED_ROLE=public`. Without it, every page fails.
-- The public-role permissions of the indexer's `scripts/full-init-hasura.sh`:
+- The public-role permissions granted by [the Hasura initialization script](#start-explorer-frontend):
   `select` on the explorer tables and views with `limit: 5000`, and aggregates
   on `blocks`, `block_heights_view`, `deployments`, `transfers`,
   `transaction_history_view` and `pending_deploys`.
@@ -387,14 +396,14 @@ resolves before nginx starts.
 - `/height/:height` - Height overview; the `?status=finalized` and `?status=unfinalized` filters run in GraphQL before the first 100-sibling page, siblings and transactions load with Load more, and exact sibling/finalized/deployment totals come from public `blocks` and `deployments` aggregates when the indexer exposes them (older indexers fall back to the loaded sample)
 - `/block/hash/:blockHash` - Details for one specific block, including its size when the indexer exposes `blocks.block_size` (older indexers and blocks indexed before migration 008 show `N/A`), deployments and transfers; deploy IDs and transfer rows link to `/transaction/:id`, and the full proposer key is available through **Copy proposer**
 - `/block/:blockNumber` - Legacy height URL; redirects to `/height/:blockNumber` and preserves the query string
-- `/transactions` - Non-overlapping All deploys, Contract deploys (no transfer events) and Transfers tabs with a footer CSV export; `?tab=contract` and `?tab=transfers` open a tab directly, and `?q=` searches deploy IDs, block hashes, deployer keys and vault addresses in every deploy tab
+- `/transactions` - All deploys, ASI transfers (rows from `transfers`, including unverified requests), Contract deploys (`deployment_type='smart_contract'`) and Other deploys (non-contract deployments without transfer rows) tabs with a footer CSV export; `?tab=transfers`, `?tab=contract` and `?tab=other` open a tab directly, and `?q=` searches deploy IDs, block hashes, deployer keys and vault addresses in every deploy tab
 - `/pending` - Deploys in the validators' deploy buffers that no indexed block includes yet (the navigation tab appears only when the indexer tracks pending deploys)
 - `/transaction/:transactionId` - Deploy details: executed fee in ASI, code, transfers with native transfer calls and block. Shows one copyable ID, a status tooltip, local and relative timestamps; block-0 records carry a Genesis label. `?tab=code`, `?tab=transfers` and `?tab=block` open a tab directly. A pending deploy shows its pending state until it is indexed.
 - `/validators` - Current validators with consensus health, stake-share bars, copyable keys, height links, the latest stake snapshot (labelled as a snapshot, not a new bond event), proposer counts over the latest 1,000 blocks and a separate inactive table
 - `/validator-history` - Bond set at a chosen height; the height links to the height overview, the proposer links to the validators page, and the block time carries an absolute-time tooltip
 - `/statistics` - Network Dashboard with height, block time, AVG TPS, Peak TPS, validators, consensus, indexer status, sync progress and the last indexed block
 - `/search` - Search results for a height, hash, deploy ID or address, with type tabs and copy/share actions
-- `/address/:address` - Spendable balance at the latest finalized block, indexed transfer history with direction filters, pending submissions, and non-transfer contract deployments with a real total and Load more
+- `/address/:address` - Spendable balance at the latest finalized block, indexed transfer history with direction filters, pending submissions, and smart-contract deployments with a real total and Load more
 - `/indexer-status` - Redirects to `/statistics`; indexer health is part of the Network Dashboard
 - Any unknown path - 404 page with the chain search and recovery links
 
@@ -485,10 +494,11 @@ GraphQL as decimal strings and stay strings for display; monetary values must no
 be parsed as JavaScript floating-point numbers. Unsafe numeric responses are
 rejected instead of displaying a rounded balance.
 
-Deploy the matching indexer before this explorer: migrations through **008**,
-the documented history repair when required, the indexer code that records
-`block_size` and maintains `block_heights`, and Hasura metadata from
-`scripts/full-init-hasura.sh`. That metadata exposes `pending_deploys`,
+Apply the [Rust indexer migrations](https://github.com/asi-alliance/asi-chain-indexer/tree/dev/migrations)
+before deploying Explorer. The baseline includes legacy migrations 000–009.
+For existing databases, complete any required history repair. The indexer
+records `block_size` and maintains `block_heights`. The
+[Hasura setup](#start-explorer-frontend) exposes `pending_deploys`,
 `native_transfer_lifecycle`, `block_heights_view` and the public `blocks`
 aggregates. Blocks indexed before migration 008 show `N/A` for block size until
 they are re-indexed; other pages fall back cleanly on an older schema. Keep
@@ -553,10 +563,12 @@ reports them as skips. Pass `--require-optional-fields` to make a skip fail:
 npm run validate:graphql -- http://127.0.0.1:8080/v1/graphql --require-optional-fields
 ```
 
-The `GraphQL Schema` workflow runs this check against the indexer stack: the
-indexer `docker-compose.yml` with its migrations and `scripts/full-init-hasura.sh`.
-It runs on pull requests to `dev`, on pushes to `dev` and once a day, against
-indexer `dev`. A manual run can select another indexer branch, tag or commit and
+The `GraphQL Schema` workflow runs on pull requests to `dev`, on pushes to
+`dev` and once a day. Validation requires a migrated PostgreSQL database and
+Hasura with the [public permissions](#start-explorer-frontend) applied.
+By default, the workflow uses the Rust indexer's `dev` branch for the migrations,
+Hasura Compose service and initialization script. A manual run can use
+`indexer_ref` to select another branch, tag or commit and
 set `require_block_size` to make the paired schema check strict, including
 `blocks.block_size` and the public aggregate permissions.
 

@@ -21,6 +21,7 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { addressPath, isVaultAddress } from "../utils/addressPath";
 import { compactDecimal, decimalText } from "../utils/amounts";
+import { UNVERIFIED_TRANSFER_TITLE } from "../utils/transferStatus";
 import { heightInput } from "../utils/blockHeight";
 import { getBlockPath } from "../utils/blockPath";
 import { CURRENT_TOKEN } from "../utils/constants";
@@ -221,6 +222,14 @@ const isAbortError = (error: unknown): boolean =>
     error !== null &&
     "name" in error &&
     (error as { name?: string }).name === "AbortError";
+
+const statusLabel = (status: string): string =>
+    ({
+        unverified: "Unverified",
+        failed: "Failed",
+        pending: "Pending",
+        rejected: "Rejected",
+    }[status] ?? status);
 
 const optionId = (result: QuickResult): string =>
     `asi-search-option-${result.key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
@@ -828,7 +837,7 @@ const AdvancedSearch: React.FC<AdvancedSearchProps> = ({
                                                     to={result.path}
                                                     role="option"
                                                     title={result.tooltip ?? result.title}
-                                                    aria-label={[result.tooltip ?? result.title, result.meta, result.status].filter(Boolean).join(". ")}
+                                                    aria-label={[result.tooltip ?? result.title, result.meta, result.status ? statusLabel(result.status) : undefined].filter(Boolean).join(". ")}
                                                     aria-selected={active}
                                                     tabIndex={-1}
                                                     onMouseEnter={() => setActiveIndex(index)}
@@ -851,8 +860,11 @@ const AdvancedSearch: React.FC<AdvancedSearchProps> = ({
                                                     </span>
                                                     <span className="asi-search__side">
                                                         {result.status && (
-                                                            <span className={`asi-search__badge asi-search__badge--${result.status}`}>
-                                                                {result.status}
+                                                            <span
+                                                                className={`asi-search__badge asi-search__badge--${result.status}`}
+                                                                title={result.status === "unverified" ? UNVERIFIED_TRANSFER_TITLE : undefined}
+                                                            >
+                                                                {statusLabel(result.status)}
                                                             </span>
                                                         )}
                                                         {result.timestamp > 0 && (
