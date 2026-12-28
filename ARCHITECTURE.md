@@ -10,12 +10,13 @@ GraphQL and reads indexer status and address balances over HTTP.
 ```
 Browser
   ├─ GraphQL HTTP/WS  → Hasura public role
-  └─ /v1/indexer or /api/indexer → indexer status and address balance
+  └─ /api/indexer → indexer status and address balance
 ```
 
-Local `npm start` uses InternalDev GraphQL directly and proxies `/v1/indexer`
-through `src/setupProxy.js`. The production image writes endpoint URLs to
-`/config.js` and nginx proxies `/api/indexer`.
+Local `npm start` uses InternalDev GraphQL directly and proxies `/api/indexer`
+through `src/setupProxy.js`, which rewrites the public explorer path to
+`/v1/indexer`. The production image writes endpoint URLs to `/config.js` and
+nginx proxies `/api/indexer`.
 
 ## Application layers
 

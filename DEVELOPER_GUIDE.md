@@ -20,7 +20,7 @@ npm start
 ```
 
 The app opens at http://localhost:3000. `.env.example` points GraphQL at
-InternalDev and proxies `/v1/indexer` through `src/setupProxy.js`.
+InternalDev and proxies `/api/indexer` through `src/setupProxy.js`.
 
 ## Source layout
 
@@ -33,7 +33,7 @@ src/
   graphql/        gql documents
   utils/          amounts, DAG paths, time, search helpers
   styles/         global and page CSS
-  setupProxy.js   npm start proxy for /v1/indexer
+  setupProxy.js   npm start proxy for /api/indexer
 ```
 
 ## Scripts
@@ -42,7 +42,7 @@ src/
 | --- | --- |
 | `npm start` | CRA development server |
 | `npm run lint` | ESLint on production sources |
-| `npm run format` | Prettier on touched files |
+| `npm run format -- <files>` | Prettier on the listed files only |
 | `npx tsc --noEmit` | Type check |
 | `CI=true npm test -- --watchAll=false --runInBand` | Unit tests |
 | `CI=true npm run build` | Production build; lint warnings fail |
@@ -53,13 +53,15 @@ src/
 - Config errors render `ConfigErrorScreen` and print the invalid keys
 - GraphQL failures use Apollo `errorPolicy: none` by default
 - Indexer status and address balances fail independently of Hasura
-- If `/v1/indexer` returns the SPA HTML, `REACT_APP_INDEXER_PROXY_TARGET` is missing
+- If `REACT_APP_INDEXER_API_URL=/v1/indexer` and the proxy target is missing, `npm start` throws
+- If `/api/indexer` returns the SPA HTML, `REACT_APP_INDEXER_PROXY_TARGET` is missing
 - Validate a schema change against InternalDev or a local Hasura public role
 
 ## Optional local indexer
 
 To develop against localhost Hasura, start the indexer stack from
-`asi-chain-indexer`, then set the commented localhost values in `.env`. Point
+`asi-chain-indexer`, then set the commented localhost values in `.env`,
+including `REACT_APP_INDEXER_PROXY_TARGET=http://127.0.0.1:9090`. Point
 `INDEXER_STATUS_URL` at the local indexer when running the Docker image.
 
 ## Related docs

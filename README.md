@@ -216,8 +216,8 @@ cp .env.example .env
 ```
 
 The example points GraphQL at
-`https://explorer.asi-chain.singularitynet.dev/v1/graphql` and proxies
-`/v1/indexer` through `src/setupProxy.js`.
+`https://explorer.asi-chain.singularitynet.dev/v1/graphql`, keeps the Docker
+path `/api/indexer`, and proxies that path through `src/setupProxy.js`.
 
 4. Start the development server:
 ```bash
@@ -265,8 +265,8 @@ separate image only when the fallback must change.
 |----------|-------------|---------|
 | `REACT_APP_GRAPHQL_URL` | Hasura GraphQL HTTP endpoint: `http(s)://` URL or same-origin path. Required | `npm start` only: InternalDev GraphQL URL |
 | `REACT_APP_GRAPHQL_WS_URL` | Hasura GraphQL WebSocket endpoint: `ws(s)://` URL or same-origin path. Required | `npm start` only: InternalDev GraphQL WS URL |
-| `REACT_APP_INDEXER_API_URL` | Public base path for indexer status and address balances | `/api/indexer` in the Docker image; `.env.example` uses `/v1/indexer` for `npm start` |
-| `REACT_APP_INDEXER_PROXY_TARGET` | `npm start` proxy target for `/v1/indexer`. Not used by the production image | Empty: proxy stays off |
+| `REACT_APP_INDEXER_API_URL` | Public base path for indexer status and address balances | `/api/indexer` |
+| `REACT_APP_INDEXER_PROXY_TARGET` | `npm start` proxy target for `/api/indexer`. A public explorer origin is rewritten to `/v1/indexer`. Port `9090` is treated as a local indexer. Not used by the production image | Empty: proxy stays off |
 | `REACT_APP_RCHAIN_NODE_URL` | Node HTTP API for the wallet balance lookup (not mounted in the current UI) | Same origin |
 | `INDEXER_STATUS_URL` | Server-side indexer `/status` URL for nginx (runtime, not in the bundle) | `http://host.docker.internal:9090/status` |
 | `INDEXER_ADDRESS_URL` | Server-side upstream prefix for address balances, ending in `/`; the wallet address is appended. Set it when status and address routes differ | `INDEXER_STATUS_URL` without `/status` + `/api/address/` |
@@ -385,10 +385,10 @@ invisible until their deploy executes and the indexer stores the block.
 Set that server-side URL to the monitoring endpoint reachable from the explorer
 container. Compose supplies a host-gateway alias for the default host port 9090;
 on a shared Docker network it can instead be `http://asi-indexer:9090/status`.
-Keep `REACT_APP_INDEXER_API_URL=/api/indexer` for the production nginx proxy.
-`npm start` uses `/v1/indexer` and `src/setupProxy.js`, which forwards that path
-to `REACT_APP_INDEXER_PROXY_TARGET`. The indexer itself does not enable browser
-CORS. The browser never needs an admin credential.
+Keep `REACT_APP_INDEXER_API_URL=/api/indexer` for Docker nginx and `npm start`.
+`src/setupProxy.js` forwards `/api/indexer` to `REACT_APP_INDEXER_PROXY_TARGET`
+and strips local cookies and authorization headers. The indexer itself does not
+enable browser CORS. The browser never needs an admin credential.
 Keep the indexer database timezone at UTC: its current monitoring response emits
 timestamps without a timezone suffix. Nginx resolves the monitoring upstream at
 startup; reload it if a named upstream's address changes.

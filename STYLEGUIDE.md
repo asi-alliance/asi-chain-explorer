@@ -79,5 +79,5 @@ npm run format:check
 npx tsc --noEmit
 ```
 
-`npm run format` is available for files you touch. Do not reformat the whole
-`src` tree in an unrelated change.
+Format only the files you touch: `npm run format -- path/to/file`. Do not
+reformat the whole `src` tree in an unrelated change.

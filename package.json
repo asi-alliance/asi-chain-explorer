@@ -32,7 +32,7 @@
         "build": "react-scripts build",
         "test": "react-scripts test",
         "lint": "eslint src --ext .js,.ts,.tsx --ignore-pattern *.test.ts --ignore-pattern *.test.tsx --ignore-pattern setupTests.ts",
-        "format": "prettier --write \"src/**/*.{js,ts,tsx,css}\" \"*.{json,md}\"",
+        "format": "prettier --write",
         "format:check": "prettier --check STYLEGUIDE.md CONTRIBUTING.md .prettierrc",
         "validate:graphql": "node scripts/validate-graphql.js",
         "eject": "react-scripts eject"
