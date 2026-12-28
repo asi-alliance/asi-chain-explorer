@@ -25,7 +25,6 @@ import { formatLocalTime, formatRelativeTime } from '../utils/time';
 import { toast } from 'react-toastify';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { gql } from '@apollo/client';
 import { CURRENT_TOKEN } from '../utils/constants';
 import { NATIVE_DECIMALS, groupThousands } from '../utils/amounts';
 import { deployFee } from '../utils/deployFee';
@@ -42,6 +41,7 @@ import {
   WATCH_DEPLOYMENT_INDEXED,
   WATCH_PENDING_DEPLOY,
 } from '../graphql/queries';
+import { GET_TRANSACTION_DETAILS } from '../graphql/transactions';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { usePendingDeploysStatus } from '../hooks/usePendingDeploysStatus';
 import PendingDeployDetails, { PendingDeployLeftBuffer } from '../components/PendingDeployDetails';
@@ -59,55 +59,6 @@ const deploymentFee = (deployment: Deployment) =>
     deployment.block?.token_decimals ?? NATIVE_DECIMALS
   );
 
-const GET_TRANSACTION_DETAILS = gql`
-  query GetTransactionDetails($deployId: String!) {
-    deployments(where: { deploy_id: { _eq: $deployId } }) {
-      deploy_id
-      deployer
-      deployer_address
-      term
-      timestamp
-      deployment_type
-      phlo_cost
-      phlo_price
-      phlo_limit
-      valid_after_block_number
-      status
-      block_number
-      block_hash
-      sig
-      sig_algorithm
-      errored
-      error_message
-      created_at
-      transfers {
-        id
-        from_address
-        to_address
-        amount_asi
-        amount_dust
-        status
-        created_at
-      }
-      block {
-        block_number
-        block_hash
-        token_decimals
-        parent_links {
-          parent_hash
-          parent_index
-        }
-        timestamp
-        proposer
-        deployment_count
-        state_hash
-        finalization_status
-        justifications
-        created_at
-      }
-    }
-  }
-`;
 
 const TransactionDetailPage: React.FC = () => {
   const { transactionId } = useParams<{ transactionId: string }>();

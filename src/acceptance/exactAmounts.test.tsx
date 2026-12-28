@@ -321,7 +321,7 @@ const historyBlock = (blockNumber: unknown) => ({ __typename: 'blocks', block_nu
 
 function mountHistory(range: () => Reply) {
   return mount('/validator-history', '/validator-history', <ValidatorHistoryPage />, (op, variables) => {
-    if (op === 'GetBlockRange') return range();
+    if (op === 'GetLatestHeight') return range();
     if (op === 'GetValidatorHistory') return json({ blocks: [historyBlock(variables.blockNumber)] });
     return undefined;
   });

@@ -5,7 +5,8 @@ import React, {
     useRef,
     useState,
 } from "react";
-import { gql, useApolloClient } from "@apollo/client";
+import { useApolloClient } from "@apollo/client";
+import { QUICK_SEARCH } from "../graphql/search";
 import { formatLocalTime, formatRelativeTime, toMillis } from "../utils/time";
 import {
     ChevronRight,
@@ -28,87 +29,6 @@ import { CURRENT_TOKEN } from "../utils/constants";
 import { useRecentSearches } from "../hooks/useRecentSearches";
 import { HEIGHT_ONLY_PATTERN, searchPattern } from "../utils/search";
 import "../styles/search.css";
-
-const QUICK_SEARCH = gql`
-    query QuickSearch($pattern: String!, $height: bigint!, $sig: String!) {
-        blocks(
-            where: {
-                _or: [
-                    { block_hash: { _ilike: $pattern } }
-                    { proposer: { _ilike: $pattern } }
-                    { block_number: { _eq: $height } }
-                ]
-            }
-            limit: 6
-            order_by: { block_number: desc }
-        ) {
-            block_number
-            block_hash
-            proposer
-            timestamp
-        }
-
-
-        transfers(
-            where: {
-                _or: [
-                    { deploy_id: { _ilike: $pattern } }
-                    { from_address: { _ilike: $pattern } }
-                    { to_address: { _ilike: $pattern } }
-                    { block_number: { _eq: $height } }
-                ]
-            }
-            limit: 6
-            order_by: { timestamp: desc }
-        ) {
-            id
-            deploy_id
-            block_number
-            timestamp
-            from_address
-            to_address
-            amount_asi
-            status
-        }
-
-        deployments(
-            where: {
-                _or: [
-                    { deploy_id: { _ilike: $pattern } }
-                    { deployer: { _ilike: $pattern } }
-                    { deployer_address: { _ilike: $pattern } }
-                    { block_number: { _eq: $height } }
-                ]
-            }
-            limit: 6
-            order_by: { timestamp: desc }
-        ) {
-            deploy_id
-            block_number
-            timestamp
-            deployer
-            deployer_address
-            errored
-        }
-
-        pending_deploys(where: { sig: { _eq: $sig } }, limit: 1) {
-            sig
-            deployer_address
-            timestamp
-            is_rejected
-            phlo_limit
-            phlo_price
-            expiration_timestamp
-            included_deployment {
-                deploy_id
-            }
-        }
-
-        height_blocks: blocks_aggregate(where: { block_number: { _eq: $height } }) {
-            aggregate { count }
-        }
-    }
-`;
 
 // The query asks for six rows per stream so the panel can show five and mark the
 // group as truncated.

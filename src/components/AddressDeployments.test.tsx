@@ -1,9 +1,10 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
 import { print } from 'graphql';
-import AddressDeployments, { GET_ADDRESS_DEPLOYMENTS } from './AddressDeployments';
+import AddressDeployments from './AddressDeployments';
+import { GET_ADDRESS_DEPLOYMENTS } from '../graphql/address';
 
 jest.mock('@apollo/client', () => ({
   ...jest.requireActual('@apollo/client'),

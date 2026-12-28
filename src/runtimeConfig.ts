@@ -38,14 +38,14 @@ const FIELDS: Record<keyof PublicConfig, Field> = {
   nodeUrl: { key: 'REACT_APP_RCHAIN_NODE_URL', schemes: ['http', 'https'], required: false, fallback: '' },
 };
 
-// Local development talks to a local indexer stack. A production bundle never
+// Local development talks to the InternalDev indexer. A production bundle never
 // falls back to these: a missing endpoint is a configuration error.
 const DEVELOPMENT_DEFAULTS: ConfigSource =
   process.env.NODE_ENV === 'production'
     ? {}
     : {
-        REACT_APP_GRAPHQL_URL: 'http://localhost:8080/v1/graphql',
-        REACT_APP_GRAPHQL_WS_URL: 'ws://localhost:8080/v1/graphql',
+        REACT_APP_GRAPHQL_URL: 'https://explorer.asi-chain.singularitynet.dev/v1/graphql',
+        REACT_APP_GRAPHQL_WS_URL: 'wss://explorer.asi-chain.singularitynet.dev/v1/graphql',
       };
 
 // The grammar of docker/write-runtime-config.sh, so that the container and the

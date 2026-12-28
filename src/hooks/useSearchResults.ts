@@ -1,6 +1,7 @@
 import { useApolloClient } from '@apollo/client';
 import { useEffect, useRef, useState } from 'react';
-import { loadSearchPage, SEARCH_INDEX, SearchCheckpoints, SearchFilters, SearchMatchStage, SearchOrder, SearchPage, searchMatchVariables, searchResults, SearchType, searchVariables } from '../utils/search';
+import { SEARCH_INDEX } from '../graphql/search';
+import { loadSearchPage, SearchCheckpoints, SearchFilters, SearchMatchStage, SearchOrder, SearchPage, searchMatchVariables, searchResults, SearchType, searchVariables } from '../utils/search';
 
 interface SearchState extends SearchPage {
   key: string;

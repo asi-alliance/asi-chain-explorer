@@ -5,8 +5,9 @@ Complete reference for the ASI Chain Explorer GraphQL API.
 ## Base URL
 
 ```
-HTTP Endpoint:  http://localhost:8080/v1/graphql
-Console:        http://localhost:8080/console
+HTTP Endpoint:  https://explorer.asi-chain.singularitynet.dev/v1/graphql
+WebSocket:      wss://explorer.asi-chain.singularitynet.dev/v1/graphql
+Local Hasura:   http://localhost:8080/v1/graphql
 ```
 
 ## Authentication
@@ -31,6 +32,26 @@ All other tables/views, including `validators` and `validator_bonds`, keep
 such an aggregate, the request fails with that error (Apollo
 `errorPolicy: "none"`, see `src/apolloDefaults.ts`). The `GraphQL Schema` CI
 check (`npm run validate:graphql`) rejects such a query before merge.
+
+## Live explorer operations
+
+Documents live under `src/graphql/`. The UI currently sends:
+
+| Area | Operations |
+| --- | --- |
+| Home and activity | `GetNetworkStats`, `GetRecentBlocks`, `GetLatestBlocks`, `SearchBlocksByHash`, `SearchBlocksByNumber`, `GetLatestTransfers`, `GetLatestDeployments` |
+| Height and block | `GetBlocksAtHeight`, `GetHeightCounts`, `GetHeightDeployments`, `GetBlockDetails`, `GetBlockSize`, `GetLatestHeight` |
+| Transactions | `GetTransactionCounts`, `GetPaginatedTransactions`, `SEARCH_TRANSACTIONS`, `SearchTransactionCounts`, `GetTransactionDetails` |
+| Search | `QuickSearch`, `SearchIndex`, `GetPendingDeploy` |
+| Address | `AddressHistoryBounds`, `AddressTransfers`, `GetAddressDeployments`, pending address watches |
+| Validators | `GetActiveValidators`, `GetRecentProposers`, `GetValidatorHistory`, `GetLatestHeight` |
+| Statistics | `GetStats`, `GetPeakTps` |
+| Pending | `GetPendingDeploysStatus`, `WatchPendingDeploysStatus`, pending list/detail watches, `WatchDeploymentIndexed` |
+| Export | `GetBlocksForCSV`, `GetDeploymentsCSV`, `GetTransfersCSV` |
+| Native transfers | `GetNativeTransferLifecycle` |
+
+`GetBlockSize` and `GetHeightCounts` stay optional on older indexer schemas.
+Amount fields travel as strings when Hasura stringifies numeric types.
 
 ## GraphQL Schema
 
@@ -1280,7 +1301,7 @@ Common error codes:
 import { ApolloClient, InMemoryCache, gql } from '@apollo/client';
 
 const client = new ApolloClient({
-  uri: 'http://localhost:8080/v1/graphql',
+  uri: 'https://explorer.asi-chain.singularitynet.dev/v1/graphql',
   cache: new InMemoryCache(),
 });
 
@@ -1326,8 +1347,7 @@ from gql import gql, Client
 from gql.transport.requests import RequestsHTTPTransport
 
 transport = RequestsHTTPTransport(
-    url='http://localhost:8080/v1/graphql',
-    headers={'x-hasura-admin-secret': 'your-secret'}
+    url='https://explorer.asi-chain.singularitynet.dev/v1/graphql',
 )
 
 client = Client(transport=transport, fetch_schema_from_transport=True)
@@ -1350,7 +1370,7 @@ print(result)
 
 ```bash
 curl -X POST \
-  http://localhost:8080/v1/graphql \
+  https://explorer.asi-chain.singularitynet.dev/v1/graphql \
   -H 'Content-Type: application/json' \
   -d '{
     "query": "query GetLatestBlocks($limit: Int!) { blocks(limit: $limit, order_by: { block_number: desc }) { block_number block_hash timestamp } }",
@@ -1363,7 +1383,7 @@ curl -X POST \
 ## Support
 
 For API issues or questions:
-- Check the GraphiQL console at http://localhost:8080/console
-- Review query logs in Hasura console
-- Verify database schema matches expected structure
+- Validate explorer documents with `npm run validate:graphql -- <endpoint>`
+- Verify the public role can read the fields the UI selects
 - Consult Hasura documentation for advanced features
+- Local Hasura, when used, listens on http://localhost:8080/v1/graphql

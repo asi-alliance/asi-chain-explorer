@@ -2,35 +2,13 @@ import { normalizedRaw, formatRaw, percentage, groupThousands } from "../utils/a
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
-import { gql } from '@apollo/client';
+import { GET_LATEST_HEIGHT } from '../graphql/queries';
+import { GET_VALIDATOR_HISTORY } from '../graphql/validators';
 import { formatLocalTime, formatRelativeTime } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
 import { blockHeight, heightInput } from '../utils/blockHeight';
 import { ValidatorBond } from '../types';
 import '../styles/validators.css';
-
-const GET_VALIDATOR_HISTORY = gql`
-  query GetValidatorHistory($blockNumber: bigint) {
-    blocks(where: { block_number: { _eq: $blockNumber } }, order_by: {block_hash: asc}) {
-      block_number
-      timestamp
-      block_hash
-      proposer
-      validator_bonds(order_by: [{stake: desc}, {validator_public_key: asc}]) {
-        id block_hash block_number stake token_decimals validator_public_key
-      }
-    }
-  }
-`;
-
-const GET_BLOCK_RANGE = gql`
-  query GetBlockRange {
-    blocks(order_by: { block_number: desc }, limit: 1) {
-      block_hash
-      block_number
-    }
-  }
-`;
 
 interface HistoryBlock {
   block_hash: string;
@@ -46,7 +24,7 @@ const ValidatorHistoryPage: React.FC = () => {
   
   const { data: rangeData, loading: rangeLoading, error: rangeError, refetch: refetchRange } = useQuery<{
     blocks: Array<{ block_hash: string; block_number: string | number }>;
-  }>(GET_BLOCK_RANGE);
+  }>(GET_LATEST_HEIGHT);
   // Heights stay exact decimal strings: Hasura returns bigint heights as strings.
   // A failed, empty or invalid latest-block response is never read as height 0.
   const latestRow = rangeData?.blocks?.[0];
