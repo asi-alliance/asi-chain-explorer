@@ -102,6 +102,16 @@ export const GET_LATEST_BLOCKS = gql`
   }
 `;
 
+export const GET_RECENT_BLOCKS = gql`
+  query GetRecentBlocks {
+    blocks(limit: 20, order_by: { block_number: desc }) {
+      block_hash
+      block_number
+      timestamp
+    }
+  }
+`;
+
 export const SEARCH_BLOCKS_BY_HASH = gql`
   ${BLOCK_FRAGMENT}
   query SearchBlocksByHash($search: String!, $limit: Int = 10, $offset: Int = 0, $where: blocks_bool_exp = {}) {
@@ -244,39 +254,6 @@ export const GET_HEIGHT_DEPLOYMENTS = gql`
   }
 `;
 
-export const SEARCH_BLOCKS = gql`
-  ${BLOCK_FRAGMENT}
-  query SearchBlocks($hashPrefix: String!) {
-    blocks(
-      where: { block_hash: { _like: $hashPrefix } }
-      limit: 10
-      order_by: { block_number: desc }
-    ) {
-      ...BlockFragment
-    }
-  }
-`;
-
-export const GET_ALL_TRANSFERS = gql`
-  ${TRANSFER_FRAGMENT}
-  query GetAllTransfers($limit: Int = 50, $offset: Int = 0) {
-    transfers(
-      limit: $limit
-      offset: $offset
-      order_by: { created_at: desc }
-    ) {
-      ...TransferFragment
-      deployment {
-        deploy_id
-        block_number
-        block_hash
-        timestamp
-        errored
-      }
-    }
-  }
-`;
-
 export const GET_LATEST_TRANSFERS = gql`
   query GetLatestTransfers($limit: Int = 5) {
     transfers(
@@ -307,24 +284,6 @@ export const GET_LATEST_DEPLOYMENTS = gql`
       transfers {
         id
       }
-    }
-  }
-`;
-
-export const GET_ADDRESS_TRANSFERS = gql`
-  ${TRANSFER_FRAGMENT}
-  query GetAddressTransfers($address: String!, $limit: Int = 20) {
-    transfers(
-      where: {
-        _or: [
-          { from_address: { _eq: $address } }
-          { to_address: { _eq: $address } }
-        ]
-      }
-      limit: $limit
-      order_by: { created_at: desc }
-    ) {
-      ...TransferFragment
     }
   }
 `;
@@ -373,58 +332,6 @@ export const GET_NETWORK_STATS = gql`
       validators_in_quarantine
       consensus_participation
       consensus_status
-      block_number
-      timestamp
-    }
-  }
-`;
-
-// Subscriptions
-export const SUBSCRIBE_TO_NEW_BLOCKS = gql`
-  ${BLOCK_FRAGMENT}
-  ${DEPLOYMENT_FRAGMENT}
-  subscription SubscribeToNewBlocks($limit: Int = 5) {
-    blocks(
-      limit: $limit
-      order_by: { block_number: desc }
-    ) {
-      ...BlockFragment
-      deployments {
-        ...DeploymentFragment
-      }
-    }
-  }
-`;
-
-export const SUBSCRIBE_TO_NEW_TRANSFERS = gql`
-  ${TRANSFER_FRAGMENT}
-  subscription SubscribeToNewTransfers($limit: Int = 10) {
-    transfers(
-      limit: $limit
-      order_by: { created_at: desc }
-    ) {
-      ...TransferFragment
-    }
-  }
-`;
-
-export const SUBSCRIBE_TO_NEW_DEPLOYMENTS = gql`
-  ${DEPLOYMENT_FRAGMENT}
-  subscription SubscribeToNewDeployments($limit: Int = 20) {
-    deployments(
-      limit: $limit
-      order_by: { created_at: desc }
-    ) {
-      ...DeploymentFragment
-    }
-  }
-`;
-
-// Indexer Status Query
-export const GET_INDEXER_STATUS = gql`
-  query GetIndexerStatus {
-    blocks(order_by: { block_number: desc }, limit: 1) {
-      block_hash
       block_number
       timestamp
     }

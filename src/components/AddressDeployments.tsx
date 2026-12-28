@@ -1,38 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { gql, useQuery } from '@apollo/client';
+import { useQuery } from '@apollo/client';
+import { GET_ADDRESS_DEPLOYMENTS } from '../graphql/address';
 import { AlertTriangle, ArrowUpRight, Inbox } from 'lucide-react';
 import { formatLocalTime, formatRelativeTime } from '../utils/time';
 import { getBlockPath } from '../utils/blockPath';
-
-export const GET_ADDRESS_DEPLOYMENTS = gql`
-  query GetAddressDeployments($address: String!, $limit: Int!, $offset: Int!) {
-    deployments(
-      where: {
-        deployer_address: { _eq: $address }
-        deployment_type: { _eq: "smart_contract" }
-      }
-      order_by: [{ timestamp: desc }, { deploy_id: desc }]
-      limit: $limit
-      offset: $offset
-    ) {
-      deploy_id
-      deployment_type
-      timestamp
-      block_number
-      errored
-      status
-    }
-    deployments_aggregate(
-      where: {
-        deployer_address: { _eq: $address }
-        deployment_type: { _eq: "smart_contract" }
-      }
-    ) {
-      aggregate { count }
-    }
-  }
-`;
 
 export interface AddressDeployment {
   deploy_id: string;

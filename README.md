@@ -131,7 +131,6 @@ asi-chain-explorer/
 │   │   ├── components/      # Reusable UI components
 │   │   ├── pages/           # Route-based page components
 │   │   ├── graphql/         # GraphQL queries and subscriptions
-│   │   ├── services/        # Business logic services
 │   │   ├── hooks/           # Custom React hooks
 │   │   ├── utils/           # Utility functions
 │   │   ├── types/           # TypeScript type definitions
@@ -201,26 +200,34 @@ Frontend will be available at http://localhost:3001
 
 ### Local Development Setup
 
-#### Explorer
+Default local development talks to the InternalDev indexer. A local node,
+indexer and Hasura stack is optional.
 
-1. Install dependencies (the same commands as the Docker build):
+1. Use Node.js 22 (`nvm use` reads `.nvmrc`).
+2. Install dependencies (the same commands as the Docker build):
 ```bash
 npm install --legacy-peer-deps
 npm install --legacy-peer-deps --no-save ajv@^8.12.0 ajv-keywords@^5.1.0
 ```
 
-2. Create a `.env` file:
+3. Create a `.env` file:
 ```bash
-REACT_APP_GRAPHQL_URL=http://localhost:8080/v1/graphql
-REACT_APP_GRAPHQL_WS_URL=ws://localhost:8080/v1/graphql
+cp .env.example .env
 ```
 
-3. Start the development server:
+The example points GraphQL at
+`https://explorer.asi-chain.singularitynet.dev/v1/graphql`, keeps the Docker
+path `/api/indexer`, and proxies that path through `src/setupProxy.js`.
+
+4. Start the development server:
 ```bash
 npm start
 ```
 
 Application will open at http://localhost:3000
+
+To use a local Hasura instead, set the commented localhost values in
+`.env.example` and run the indexer stack first.
 
 ## Configuration
 
@@ -256,9 +263,10 @@ separate image only when the fallback must change.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `REACT_APP_GRAPHQL_URL` | Hasura GraphQL HTTP endpoint: `http(s)://` URL or same-origin path. Required | `npm start` only: `http://localhost:8080/v1/graphql` |
-| `REACT_APP_GRAPHQL_WS_URL` | Hasura GraphQL WebSocket endpoint: `ws(s)://` URL or same-origin path. Required | `npm start` only: `ws://localhost:8080/v1/graphql` |
+| `REACT_APP_GRAPHQL_URL` | Hasura GraphQL HTTP endpoint: `http(s)://` URL or same-origin path. Required | `npm start` only: InternalDev GraphQL URL |
+| `REACT_APP_GRAPHQL_WS_URL` | Hasura GraphQL WebSocket endpoint: `ws(s)://` URL or same-origin path. Required | `npm start` only: InternalDev GraphQL WS URL |
 | `REACT_APP_INDEXER_API_URL` | Public base path for indexer status and address balances | `/api/indexer` |
+| `REACT_APP_INDEXER_PROXY_TARGET` | `npm start` proxy target for `/api/indexer`. A public explorer origin is rewritten to `/v1/indexer`. Port `9090` is treated as a local indexer. Not used by the production image | Empty: proxy stays off |
 | `REACT_APP_RCHAIN_NODE_URL` | Node HTTP API for the wallet balance lookup (not mounted in the current UI) | Same origin |
 | `INDEXER_STATUS_URL` | Server-side indexer `/status` URL for nginx (runtime, not in the bundle) | `http://host.docker.internal:9090/status` |
 | `INDEXER_ADDRESS_URL` | Server-side upstream prefix for address balances, ending in `/`; the wallet address is appended. Set it when status and address routes differ | `INDEXER_STATUS_URL` without `/status` + `/api/address/` |
@@ -270,10 +278,12 @@ separate image only when the fallback must change.
 
 For detailed technical documentation, see:
 
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** - Branch from `origin/dev`, pull requests target `dev`
+- **[STYLEGUIDE.md](STYLEGUIDE.md)** - Code layers, amounts, DAG identity, and tests
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** - System architecture, component interactions, database schema, and performance considerations
 - **[API_REFERENCE.md](API_REFERENCE.md)** - Complete GraphQL API reference with query examples and best practices
 - **[DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)** - Development setup, debugging, and optimization guidelines
-- **[ROADMAP.md](ROADMAP.md)** - Scope shipped in the current PR and remaining explorer work
+- **[ROADMAP.md](ROADMAP.md)** - Shipped explorer work and remaining items
 
 ## Support
 
@@ -287,8 +297,8 @@ For issues or questions:
 
 ### Core Environment Variables
 ```env
-REACT_APP_GRAPHQL_URL=http://localhost:8080/v1/graphql
-REACT_APP_GRAPHQL_WS_URL=ws://localhost:8080/v1/graphql
+REACT_APP_GRAPHQL_URL=https://explorer.asi-chain.singularitynet.dev/v1/graphql
+REACT_APP_GRAPHQL_WS_URL=wss://explorer.asi-chain.singularitynet.dev/v1/graphql
 REACT_APP_INDEXER_API_URL=/api/indexer
 INDEXER_STATUS_URL=http://host.docker.internal:9090/status
 ```
@@ -375,10 +385,10 @@ invisible until their deploy executes and the indexer stores the block.
 Set that server-side URL to the monitoring endpoint reachable from the explorer
 container. Compose supplies a host-gateway alias for the default host port 9090;
 on a shared Docker network it can instead be `http://asi-indexer:9090/status`.
-Keep `REACT_APP_INDEXER_API_URL=/api/indexer` for this same-origin proxy. For local
-development, use a reverse proxy for the same path, or set the build-time variable
-to a monitoring proxy that permits the development origin. The indexer itself
-does not enable browser CORS. The browser never needs an admin credential.
+Keep `REACT_APP_INDEXER_API_URL=/api/indexer` for Docker nginx and `npm start`.
+`src/setupProxy.js` forwards `/api/indexer` to `REACT_APP_INDEXER_PROXY_TARGET`
+and strips local cookies and authorization headers. The indexer itself does not
+enable browser CORS. The browser never needs an admin credential.
 Keep the indexer database timezone at UTC: its current monitoring response emits
 timestamps without a timezone suffix. Nginx resolves the monitoring upstream at
 startup; reload it if a named upstream's address changes.
@@ -386,8 +396,8 @@ When using a shared-network container name, start that upstream first so its nam
 resolves before nginx starts.
 
 ### Local Development
-- **Explorer UI**: `http://localhost:3001` (Docker Compose) or `http://localhost:3000` (`npm start`)
-- **GraphQL**: `http://localhost:8080/v1/graphql` (if running locally)
+- **Explorer UI**: `http://localhost:3000` (`npm start`) or `http://localhost:3001` (Docker Compose)
+- **GraphQL**: InternalDev `https://explorer.asi-chain.singularitynet.dev/v1/graphql`, or local Hasura `http://localhost:8080/v1/graphql`
 
 ## Available Pages
 
@@ -460,7 +470,7 @@ docker rmi asi-explorer:latest
    - Check port 3001 is available: `lsof -i :3001`
 
 2. **No data showing**
-   - Verify GraphQL endpoint: `curl -s http://localhost:8080/v1/graphql -H 'content-type: application/json' -d '{"query":"{ blocks(limit: 1) { block_number } }"}'`
+   - Verify GraphQL endpoint: `curl -s https://explorer.asi-chain.singularitynet.dev/v1/graphql -H 'content-type: application/json' -d '{"query":"{ blocks(limit: 1) { block_number } }"}'`
    - Check container logs: `docker logs asi-explorer`
 
 3. **Build failures**
@@ -477,8 +487,13 @@ ASI Alliance founding members: Fetch.ai, SingularityNET, and CUDOS
 
 ## Contributing
 
-Known issues and bugs are tracked in the [Issues](https://github.com/asi-alliance/asi-chain-explorer/issues) section.  
-If you encounter a problem that is not listed, please feel free to open a new issue and provide as much detail as possible.
+Create a branch from the latest `origin/dev` and open the pull request against
+`dev`. `main` is reserved for promotions from `dev`. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for branch names, required checks and product
+invariants. The code and layer rules are in [STYLEGUIDE.md](STYLEGUIDE.md).
+
+Known issues and bugs are tracked in the [Issues](https://github.com/asi-alliance/asi-chain-explorer/issues) section.
+If you encounter a problem that is not listed, please open a new issue.
 
 ## Browser Support
 
@@ -539,8 +554,8 @@ Docker builds accept the same build argument. Changing a display setting does no
 rescale tokens or upgrade a chain's denomination.
 
 Validation: `CI=true npm test -- --watchAll=false --runInBand`,
-`npx tsc --noEmit`, and `npm run build`. The suite currently has 463 tests
-in 40 suites.
+`npx tsc --noEmit`, `npm run lint`, and `npm run build`. The suite currently
+has 502 tests in 41 suites.
 The `Tests` workflow runs these checks on pull requests to `dev` and `main` and
 on pushes to `dev`. Its build runs with `CI=true`, so a lint warning fails the
 check. The Docker build does not set `CI`; run `CI=true npm run build` locally
@@ -560,7 +575,7 @@ older schema the validator skips only the documented unknown-field errors and
 reports them as skips. Pass `--require-optional-fields` to make a skip fail:
 
 ```bash
-npm run validate:graphql -- http://127.0.0.1:8080/v1/graphql --require-optional-fields
+npm run validate:graphql -- https://explorer.asi-chain.singularitynet.dev/v1/graphql --require-optional-fields
 ```
 
 The `GraphQL Schema` workflow runs on pull requests to `dev`, on pushes to

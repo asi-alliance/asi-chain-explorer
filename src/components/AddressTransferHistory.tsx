@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { gql, useQuery } from '@apollo/client';
+import { useQuery } from '@apollo/client';
+import { ADDRESS_HISTORY_BOUNDS, ADDRESS_TRANSFERS } from '../graphql/address';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, Database, Inbox,
@@ -11,21 +12,6 @@ import { CURRENT_TOKEN } from '../utils/constants';
 import { isUnverifiedStatus, transferStatusView, UNVERIFIED_TRANSFER_TITLE } from '../utils/transferStatus';
 
 const PAGE_SIZE = 20;
-
-const HISTORY_BOUNDS = gql`
-  query AddressHistoryBounds {
-    indexer_state(where: {key: {_eq: "last_indexed_block"}}, limit: 1) { value }
-    newest: transfers(order_by: {id: desc}, limit: 1) { id }
-  }
-`;
-
-const ADDRESS_TRANSFERS = gql`
-  query AddressTransfers($where: transfers_bool_exp!, $limit: Int!) {
-    transfers(where: $where, order_by: [{block_number: desc}, {id: desc}], limit: $limit) {
-      id deploy_id from_address to_address amount_asi block_number status
-    }
-  }
-`;
 
 export type Direction = 'all' | 'incoming' | 'outgoing';
 type Cursor = { block_number: string | number; id: string | number };
@@ -185,7 +171,7 @@ interface HistoryProps {
 
 export default function AddressTransferHistory({ address, balanceHeight, direction, onDirectionChange }: HistoryProps) {
   const bounds = useQuery<{ indexer_state: { value: string }[]; newest: { id: string | number }[] }>(
-    HISTORY_BOUNDS, { fetchPolicy: 'no-cache', context: { queryDeduplication: false } },
+    ADDRESS_HISTORY_BOUNDS, { fetchPolicy: 'no-cache', context: { queryDeduplication: false } },
   );
   const indexedHeight = blockHeight(bounds.data?.indexer_state[0]?.value);
   const maxId = blockHeight(bounds.data?.newest[0]?.id);

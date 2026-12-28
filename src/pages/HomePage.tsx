@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useQuery, gql } from "@apollo/client";
+import { useQuery } from "@apollo/client";
 import type { OperationVariables } from "@apollo/client";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowUpRight, RefreshCw } from "lucide-react";
 import {
     GET_NETWORK_STATS,
     GET_LATEST_BLOCKS,
+    GET_RECENT_BLOCKS,
     SEARCH_BLOCKS_BY_HASH,
     SEARCH_BLOCKS_BY_NUMBER,
 } from "../graphql/queries";
@@ -19,18 +20,6 @@ import { getBlockPath } from "../utils/blockPath";
 import { usePageActive } from "../hooks/usePageActive";
 import { heightInput } from "../utils/blockHeight";
 import { searchPattern } from "../utils/search";
-// import { useRealtimeBlocks } from '../services/websocketService';
-
-// Query to get recent blocks for calculating average block time
-const GET_RECENT_BLOCKS = gql`
-    query GetRecentBlocks {
-        blocks(limit: 20, order_by: { block_number: desc }) {
-            block_hash
-            block_number
-            timestamp
-        }
-    }
-`;
 
 function SummaryCard({
     title,

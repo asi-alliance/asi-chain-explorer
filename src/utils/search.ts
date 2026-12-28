@@ -1,4 +1,3 @@
-import { gql } from '@apollo/client';
 import { decimalText } from './amounts';
 import { getBlockPath } from './blockPath';
 import { heightInput } from './blockHeight';
@@ -41,22 +40,6 @@ export interface SearchResult {
   timestamp: number;
   data: SearchResultData;
 }
-
-export const SEARCH_INDEX = gql`
-  query SearchIndex($blocks: blocks_bool_exp!, $transfers: transfers_bool_exp!,
-    $deployments: deployments_bool_exp!, $limit: Int!, $offset: Int!, $order: order_by!) {
-    blocks(where: $blocks, limit: $limit, offset: $offset, order_by: [{timestamp: $order}, {block_hash: asc}]) {
-      block_hash block_number timestamp proposer
-    }
-    transfers(where: $transfers, limit: $limit, offset: $offset, order_by: [{timestamp: $order}, {id: asc}]) {
-      id deploy_id block_hash block_number timestamp from_address to_address
-      amount_dust amount_asi token_decimals status
-    }
-    deployments(where: $deployments, limit: $limit, offset: $offset, order_by: [{timestamp: $order}, {deploy_id: asc}]) {
-      deploy_id block_hash block_number timestamp deployer deployer_address errored deployment_type
-    }
-  }
-`;
 
 /** A numeric query is a height, not a text fragment; this cannot match an indexed hash, address or ID. */
 export const HEIGHT_ONLY_PATTERN = '%zzzzzzzzzzzz%';
