@@ -159,16 +159,37 @@ export const GET_LATEST_HEIGHT = gql`
   }
 `;
 
+const NEIGHBOUR_BLOCK_FRAGMENT = gql`
+  fragment NeighbourBlockFragment on blocks {
+    block_hash
+    block_number
+    proposer
+    timestamp
+    finalization_status
+  }
+`;
+
 export const GET_BLOCK_DETAILS = gql`
   ${BLOCK_FRAGMENT}
   ${DEPLOYMENT_FRAGMENT}
   ${TRANSFER_FRAGMENT}
+  ${NEIGHBOUR_BLOCK_FRAGMENT}
   query GetBlockDetails($blockHash: String!) {
     blocks(where: { block_hash: { _eq: $blockHash } }) {
       ...BlockFragment
+      parent_links {
+        parent_hash
+        parent_index
+        parent_block {
+          ...NeighbourBlockFragment
+        }
+      }
       child_links {
         block_hash
         parent_index
+        child_block {
+          ...NeighbourBlockFragment
+        }
       }
       deployments {
         ...DeploymentFragment

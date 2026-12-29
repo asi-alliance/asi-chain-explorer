@@ -1,8 +1,18 @@
 // GraphQL Types
+export interface NeighbourBlock {
+  block_hash: string;
+  block_number: string | number;
+  proposer?: string;
+  timestamp?: string | number;
+  finalization_status?: string;
+}
+
 export interface BlockParent {
   parent_hash: string;
   parent_index: number;
   block_hash?: string;
+  parent_block?: NeighbourBlock | null;
+  child_block?: NeighbourBlock | null;
 }
 
 export interface BondMapEntry {
