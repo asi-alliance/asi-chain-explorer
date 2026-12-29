@@ -6,13 +6,18 @@ import { GET_BLOCK_DETAILS, GET_BLOCKS_AT_HEIGHT, GET_HEIGHT_COUNTS, GET_HEIGHT_
 import { Block, Deployment } from '../types';
 import { formatRelativeTime } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
-import { getParentHashes } from '../utils/blockParent';
 import { heightInput } from '../utils/blockHeight';
-import { decimalText, formatRaw, groupThousands } from '../utils/amounts';
+import { decimalText, groupThousands } from '../utils/amounts';
 import { getBlockPath } from '../utils/blockPath';
 import CopyButton from '../components/CopyButton';
 import ShareLinkButton from '../components/ShareLinkButton';
 import WalletAddressLink from '../components/WalletAddressLink';
+import BlockCrumbs from '../components/block/BlockCrumbs';
+import BlockHeader from '../components/block/BlockHeader';
+import HeightNav from '../components/block/HeightNav';
+import DagNeighbourhood from '../components/block/DagNeighbourhood';
+import BlockDeployPanel from '../components/block/BlockDeployPanel';
+import BlockSidePanels from '../components/block/BlockSidePanels';
 import '../styles/height.css';
 
 function HeightSkeleton() {
@@ -42,15 +47,6 @@ function HeightSkeleton() {
     </div>
   );
 }
-
-const DEPLOYMENT_TYPE_LABELS: Record<string, string> = {
-  asi_transfer: 'ASI Transfer',
-  validator_operation: 'Validator Operation',
-  registry_lookup: 'Registry Lookup',
-  smart_contract: 'Contract Call',
-  genesis_mint: 'Genesis Mint',
-  genesis_bond: 'Genesis Bond',
-};
 
 const BlockDetailPage: React.FC = () => {
   const { blockHash, blockNumber, height } = useParams<{
@@ -144,6 +140,14 @@ const BlockDetailPage: React.FC = () => {
     errorPolicy: 'ignore',
     fetchPolicy: 'cache-first',
   });
+  const hashSiblingsResult = useQuery<{ blocks: Block[] }>(GET_BLOCKS_AT_HEIGHT, {
+    variables: {
+      filter: { block_number: { _eq: String(hashBlockNumber ?? '') } },
+      limit: 20,
+      offset: 0,
+    },
+    skip: !blockHash || hashBlockNumber === undefined,
+  });
 
   if (loading && !data) {
     return <HeightSkeleton />;
@@ -214,55 +218,6 @@ const BlockDetailPage: React.FC = () => {
     return `${address.slice(0, 20)}...${address.slice(-20)}`;
   };
 
-  // Validator keys are 130 characters; a compact label keeps the summary card
-  // inside its border. The full key stays in the title and aria-label.
-  const shortenKey = (key: string) => {
-    if (!key || key.length <= 20) return key;
-    return `${key.slice(0, 8)}…${key.slice(-8)}`;
-  };
-
-  const formatBlockSize = (value: string | number | null | undefined) => {
-    const size = Number(value);
-    if (!Number.isFinite(size) || size < 0) return 'N/A';
-    if (size < 1000) return `${size} B`;
-    if (size < 1_000_000) return `${(size / 1000).toFixed(2)} KB`;
-    return `${(size / 1_000_000).toFixed(2)} MB`;
-  };
-
-  const getTransactionType = (deploy: Deployment) => {
-    if (deploy.deployment_type) {
-      return DEPLOYMENT_TYPE_LABELS[deploy.deployment_type] || deploy.deployment_type;
-    }
-    
-    if (deploy.term) {
-      if (deploy.term.includes('ASIVault') && deploy.term.includes('transfer')) {
-        return 'ASI Transfer';
-      } else if (deploy.term.includes('validator') || deploy.term.includes('bond')) {
-        return 'Validator Operation';
-      } else if (deploy.term.includes('ch_')) {
-        return 'Channel Operation';
-      }
-    }
-    
-    return 'Contract Deployment';
-  };
-
-  // Try to extract transfer details from Rholang term
-  const extractTransferDetails = (term: string) => {
-    const cleanTerm = term.replace(/\\n/g, ' ');
-    const matchPattern = /match\s*\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*(\d+)n?\s*\)/;
-    const match = cleanTerm.match(matchPattern);
-    
-    if (match) {
-      return {
-        from: match[1],
-        to: match[2],
-        amount: formatRaw(match[3], block?.token_decimals)
-      };
-    }
-    return null;
-  };
-
   const finalizationLabel = (status?: string | null) =>
     status ? status.replace(/_/g, ' ') : 'Unknown';
   const finalizationClass = (status?: string | null) =>
@@ -280,21 +235,7 @@ const BlockDetailPage: React.FC = () => {
   const filteredSiblings = matchingBlocks;
 
   const heightNav = (
-    <div className="height-nav">
-      {previousHeight === null ? (
-        <span className="height-nav__disabled">← Previous height</span>
-      ) : (
-        <Link className="btn btn-secondary" to={`/height/${previousHeight}`}>← Height #{previousHeight}</Link>
-      )}
-      {latestHeight !== null && (
-        <Link className="height-nav__latest" to={`/height/${latestHeight}`}>Latest #{latestHeight}</Link>
-      )}
-      {nextHeight === null ? (
-        <span className="height-nav__disabled">Next height →</span>
-      ) : (
-        <Link className="btn btn-secondary" to={`/height/${nextHeight}`}>Height #{nextHeight} →</Link>
-      )}
-    </div>
+    <HeightNav previousHeight={previousHeight} nextHeight={nextHeight} latestHeight={latestHeight} />
   );
 
   if (showHeightOverview) {
@@ -596,64 +537,24 @@ const BlockDetailPage: React.FC = () => {
     );
   }
 
+  const hashSiblings = hashSiblingsResult.data?.blocks?.length
+    ? hashSiblingsResult.data.blocks
+    : [block];
+
   return (
     <>
       {staleNotice}
-      {/* Navigation */}
       <nav className="page-actions">
-        <Link to="/" className="btn btn-secondary">← Back to home</Link>
         <ShareLinkButton label="Copy link" text="Copy link" />
       </nav>
+      <BlockCrumbs height={block.block_number} blockHash={block.block_hash} />
+      <BlockHeader
+        blockHash={block.block_hash}
+        height={block.block_number}
+        status={block.finalization_status}
+        siblingCount={siblingCount}
+      />
       {heightNav}
-
-      {/* Block Summary Cards */}
-      <div className="summary-grid mb-3">
-        <div className="asi-card glass">
-          <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Height</p>
-          <div className="detail-copy-row">
-            <h3 className="text-success" style={{ margin: 0 }}>
-              <Link to={getBlockPath(null, block.block_number)}>
-                {block.block_number.toLocaleString()}
-              </Link>
-            </h3>
-            <CopyButton dataToCopy={String(block.block_number)} label="Copy height" iconSize={13} />
-          </div>
-        </div>
-        <div className="asi-card glass block-proposer-card">
-          <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Proposer</p>
-          <h3>
-            <Link
-              className="mono block-proposer-link"
-              to="/validators"
-              title={block.proposer}
-              aria-label={`View validators for proposer ${block.proposer}`}
-            >
-              {shortenKey(block.proposer)}
-            </Link>
-          </h3>
-        </div>
-        <div className="asi-card glass">
-          <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Time</p>
-          <h3 style={{ margin: 0 }}>
-            {formatTimestamp(block.timestamp)}
-          </h3>
-        </div>
-        <div className="asi-card glass">
-          <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Status</p>
-          <h3
-            className={block.finalization_status === 'finalized' || !block.finalization_status ? 'text-success' : 'text-warning'}
-            style={{ margin: 0 }}
-          >
-            {block.finalization_status ? `✓ ${finalizationLabel(block.finalization_status)}` : '✓ Confirmed'}
-          </h3>
-        </div>
-      </div>
-
-      {blockHash && (
-        <p className="text-muted" style={{ margin: '-0.5rem 0 1.5rem' }}>
-          <Link to={getBlockPath(null, block.block_number)}>View all blocks at height #{block.block_number}</Link>
-        </p>
-      )}
 
       {blockHash && deploymentCount === 0 && heightTotal > 1 && (
         <div className="data-state data-state--warning" role="status">
@@ -666,457 +567,17 @@ const BlockDetailPage: React.FC = () => {
         </div>
       )}
 
-      {/* Block Details */}
-      <section className="asi-card">
-        <h2 style={{ marginBottom: '1.5rem' }}>Block Details</h2>
-        <dl style={{ 
-          display: 'grid', 
-          gridTemplateColumns: 'max-content 1fr', 
-          gap: 'var(--spacing-sm) var(--spacing-lg)',
-          margin: 0 
-        }}>
-          <dt>Block Hash</dt>
-          <dd className="mono detail-copy-row">
-            <span className="detail-hash">{block.block_hash}</span>
-            <CopyButton dataToCopy={block.block_hash} label="Copy block hash" iconSize={13} />
-          </dd>
-          
-          <dt>Parent Hash{getParentHashes(block).length > 1 ? 'es' : ''}</dt>
-          <dd className="mono">
-            {getParentHashes(block).length > 0
-              ? getParentHashes(block).map((ph, i) => (
-                  <React.Fragment key={ph}>
-                    {i > 0 && <span style={{ display: 'block', height: '0.25rem' }} />}
-                    <Link to={getBlockPath(ph)}>{ph}</Link>
-                  </React.Fragment>
-                ))
-              : 'N/A (genesis)'}
-          </dd>
+      <DagNeighbourhood block={block} />
 
-          <dt>Child Hash{(block.child_links?.length || 0) > 1 ? 'es' : ''}</dt>
-          <dd className="mono">
-            {(block.child_links?.length || 0) > 0
-              ? block.child_links?.map((child, index) => (
-                  <React.Fragment key={child.block_hash}>
-                    {index > 0 && <span style={{ display: 'block', height: '0.25rem' }} />}
-                    <Link to={getBlockPath(child.block_hash)}>{child.block_hash}</Link>
-                  </React.Fragment>
-                ))
-              : 'None indexed'}
-          </dd>
-          
-          <dt>State Hash</dt>
-          <dd className="mono">{block.state_hash || 'N/A'}</dd>
-          
-          <dt>State Root Hash</dt>
-          <dd className="mono">{block.state_root_hash || 'N/A'}</dd>
-          
-          <dt>Pre-State Hash</dt>
-          <dd className="mono">{block.pre_state_hash || 'N/A'}</dd>
-          
-          <dt>Proposer</dt>
-          <dd className="mono detail-copy-row">
-            <span style={{ fontSize: '11px' }} title={block.proposer}>{shortenKey(block.proposer)}</span>
-            <CopyButton dataToCopy={block.proposer} label="Copy proposer" iconSize={13} />
-          </dd>
-          
-          <dt>Timestamp</dt>
-          <dd>
-            {formatDate(block.timestamp)} 
-            <span className="text-muted"> ({formatTimestamp(block.timestamp)})</span>
-          </dd>
-          
-          <dt>Finalization Status</dt>
-          <dd>
-            <span className={block.finalization_status === 'finalized' || !block.finalization_status ? 'text-success' : 'text-warning'}>
-              {finalizationLabel(block.finalization_status || 'finalized')}
-            </span>
-          </dd>
-          
-          <dt>Version</dt>
-          <dd>{block.version || 'N/A'}</dd>
-          
-          <dt>Sequence Number</dt>
-          <dd>{block.seq_num ?? 'N/A'}</dd>
-          
-          <dt>Shard ID</dt>
-          <dd className="mono">{block.shard_id || 'N/A'}</dd>
-          
-          <dt>Fault Tolerance</dt>
-          <dd>{block.fault_tolerance !== undefined ? block.fault_tolerance : 'N/A'}</dd>
-
-          <dt>Block Size</dt>
-          <dd>{formatBlockSize(blockSize)}</dd>
-          
-          <dt>Deployment Count</dt>
-          <dd>{deploymentCount}</dd>
-        </dl>
-      </section>
-
-      {/* Advanced Block Information */}
-      {(block.sig || block.extra_bytes) && (
-        <section className="asi-card mt-3">
-          <h2>Advanced Information</h2>
-          <dl style={{ 
-            display: 'grid', 
-            gridTemplateColumns: 'max-content 1fr', 
-            gap: 'var(--spacing-sm) var(--spacing-lg)',
-            margin: 0 
-          }}>
-            {block.sig && (
-              <>
-                <dt>Block Signature</dt>
-                <dd>
-                  <details>
-                    <summary style={{ cursor: 'pointer', color: 'var(--asi-pulse-blue)' }}>
-                      View Signature
-                    </summary>
-                    <pre style={{ 
-                      marginTop: '0.5rem',
-                      padding: '1rem',
-                      background: 'var(--deep-space)',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      wordBreak: 'break-all'
-                    }}>
-                      {block.sig}
-                    </pre>
-                  </details>
-                </dd>
-                
-                <dt>Signature Algorithm</dt>
-                <dd>{block.sig_algorithm || 'secp256k1'}</dd>
-              </>
-            )}
-            
-            {block.extra_bytes && (
-              <>
-                <dt>Extra Data</dt>
-                <dd>
-                  <details>
-                    <summary style={{ cursor: 'pointer', color: 'var(--asi-pulse-blue)' }}>
-                      View Extra Bytes
-                    </summary>
-                    <pre style={{ 
-                      marginTop: '0.5rem',
-                      padding: '1rem',
-                      background: 'var(--deep-space)',
-                      borderRadius: '6px',
-                      fontSize: '12px'
-                    }}>
-                      {block.extra_bytes}
-                    </pre>
-                  </details>
-                </dd>
-              </>
-            )}
-          </dl>
-        </section>
-      )}
-
-      {/* Bonds Map */}
-      {block.bonds_map && block.bonds_map.length > 0 && (
-        <section className="asi-card mt-3">
-          <h2>Validator Bonds Map</h2>
-          <p className="text-muted mb-2">
-            Current bond stakes for {block.bonds_map.length} validators
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Validator</th>
-                <th>Stake</th>
-              </tr>
-            </thead>
-            <tbody>
-              {block.bonds_map.map((bond, index) => (
-                <tr key={index}>
-                  <td className="mono" style={{ fontSize: '11px' }}>
-                    {bond.validator}
-                  </td>
-                  <td>{formatRaw(bond.stake, block.token_decimals)} {CURRENT_TOKEN}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      {/* Justifications */}
-      {block.justifications && block.justifications.length > 0 && (
-        <section className="asi-card mt-3">
-          <h2>Block Justifications</h2>
-          <p className="text-muted mb-2">
-            {block.justifications.length} justifications from validators
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Validator</th>
-                <th>Latest Block Hash</th>
-              </tr>
-            </thead>
-            <tbody>
-              {block.justifications.map((just, index) => (
-                <tr key={index}>
-                  <td className="mono" style={{ fontSize: '11px' }}>
-                    {just.validator ? `${just.validator.slice(0, 20)}...${just.validator.slice(-20)}` : 'N/A'}
-                  </td>
-                  <td className="mono" style={{ fontSize: '11px' }}>
-                    {just.latestBlockHash ? `${just.latestBlockHash.slice(0, 20)}...${just.latestBlockHash.slice(-20)}` : 'N/A'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-
-      {/* Deployments */}
-      {block.deployments && block.deployments.length > 0 && (
-        <section className="asi-card mt-3">
-          <h2>Transactions / Deployments</h2>
-          <p className="text-muted mb-2">
-            {deploymentCount} deployments in this block
-          </p>
-          
-          <div>
-            {block.deployments.map((deploy, index) => {
-              const transactionType = getTransactionType(deploy);
-              const isTransfer = transactionType === 'ASI Transfer';
-              const transferDetails = isTransfer && deploy.term ? extractTransferDetails(deploy.term) : null;
-              
-              return (
-                <div key={deploy.deploy_id} className="deployment-item" style={{ marginBottom: '1.5rem' }}>
-                  <div style={{ 
-                    padding: '1rem', 
-                    background: 'var(--charcoal-500)', 
-                    borderRadius: '8px', 
-                    border: isTransfer ? '1px solid var(--asi-lime)' : '1px solid var(--border-color)'
-                  }}>
-                    <div style={{ 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
-                      alignItems: 'start', 
-                      marginBottom: '0.75rem' 
-                    }}>
-                      <h4 style={{ margin: 0, color: 'var(--asi-lime)', fontSize: '1.1rem' }}>
-                        {transactionType}
-                      </h4>
-                      <span className={deploy.errored ? 'text-error' : 'text-success'} 
-                            style={{ fontSize: '14px' }}>
-                        {deploy.errored ? '✗ Failed' : '✓ Success'}
-                      </span>
-                    </div>
-                    
-                    <dl style={{ 
-                      margin: 0, 
-                      display: 'grid', 
-                      gridTemplateColumns: '120px 1fr', 
-                      gap: '0.5rem', 
-                      alignItems: 'start' 
-                    }}>
-                      {transferDetails && (
-                        <>
-                          <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                            From
-                          </dt>
-                          <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                            <WalletAddressLink address={transferDetails.from} short />
-                          </dd>
-                          
-                          <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                            To
-                          </dt>
-                          <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                            <WalletAddressLink address={transferDetails.to} short />
-                          </dd>
-                          
-                          <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                            Amount
-                          </dt>
-                          <dd style={{ 
-                            fontSize: '14px', 
-                            margin: 0, 
-                            color: 'var(--asi-lime)', 
-                            fontWeight: 600 
-                          }}>
-                            {transferDetails.amount} {CURRENT_TOKEN}
-                          </dd>
-                        </>
-                      )}
-                      
-                      <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                        Deploy ID
-                      </dt>
-                      <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                        <Link
-                          className="height-link"
-                          to={`/transaction/${encodeURIComponent(deploy.deploy_id)}`}
-                        >
-                          {deploy.deploy_id}
-                        </Link>
-                      </dd>
-                      
-                      <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                        Deployer
-                      </dt>
-                      <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }} title={deploy.deployer}>
-                        {deploy.deployer_address
-                          ? <WalletAddressLink address={deploy.deployer_address} short />
-                          : deploy.deployer}
-                      </dd>
-                      
-                      <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                        Phlo Cost
-                      </dt>
-                      <dd style={{ fontSize: '13px', margin: 0 }}>
-                        {deploy.phlo_cost?.toLocaleString() || '0'}
-                        {deploy.phlo_limit && deploy.phlo_price && (
-                          <span className="text-muted" style={{ fontSize: '12px' }}>
-                            {' '}(limit: {deploy.phlo_limit.toLocaleString()}, price: {deploy.phlo_price})
-                          </span>
-                        )}
-                      </dd>
-                      
-                      {deploy.valid_after_block_number != null && (
-                        <>
-                          <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                            Valid After Block
-                          </dt>
-                          <dd style={{ fontSize: '13px', margin: 0 }}>
-                            {deploy.valid_after_block_number}
-                          </dd>
-                        </>
-                      )}
-                      
-                      {deploy.status && (
-                        <>
-                          <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                            Status
-                          </dt>
-                          <dd style={{ fontSize: '13px', margin: 0 }}>
-                            {deploy.status}
-                          </dd>
-                        </>
-                      )}
-                      
-                      {deploy.errored && deploy.error_message && (
-                        <>
-                          <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                            Error
-                          </dt>
-                          <dd className="text-error" style={{ fontSize: '13px', margin: 0 }}>
-                            {deploy.error_message}
-                          </dd>
-                        </>
-                      )}
-
-                      {/* Show transfers from the transfers table if available */}
-                      {deploy.transfers && deploy.transfers.length > 0 && (
-                        <>
-                          <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
-                            Transfers
-                          </dt>
-                          <dd style={{ fontSize: '13px', margin: 0 }}>
-                            {deploy.transfers.map((transfer) => (
-                              <div key={transfer.id} style={{ marginBottom: '0.35rem' }}>
-                                <WalletAddressLink address={transfer.from_address} short />
-                                <span aria-hidden="true"> → </span>
-                                <WalletAddressLink address={transfer.to_address} short />
-                                <Link
-                                  className="height-link"
-                                  to={`/transaction/${encodeURIComponent(deploy.deploy_id)}?tab=transfers`}
-                                  title="Open the transfer transaction"
-                                >
-                                  {' '}tx
-                                </Link>
-                                <span className="text-muted">
-                                  {' '}
-                                  {groupThousands(formatRaw(transfer.amount_dust, transfer.token_decimals))} {CURRENT_TOKEN}
-                                </span>
-                              </div>
-                            ))}
-                          </dd>
-                        </>
-                      )}
-                    </dl>
-                    
-                    {/* Deployment Signature */}
-                    {deploy.sig && (
-                      <details style={{ marginTop: '0.75rem' }}>
-                        <summary style={{ 
-                          cursor: 'pointer', 
-                          color: 'var(--asi-pulse-blue)', 
-                          fontSize: '14px', 
-                          padding: '0.5rem 0' 
-                        }}>
-                          View Deployment Signature
-                        </summary>
-                        <div style={{ 
-                          margin: '0.5rem 0 0 0', 
-                          padding: '1rem', 
-                          background: 'var(--deep-space)', 
-                          borderRadius: '6px', 
-                          fontSize: '12px', 
-                          border: '1px solid var(--border-color)' 
-                        }}>
-                          <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: '100px 1fr', gap: '0.5rem' }}>
-                            <dt style={{ color: 'var(--text-tertiary)' }}>Signature:</dt>
-                            <dd className="mono" style={{ margin: 0, wordBreak: 'break-all' }}>{deploy.sig}</dd>
-                            
-                            <dt style={{ color: 'var(--text-tertiary)' }}>Algorithm:</dt>
-                            <dd style={{ margin: 0 }}>{deploy.sig_algorithm || 'secp256k1'}</dd>
-                          </dl>
-                        </div>
-                      </details>
-                    )}
-                    
-                    {deploy.term && (
-                      <details style={{ marginTop: '0.75rem' }}>
-                        <summary style={{ 
-                          cursor: 'pointer', 
-                          color: 'var(--asi-pulse-blue)', 
-                          fontSize: '14px', 
-                          padding: '0.5rem 0' 
-                        }}>
-                          View Rholang Code
-                        </summary>
-                        <pre style={{ 
-                          margin: '0.5rem 0 0 0', 
-                          padding: '1rem', 
-                          background: 'var(--deep-space)', 
-                          borderRadius: '6px', 
-                          fontSize: '13px', 
-                          lineHeight: '1.6', 
-                          border: '1px solid var(--border-color)', 
-                          maxHeight: '500px', 
-                          overflow: 'auto' 
-                        }}>
-                          <code style={{ 
-                            color: 'var(--asi-lime)', 
-                            fontFamily: "'Fira Mono', 'SF Mono', Monaco, monospace", 
-                            display: 'block',
-                            whiteSpace: 'pre-wrap',
-                            wordBreak: 'break-word'
-                          }}>
-                            {deploy.term
-                              .replace(/\\"/g, '"')
-                              .replace(/\\\\/g, '\\')
-                              .replace(/\\n/g, '\n')
-                              .replace(/\\t/g, '  ')}
-                          </code>
-                        </pre>
-                      </details>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <div className="block-page-layout">
+        <BlockDeployPanel block={block} />
+        <BlockSidePanels
+          block={block}
+          blockSize={blockSize}
+          siblings={hashSiblings}
+          siblingTotal={siblingCount}
+        />
+      </div>
     </>
   );
 };

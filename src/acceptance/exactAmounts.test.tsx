@@ -218,6 +218,7 @@ function bondStakes(): string[] {
 test('genesis block bonds use the recorded 18 decimals exactly', async () => {
   mount(`/block/hash/${'a'.repeat(64)}`, '/block/hash/:blockHash', <BlockDetailPage />,
     op => (op === 'GetBlockDetails' ? json({ blocks: [block()] }) : undefined));
+  fireEvent.click(await screen.findByRole('tab', { name: /Bonds map/ }));
   await screen.findByRole('heading', { name: 'Validator Bonds Map' });
   expect(bondStakes()).toEqual([
     '1.000000000000000001 ASI',
@@ -230,6 +231,7 @@ test('a historical 8-decimal block keeps its recorded precision', async () => {
   mount(`/block/hash/${'a'.repeat(64)}`, '/block/hash/:blockHash', <BlockDetailPage />, op => (op === 'GetBlockDetails'
     ? json({ blocks: [block({ block_number: '12', token_decimals: 8, bonds_map: [{ validator: 'v', stake: '100000000' }] })] })
     : undefined));
+  fireEvent.click(await screen.findByRole('tab', { name: /Bonds map/ }));
   await screen.findByRole('heading', { name: 'Validator Bonds Map' });
   expect(bondStakes()).toEqual(['1 ASI']);
 });

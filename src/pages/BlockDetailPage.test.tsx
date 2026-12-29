@@ -135,6 +135,9 @@ function renderBlockWithDeployments(deployments: DeploymentFixture[], heightTota
           },
         });
       }
+      if (operation.operationName === 'GetBlocksAtHeight') {
+        return Observable.of({ data: { blocks: [block] } });
+      }
       expect(operation.operationName).toBe('GetBlockDetails');
       return Observable.of({ data: { blocks: [block] } });
     }),
@@ -310,22 +313,20 @@ test('shows a retryable error when block details fail to load', async () => {
   expect(screen.getByRole('link', { name: /Back to home/ })).toHaveAttribute('href', '/');
 });
 
-test('keeps block metadata off deployment cards and renders block sequence zero', async () => {
+test('keeps block metadata off deployment rows and renders block sequence zero', async () => {
   renderBlockWithDeployments([
     deployment({ deploy_id: 'a'.repeat(130), deployment_type: 'Indexed deployment', seq_num: 7, shard_id: 'root' }),
   ]);
 
-  expect(await screen.findByRole('heading', { name: 'Block Details' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'DAG neighbourhood' })).toBeInTheDocument();
   expect(screen.getByText('Sequence Number').nextElementSibling).toHaveTextContent('0');
   expect(screen.getByText('Shard ID').nextElementSibling).toHaveTextContent('root');
   expect(screen.getByText('Block Size').nextElementSibling).toHaveTextContent('2.05 KB');
 
-  const card = screen
-    .getByRole('heading', { name: 'Indexed deployment', level: 4 })
-    .closest('.deployment-item') as HTMLElement;
-  expect(within(card).queryByText('Sequence')).not.toBeInTheDocument();
-  expect(within(card).queryByText('Shard ID')).not.toBeInTheDocument();
-  expect(within(card).getByRole('link', { name: 'a'.repeat(130) })).toHaveAttribute(
+  const row = screen.getByRole('link', { name: 'a'.repeat(130) }).closest('tr') as HTMLElement;
+  expect(within(row).queryByText('Sequence')).not.toBeInTheDocument();
+  expect(within(row).queryByText('Shard ID')).not.toBeInTheDocument();
+  expect(within(row).getByRole('link', { name: 'a'.repeat(130) })).toHaveAttribute(
     'href',
     `/transaction/${'a'.repeat(130)}`
   );
@@ -337,13 +338,13 @@ test('renders Valid After Block only when the indexer has a value, including zer
     deployment({ deploy_id: 'b'.repeat(130), valid_after_block_number: 0 }),
   ]);
 
-  expect(await screen.findByRole('heading', { name: 'Block Details' })).toBeInTheDocument();
-  const cards = screen
-    .getAllByRole('heading', { name: 'Contract Deployment', level: 4 })
-    .map(heading => heading.closest('.deployment-item') as HTMLElement);
+  expect(await screen.findByRole('heading', { name: 'DAG neighbourhood' })).toBeInTheDocument();
+  const rows = screen.getAllByRole('link', { name: /^(a|b){130}$/ }).map(
+    (link) => link.closest('tr') as HTMLElement,
+  );
 
-  expect(within(cards[0]).queryByText('Valid After Block')).not.toBeInTheDocument();
-  expect(within(cards[1]).getByText('Valid After Block').nextElementSibling).toHaveTextContent('0');
+  expect(within(rows[0]).queryByText(/Valid After Block/)).not.toBeInTheDocument();
+  expect(within(rows[1]).getByText('Valid After Block 0')).toBeInTheDocument();
 });
 
 test('lists transactions recorded in any sibling at the height', async () => {
@@ -409,7 +410,7 @@ test('lists transactions recorded in any sibling at the height', async () => {
 test('explains that a block with no deployments is one of several siblings', async () => {
   renderBlockWithDeployments([], 3);
 
-  expect(await screen.findByRole('heading', { name: 'Block Details' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'DAG neighbourhood' })).toBeInTheDocument();
   const notice = screen.getByRole('status');
   expect(notice).toHaveTextContent('one of 3 sibling blocks at height #72418');
   expect(within(notice).getByRole('link', { name: 'View all blocks at this height' })).toHaveAttribute(
@@ -519,8 +520,8 @@ test('keeps the height copy on the summary card without repeating the row', asyn
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
   renderBlockWithDeployments([]);
 
-  const details = (await screen.findByRole('heading', { name: 'Block Details' })).closest('section') as HTMLElement;
-  expect(within(details).queryByText('Height')).not.toBeInTheDocument();
+  const attributes = (await screen.findByRole('heading', { name: 'Attributes' })).closest('section') as HTMLElement;
+  expect(within(attributes).getByText('Height')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Copy height' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(String(blocks[0].block_number)));
