@@ -1,4 +1,5 @@
 import { Block, BlockParent, NeighbourBlock } from '../types';
+import { blockHeight } from './blockHeight';
 import { getParentHashes } from './blockParent';
 
 export const DAG_VISIBLE_LIMIT = 3;
@@ -7,7 +8,7 @@ export interface DagNeighbour {
   hash: string;
   height: string | null;
   parentIndex: number;
-  isMainLink: boolean;
+  isPrimaryLink: boolean;
   proposer?: string;
   timestamp?: string | number;
   finalizationStatus?: string;
@@ -33,11 +34,22 @@ function neighbourFromLink(
     hash,
     height: heightText(neighbour?.block_number),
     parentIndex,
-    isMainLink: parentIndex === 0,
+    isPrimaryLink: parentIndex === 0,
     proposer: neighbour?.proposer,
     timestamp: neighbour?.timestamp,
     finalizationStatus: neighbour?.finalization_status,
   };
+}
+
+function compareChildNeighbours(left: BlockParent, right: BlockParent): number {
+  const leftHeight = blockHeight(left.child_block?.block_number);
+  const rightHeight = blockHeight(right.child_block?.block_number);
+  if (leftHeight !== null && rightHeight !== null && leftHeight !== rightHeight) {
+    return leftHeight < rightHeight ? -1 : 1;
+  }
+  if (leftHeight === null && rightHeight !== null) return 1;
+  if (rightHeight === null && leftHeight !== null) return -1;
+  return (left.block_hash || '').localeCompare(right.block_hash || '');
 }
 
 export function listParentNeighbours(block?: Block | null): DagNeighbour[] {
@@ -55,7 +67,7 @@ export function listParentNeighbours(block?: Block | null): DagNeighbour[] {
 export function listChildNeighbours(block?: Block | null): DagNeighbour[] {
   if (!block?.child_links?.length) return [];
   return [...block.child_links]
-    .sort((a, b) => (a.parent_index ?? 0) - (b.parent_index ?? 0))
+    .sort(compareChildNeighbours)
     .map((link) =>
       neighbourFromLink(link.block_hash || '', link.parent_index ?? 0, link.child_block),
     )
@@ -75,4 +87,9 @@ export function collapseNeighbours(
     hidden: neighbours.slice(limit),
     total: neighbours.length,
   };
+}
+
+export function parentEmptyLabel(block: Block, parentCount: number): string {
+  if (parentCount > 0) return 'None indexed';
+  return String(block.block_number) === '0' ? 'Genesis' : 'None indexed';
 }

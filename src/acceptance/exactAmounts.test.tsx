@@ -217,7 +217,14 @@ function bondStakes(): string[] {
 
 test('genesis block bonds use the recorded 18 decimals exactly', async () => {
   mount(`/block/hash/${'a'.repeat(64)}`, '/block/hash/:blockHash', <BlockDetailPage />,
-    op => (op === 'GetBlockDetails' ? json({ blocks: [block()] }) : undefined));
+    op => {
+      if (op === 'GetBlockDetails') return json({ blocks: [block()] });
+      if (op === 'GetBlockDeployments') {
+        const deployments = block().deployments;
+        return json({ deployments, deployments_aggregate: { aggregate: { count: deployments.length } } });
+      }
+      return undefined;
+    });
   fireEvent.click(await screen.findByRole('tab', { name: /Bonds map/ }));
   await screen.findByRole('heading', { name: 'Validator Bonds Map' });
   expect(bondStakes()).toEqual([
@@ -228,9 +235,14 @@ test('genesis block bonds use the recorded 18 decimals exactly', async () => {
 });
 
 test('a historical 8-decimal block keeps its recorded precision', async () => {
-  mount(`/block/hash/${'a'.repeat(64)}`, '/block/hash/:blockHash', <BlockDetailPage />, op => (op === 'GetBlockDetails'
-    ? json({ blocks: [block({ block_number: '12', token_decimals: 8, bonds_map: [{ validator: 'v', stake: '100000000' }] })] })
-    : undefined));
+  mount(`/block/hash/${'a'.repeat(64)}`, '/block/hash/:blockHash', <BlockDetailPage />, op => {
+    const current = block({ block_number: '12', token_decimals: 8, bonds_map: [{ validator: 'v', stake: '100000000' }] });
+    if (op === 'GetBlockDetails') return json({ blocks: [current] });
+    if (op === 'GetBlockDeployments') {
+      return json({ deployments: current.deployments, deployments_aggregate: { aggregate: { count: current.deployments.length } } });
+    }
+    return undefined;
+  });
   fireEvent.click(await screen.findByRole('tab', { name: /Bonds map/ }));
   await screen.findByRole('heading', { name: 'Validator Bonds Map' });
   expect(bondStakes()).toEqual(['1 ASI']);

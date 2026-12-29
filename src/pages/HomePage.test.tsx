@@ -189,6 +189,7 @@ test('labels the block status legend instead of relying on colour', () => {
   const legend = screen.getByRole('group', { name: 'Block status legend' });
   expect(within(legend).getByText('Confirmed')).toBeInTheDocument();
   expect(within(legend).getByText('Unfinalized')).toBeInTheDocument();
+  expect(within(legend).getByText('Unknown')).toBeInTheDocument();
 });
 test('shows paused updates for a successful block search', () => {
   render(

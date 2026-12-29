@@ -711,6 +711,25 @@
     margin-top: 8px;
 }
 
+.dag-neighbourhood__expanded {
+    margin-top: 1rem;
+}
+
+.block-deploy-table__rholang {
+    margin-top: 6px;
+}
+
+.block-deploy-table__rholang pre {
+    margin: 6px 0 0;
+    padding: 8px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--deep-space);
+    border-radius: 6px;
+    font-size: 12px;
+}
+
 .block-page-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.9fr);

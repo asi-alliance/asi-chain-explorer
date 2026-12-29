@@ -1,7 +1,11 @@
 // GraphQL Types
+// Hasura bigint heights arrive as decimal strings (HASURA_GRAPHQL_STRINGIFY_NUMERIC_TYPES);
+// legacy responses may still use safe integers. Compare them with utils/blockHeight.
+export type BlockHeight = string | number;
+
 export interface NeighbourBlock {
   block_hash: string;
-  block_number: string | number;
+  block_number: BlockHeight;
   proposer?: string;
   timestamp?: string | number;
   finalization_status?: string;
@@ -26,12 +30,12 @@ export interface Justification {
 }
 
 export interface Block {
-  block_number: number;
+  block_number: BlockHeight;
   block_hash: string;
   parent_hash?: string;
   parent_links?: BlockParent[];
   child_links?: BlockParent[];
-  timestamp: number;
+  timestamp: string | number;
   proposer: string;
   deployment_count: number;
   state_hash?: string;
@@ -59,14 +63,14 @@ export interface Deployment {
   deployer: string;
   deployer_address?: string;
   term: string;
-  timestamp: number;
+  timestamp: string | number;
   deployment_type?: string;
   phlo_cost?: string | number;
   phlo_price?: string | number;
   phlo_limit?: string | number;
   valid_after_block_number?: string | number | null;
   status?: string;
-  block_number?: number;
+  block_number?: BlockHeight;
   block_hash?: string;
   sig?: string;
   sig_algorithm?: string;
@@ -91,10 +95,6 @@ export interface Transfer {
   deployment?: Deployment;
   block?: Block;
 }
-
-// Hasura bigint heights arrive as decimal strings (HASURA_GRAPHQL_STRINGIFY_NUMERIC_TYPES);
-// legacy responses may still use safe integers. Compare them with utils/blockHeight.
-export type BlockHeight = string | number;
 
 export interface Validator {
   public_key: string;

@@ -8,6 +8,7 @@ import {
   DagNeighbour,
   listChildNeighbours,
   listParentNeighbours,
+  parentEmptyLabel,
 } from '../../utils/dagNeighbourhood';
 
 interface DagNeighbourhoodProps {
@@ -15,12 +16,10 @@ interface DagNeighbourhoodProps {
 }
 
 function NeighbourNode({ node, kind }: { node: DagNeighbour; kind: 'parent' | 'child' }) {
-  const linkLabel = node.isMainLink
-    ? `Primary ${kind} link`
-    : `Secondary ${kind} link`;
+  const linkLabel = node.isPrimaryLink ? `Primary ${kind} link` : `Secondary ${kind} link`;
   return (
     <Link
-      className={`dag-node dag-node--${kind}${node.isMainLink ? ' is-primary' : ' is-secondary'}`}
+      className={`dag-node dag-node--${kind}${node.isPrimaryLink ? ' is-primary' : ' is-secondary'}`}
       to={getBlockPath(node.hash)}
       title={node.hash}
     >
@@ -39,15 +38,16 @@ function NeighbourColumn({
   nodes,
   kind,
   empty,
+  onExpand,
 }: {
   title: string;
   heightLabel: string;
   nodes: DagNeighbour[];
   kind: 'parent' | 'child';
   empty: string;
+  onExpand: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const collapsed = collapseNeighbours(nodes, expanded);
+  const collapsed = collapseNeighbours(nodes, false);
   return (
     <div className="dag-column">
       <p className="dag-column__label">{title}</p>
@@ -62,7 +62,7 @@ function NeighbourColumn({
         </div>
       )}
       {collapsed.hidden.length > 0 && (
-        <button type="button" className="btn btn-secondary dag-column__more" onClick={() => setExpanded(true)}>
+        <button type="button" className="btn btn-secondary dag-column__more" onClick={onExpand}>
           Show all {collapsed.total} {kind === 'parent' ? 'parents' : 'children'}
         </button>
       )}
@@ -76,6 +76,9 @@ export default function DagNeighbourhood({ block }: DagNeighbourhoodProps) {
   const height = String(block.block_number);
   const parentHeights = [...new Set(parents.map((node) => node.height).filter(Boolean))];
   const childHeights = [...new Set(children.map((node) => node.height).filter(Boolean))];
+  const [expandedKind, setExpandedKind] = useState<'parent' | 'child' | null>(null);
+  const expandedNodes =
+    expandedKind === 'parent' ? parents : expandedKind === 'child' ? children : [];
 
   return (
     <section className="asi-card dag-neighbourhood" aria-labelledby="dag-neighbourhood-title">
@@ -86,7 +89,8 @@ export default function DagNeighbourhood({ block }: DagNeighbourhoodProps) {
           heightLabel={parentHeights.length === 1 ? `#${parentHeights[0]}` : 'Previous'}
           nodes={parents}
           kind="parent"
-          empty={parents.length === 0 ? 'Genesis' : 'None indexed'}
+          empty={parentEmptyLabel(block, parents.length)}
+          onExpand={() => setExpandedKind('parent')}
         />
         <div className="dag-column dag-column--self">
           <p className="dag-column__label">This block</p>
@@ -105,8 +109,42 @@ export default function DagNeighbourhood({ block }: DagNeighbourhoodProps) {
           nodes={children}
           kind="child"
           empty="None indexed"
+          onExpand={() => setExpandedKind('child')}
         />
       </div>
+      {expandedKind && (
+        <div className="dag-neighbourhood__expanded">
+          <div className="block-tabs" role="tablist" aria-label="DAG neighbours">
+            {parents.length > 3 && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={expandedKind === 'parent'}
+                className={expandedKind === 'parent' ? 'is-active' : ''}
+                onClick={() => setExpandedKind('parent')}
+              >
+                Parents ({parents.length})
+              </button>
+            )}
+            {children.length > 3 && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={expandedKind === 'child'}
+                className={expandedKind === 'child' ? 'is-active' : ''}
+                onClick={() => setExpandedKind('child')}
+              >
+                Children ({children.length})
+              </button>
+            )}
+          </div>
+          <div role="tabpanel" className="dag-column__nodes">
+            {expandedNodes.map((node) => (
+              <NeighbourNode key={node.hash} node={node} kind={expandedKind} />
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

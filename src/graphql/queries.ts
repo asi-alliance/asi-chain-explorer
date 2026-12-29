@@ -86,12 +86,7 @@ export const VALIDATOR_FRAGMENT = gql`
 // Queries
 export const GET_LATEST_BLOCKS = gql`
   query GetLatestBlocks($limit: Int = 10, $offset: Int = 0, $where: blocks_bool_exp = {}) {
-    blocks(
-      limit: $limit
-      offset: $offset
-      order_by: { block_number: desc }
-      where: $where
-    ) {
+    blocks(limit: $limit, offset: $offset, order_by: { block_number: desc }, where: $where) {
       block_number
       block_hash
       proposer
@@ -114,17 +109,17 @@ export const GET_RECENT_BLOCKS = gql`
 
 export const SEARCH_BLOCKS_BY_HASH = gql`
   ${BLOCK_FRAGMENT}
-  query SearchBlocksByHash($search: String!, $limit: Int = 10, $offset: Int = 0, $where: blocks_bool_exp = {}) {
+  query SearchBlocksByHash(
+    $search: String!
+    $limit: Int = 10
+    $offset: Int = 0
+    $where: blocks_bool_exp = {}
+  ) {
     blocks(
       limit: $limit
       offset: $offset
       order_by: { block_number: desc }
-      where: {
-        _and: [
-          { block_hash: { _ilike: $search } }
-          $where
-        ]
-      }
+      where: { _and: [{ block_hash: { _ilike: $search } }, $where] }
     ) {
       ...BlockFragment
     }
@@ -133,17 +128,17 @@ export const SEARCH_BLOCKS_BY_HASH = gql`
 
 export const SEARCH_BLOCKS_BY_NUMBER = gql`
   ${BLOCK_FRAGMENT}
-  query SearchBlocksByNumber($blockNumber: bigint!, $limit: Int = 10, $offset: Int = 0, $where: blocks_bool_exp = {}) {
+  query SearchBlocksByNumber(
+    $blockNumber: bigint!
+    $limit: Int = 10
+    $offset: Int = 0
+    $where: blocks_bool_exp = {}
+  ) {
     blocks(
       limit: $limit
       offset: $offset
       order_by: { block_number: desc }
-      where: {
-        _and: [
-          { block_number: { _eq: $blockNumber } }
-          $where
-        ]
-      }
+      where: { _and: [{ block_number: { _eq: $blockNumber } }, $where] }
     ) {
       ...BlockFragment
     }
@@ -171,8 +166,6 @@ const NEIGHBOUR_BLOCK_FRAGMENT = gql`
 
 export const GET_BLOCK_DETAILS = gql`
   ${BLOCK_FRAGMENT}
-  ${DEPLOYMENT_FRAGMENT}
-  ${TRANSFER_FRAGMENT}
   ${NEIGHBOUR_BLOCK_FRAGMENT}
   query GetBlockDetails($blockHash: String!) {
     blocks(where: { block_hash: { _eq: $blockHash } }) {
@@ -191,11 +184,28 @@ export const GET_BLOCK_DETAILS = gql`
           ...NeighbourBlockFragment
         }
       }
-      deployments {
-        ...DeploymentFragment
-        transfers {
-          ...TransferFragment
-        }
+    }
+  }
+`;
+
+export const GET_BLOCK_DEPLOYMENTS = gql`
+  ${DEPLOYMENT_FRAGMENT}
+  ${TRANSFER_FRAGMENT}
+  query GetBlockDeployments($blockHash: String!, $limit: Int!, $offset: Int!) {
+    deployments(
+      where: { block_hash: { _eq: $blockHash } }
+      order_by: [{ timestamp: desc }, { deploy_id: desc }]
+      limit: $limit
+      offset: $offset
+    ) {
+      ...DeploymentFragment
+      transfers {
+        ...TransferFragment
+      }
+    }
+    deployments_aggregate(where: { block_hash: { _eq: $blockHash } }) {
+      aggregate {
+        count
       }
     }
   }
@@ -218,12 +228,7 @@ export const GET_BLOCK_SIZE = gql`
 export const GET_BLOCKS_AT_HEIGHT = gql`
   ${BLOCK_FRAGMENT}
   query GetBlocksAtHeight($filter: blocks_bool_exp!, $limit: Int!, $offset: Int!) {
-    blocks(
-      where: $filter
-      order_by: { block_hash: asc }
-      limit: $limit
-      offset: $offset
-    ) {
+    blocks(where: $filter, order_by: { block_hash: asc }, limit: $limit, offset: $offset) {
       ...BlockFragment
       child_links {
         block_hash
@@ -238,21 +243,22 @@ export const GET_BLOCKS_AT_HEIGHT = gql`
 // loaded sibling list and page length on an older schema.
 export const GET_HEIGHT_COUNTS = gql`
   query GetHeightCounts($blockNumber: bigint!, $deploymentWhere: deployments_bool_exp!) {
-    height_total: blocks_aggregate(
-      where: { block_number: { _eq: $blockNumber } }
-    ) {
-      aggregate { count }
+    height_total: blocks_aggregate(where: { block_number: { _eq: $blockNumber } }) {
+      aggregate {
+        count
+      }
     }
     height_finalized: blocks_aggregate(
-      where: {
-        block_number: { _eq: $blockNumber }
-        finalization_status: { _eq: "finalized" }
-      }
+      where: { block_number: { _eq: $blockNumber }, finalization_status: { _eq: "finalized" } }
     ) {
-      aggregate { count }
+      aggregate {
+        count
+      }
     }
     deployment_total: deployments_aggregate(where: $deploymentWhere) {
-      aggregate { count }
+      aggregate {
+        count
+      }
     }
   }
 `;
@@ -277,10 +283,7 @@ export const GET_HEIGHT_DEPLOYMENTS = gql`
 
 export const GET_LATEST_TRANSFERS = gql`
   query GetLatestTransfers($limit: Int = 5) {
-    transfers(
-      limit: $limit
-      order_by: { created_at: desc }
-    ) {
+    transfers(limit: $limit, order_by: { created_at: desc }) {
       id
       deploy_id
       from_address
@@ -293,11 +296,7 @@ export const GET_LATEST_TRANSFERS = gql`
 
 export const GET_LATEST_DEPLOYMENTS = gql`
   query GetLatestDeployments($limit: Int = 5) {
-    deployments(
-      where: { _not: { transfers: {} } }
-      limit: $limit
-      order_by: { timestamp: desc }
-    ) {
+    deployments(where: { _not: { transfers: {} } }, limit: $limit, order_by: { timestamp: desc }) {
       deploy_id
       deployer
       deployment_type
@@ -346,7 +345,7 @@ export const GET_RECENT_PROPOSERS = gql`
 
 export const GET_NETWORK_STATS = gql`
   query GetNetworkStats {
-    network_stats(limit: 1, order_by: {id: desc}) {
+    network_stats(limit: 1, order_by: { id: desc }) {
       id
       total_validators
       active_validators

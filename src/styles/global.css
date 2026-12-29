@@ -695,6 +695,7 @@ code, .code {
 
 .status-dot--confirmed { background: var(--asi-lime); }
 .status-dot--unfinalized { background: var(--warning-orange); }
+.status-dot--unknown { background: var(--text-tertiary); }
 
 @media (max-width: 600px) {
     .home-search-box {

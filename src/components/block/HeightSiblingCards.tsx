@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { Block } from '../../types';
 import { getBlockPath } from '../../utils/blockPath';
-import { blockStatusLabel } from '../../utils/blockStatus';
-import { formatLocalDate, shortenKey } from '../../utils/blockDisplay';
+import { blockStatusClass, blockStatusLabel } from '../../utils/blockStatus';
+import { formatLocalDate, shortenKey, truncateHash } from '../../utils/blockDisplay';
 import { formatRelativeTime } from '../../utils/time';
 import CopyButton from '../CopyButton';
 
@@ -14,7 +14,13 @@ interface HeightSiblingCardsProps {
 
 export default function HeightSiblingCards({ siblings, statusFilter }: HeightSiblingCardsProps) {
   if (siblings.length === 0) {
-    return <p className="height-overview__empty">No {statusFilter} blocks at this height.</p>;
+    const emptyLabel =
+      statusFilter === 'finalized'
+        ? 'Confirmed'
+        : statusFilter === 'unfinalized'
+          ? 'Unfinalized'
+          : 'matching';
+    return <p className="height-overview__empty">No {emptyLabel} blocks at this height.</p>;
   }
 
   return (
@@ -30,13 +36,17 @@ export default function HeightSiblingCards({ siblings, statusFilter }: HeightSib
                 aria-label={`Open block ${sibling.block_hash}`}
               >
                 <span className="height-sibling__hash mono" title={sibling.block_hash}>
-                  {sibling.block_hash}
+                  {truncateHash(sibling.block_hash, 12, 10)}
                 </span>
                 <span className="height-sibling__meta">
-                  Proposer <span className="mono" title={sibling.proposer}>{shortenKey(sibling.proposer)}</span>
+                  Proposer{' '}
+                  <span className="mono" title={sibling.proposer}>
+                    {shortenKey(sibling.proposer)}
+                  </span>
                 </span>
                 <span className="height-sibling__links">
-                  {sibling.parent_links?.length || 0} parents · {sibling.child_links?.length || 0} children
+                  {sibling.parent_links?.length || 0} parents · {sibling.child_links?.length || 0}{' '}
+                  children
                 </span>
                 <span className="height-sibling__time" title={formatLocalDate(sibling.timestamp)}>
                   {formatRelativeTime(sibling.timestamp)}
@@ -44,7 +54,9 @@ export default function HeightSiblingCards({ siblings, statusFilter }: HeightSib
                 <span className="height-sibling__deploys">
                   {sibling.deployments?.length ?? sibling.deployment_count ?? 0} deploys
                 </span>
-                <span className={`height-sibling__status ${status === 'Finalized' ? 'is-finalized' : status === 'In DAG' ? 'is-pending' : 'is-unknown'}`}>
+                <span
+                  className={`height-sibling__status ${blockStatusClass(sibling.finalization_status)}`}
+                >
                   {status}
                 </span>
                 <ChevronRight size={18} aria-hidden="true" className="height-sibling__chevron" />

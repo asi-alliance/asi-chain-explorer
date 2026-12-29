@@ -20,6 +20,7 @@ import { getBlockPath } from "../utils/blockPath";
 import { usePageActive } from "../hooks/usePageActive";
 import { heightInput } from "../utils/blockHeight";
 import { searchPattern } from "../utils/search";
+import { blockStatusLabel } from "../utils/blockStatus";
 
 function SummaryCard({
     title,
@@ -447,6 +448,10 @@ const HomePage: React.FC = () => {
                         <span className="status-dot status-dot--unfinalized" aria-hidden="true" />
                         Unfinalized
                     </span>
+                    <span className="home-status-legend__item">
+                        <span className="status-dot status-dot--unknown" aria-hidden="true" />
+                        Unknown
+                    </span>
                 </div>
 
                 {blocksError && blocksQueryData && (
@@ -541,11 +546,12 @@ const HomePage: React.FC = () => {
                                         </td>
                                         <td>
                                             {(() => {
-                                                const status = block.finalization_status;
-                                                const finalized = !status || status === 'finalized';
+                                                const label = blockStatusLabel(block.finalization_status);
+                                                const tone = label === 'Confirmed' ? 'text-success' : label === 'Unfinalized' ? 'text-warning' : 'text-muted';
+                                                const mark = label === 'Confirmed' ? '✓' : '•';
                                                 return (
-                                                    <h5 className={finalized ? 'text-success' : 'text-warning'} style={{ textTransform: 'capitalize' }}>
-                                                        {finalized ? '✓ Confirmed' : `• ${status?.replace(/_/g, ' ')}`}
+                                                    <h5 className={tone} style={{ textTransform: 'capitalize' }}>
+                                                        {mark} {label}
                                                     </h5>
                                                 );
                                             })()}
