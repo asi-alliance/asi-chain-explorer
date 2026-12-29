@@ -781,6 +781,13 @@
     padding-left: 1.1rem;
 }
 
+.height-lane .height-sibling--card {
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--charcoal-500);
+}
+
 @media (max-width: 900px) {
     .block-page-layout,
     .dag-neighbourhood__grid {

@@ -18,6 +18,7 @@ import HeightNav from '../components/block/HeightNav';
 import DagNeighbourhood from '../components/block/DagNeighbourhood';
 import BlockDeployPanel from '../components/block/BlockDeployPanel';
 import BlockSidePanels from '../components/block/BlockSidePanels';
+import HeightSiblingCards from '../components/block/HeightSiblingCards';
 import '../styles/height.css';
 
 function HeightSkeleton() {
@@ -218,10 +219,6 @@ const BlockDetailPage: React.FC = () => {
     return `${address.slice(0, 20)}...${address.slice(-20)}`;
   };
 
-  const finalizationLabel = (status?: string | null) =>
-    status ? status.replace(/_/g, ' ') : 'Unknown';
-  const finalizationClass = (status?: string | null) =>
-    status === 'finalized' ? 'is-finalized' : status ? 'is-pending' : 'is-unknown';
   const siblingCount = heightTotal;
   const siblingCountLabel = siblingCount.toLocaleString('en-US');
   const siblingNoun = siblingCount === 1 ? 'sibling block' : 'sibling blocks';
@@ -232,8 +229,6 @@ const BlockDetailPage: React.FC = () => {
     ? (BigInt(currentHeight) - 1n).toString() : null;
   const nextHeight = currentHeight !== null && latestHeight !== null && BigInt(currentHeight) < BigInt(latestHeight)
     ? (BigInt(currentHeight) + 1n).toString() : null;
-  const filteredSiblings = matchingBlocks;
-
   const heightNav = (
     <HeightNav previousHeight={previousHeight} nextHeight={nextHeight} latestHeight={latestHeight} />
   );
@@ -301,9 +296,10 @@ const BlockDetailPage: React.FC = () => {
           <Link to="/" className="btn btn-secondary">← Back to home</Link>
           <ShareLinkButton label="Copy link" text="Copy link" />
         </nav>
+        <BlockCrumbs height={routeHeight} />
         {heightNav}
 
-        <section className="asi-card height-overview">
+        <section className="asi-card height-overview height-lane">
           <header className="height-overview__head">
             <div>
               <p className="height-overview__eyebrow">Block height</p>
@@ -366,7 +362,7 @@ const BlockDetailPage: React.FC = () => {
 
           <div className="height-overview__legend">
             <span><i className="is-finalized" /> Finalized</span>
-            <span><i className="is-pending" /> Unfinalized</span>
+            <span><i className="is-pending" /> In DAG</span>
             <span><i className="is-unknown" /> Unknown</span>
             <div className="height-overview__filters" role="group" aria-label="Filter sibling blocks">
               {([
@@ -387,51 +383,9 @@ const BlockDetailPage: React.FC = () => {
             </div>
           </div>
 
-          {filteredSiblings.length === 0 ? (
-            <p className="height-overview__empty">No {statusFilter} blocks at this height.</p>
-          ) : (
-            <ol className="height-overview__list">
-              {filteredSiblings.map((sibling) => (
-                <li key={sibling.block_hash} className="height-sibling-item">
-                  <div className="height-sibling">
-                    <Link
-                      className="height-sibling__link"
-                      to={getBlockPath(sibling.block_hash, sibling.block_number)}
-                      aria-label={`Open block ${sibling.block_hash}`}
-                    >
-                      <span className="height-sibling__hash mono" title={sibling.block_hash}>
-                        {sibling.block_hash}
-                      </span>
-                      <span className="height-sibling__meta">
-                        Proposer <span className="mono">{truncateAddress(sibling.proposer)}</span>
-                      </span>
-                      <span className="height-sibling__links">
-                        {sibling.parent_links?.length || 0} parents · {sibling.child_links?.length || 0} children
-                      </span>
-                      <span className="height-sibling__time" title={formatDate(sibling.timestamp)}>
-                        {formatTimestamp(sibling.timestamp)}
-                      </span>
-                      <span className="height-sibling__deploys">
-                        {sibling.deployments?.length ?? sibling.deployment_count ?? 0} deploys
-                      </span>
-                      <span className={`height-sibling__status ${finalizationClass(sibling.finalization_status)}`}>
-                        {finalizationLabel(sibling.finalization_status)}
-                      </span>
-                      <ChevronRight size={18} aria-hidden="true" className="height-sibling__chevron" />
-                    </Link>
-                    <CopyButton
-                      dataToCopy={sibling.block_hash}
-                      label={`Copy block hash ${sibling.block_hash}`}
-                      iconSize={14}
-                      toastMessage="Block hash copied"
-                    />
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
+          <HeightSiblingCards siblings={matchingBlocks} statusFilter={statusFilter} />
 
-          {filteredSiblings.length > 0 && (
+          {matchingBlocks.length > 0 && (
             <div className="height-deployments">
               <div className="height-deployments__head">
                 <h2>Transactions at this height</h2>

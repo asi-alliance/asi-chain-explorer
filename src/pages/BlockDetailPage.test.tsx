@@ -158,8 +158,11 @@ test('shows one height overview with all siblings instead of an arbitrary first 
   renderHeight();
 
   expect(await screen.findByRole('heading', { name: '#72418' })).toBeInTheDocument();
+  expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Blocks');
   expect(screen.getByText('2 sibling blocks')).toBeInTheDocument();
   expect(screen.getByText('2 of 2')).toBeInTheDocument();
+  expect(screen.getAllByText('Finalized').length).toBeGreaterThan(0);
+  expect(screen.queryByText(/main chain|orphaned|merged into|tip/i)).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Back to home/ })).toHaveAttribute('href', '/');
   expect(await screen.findByRole('link', { name: /Height #72417/ })).toHaveAttribute('href', '/height/72417');
   expect(await screen.findByRole('link', { name: /Height #72419/ })).toHaveAttribute('href', '/height/72419');
