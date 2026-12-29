@@ -25,8 +25,16 @@ const blocks = hashes.map((block_hash, index) => ({
   deployment_count: 2,
   block_size: 2048,
   finalization_status: 'finalized',
-  parent_links: [],
-  child_links: [],
+  parent_links: [] as Array<{
+    parent_hash: string;
+    parent_index: number;
+    parent_block?: { block_hash: string; block_number: string } | null;
+  }>,
+  child_links: [] as Array<{
+    block_hash: string;
+    parent_index: number;
+    child_block?: { block_hash: string; block_number: string } | null;
+  }>,
   state_hash: null,
   pre_state_hash: null,
   state_root_hash: null,
@@ -597,5 +605,142 @@ test('shows hash-page crumbs, status chips, DAG nodes, and deploy tabs without m
   expect(screen.getByText('boom')).toBeInTheDocument();
   expect(screen.queryByText(/main chain|orphaned|merged into/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/Clique Oracle|Open height in DAG/i)).not.toBeInTheDocument();
+});
+
+function neighbour(hash: string, height: string, parentIndex: number) {
+  return {
+    parent_hash: hash,
+    parent_index: parentIndex,
+    block_hash: hash,
+    parent_block: { block_hash: hash, block_number: height },
+    child_block: { block_hash: hash, block_number: height },
+  };
+}
+
+function renderCustomBlock(block: typeof blocks[0], heightTotal = 1) {
+  const client = new ApolloClient({
+    cache: new InMemoryCache(),
+    link: new ApolloLink(operation => {
+      if (operation.operationName === 'GetLatestHeight') {
+        return Observable.of({ data: { blocks: [{ block_number: '72420', block_hash: 'd'.repeat(64) }] } });
+      }
+      if (operation.operationName === 'GetBlockSize') {
+        return Observable.of({ data: { blocks: [{ block_hash: block.block_hash, block_size: block.block_size }] } });
+      }
+      if (operation.operationName === 'GetHeightCounts') {
+        return Observable.of({
+          data: {
+            height_total: { aggregate: { count: heightTotal } },
+            height_finalized: { aggregate: { count: heightTotal } },
+          },
+        });
+      }
+      if (operation.operationName === 'GetBlocksAtHeight') {
+        return Observable.of({ data: { blocks: [block] } });
+      }
+      expect(operation.operationName).toBe('GetBlockDetails');
+      return Observable.of({ data: { blocks: [block] } });
+    }),
+  });
+  return render(
+    <ApolloProvider client={client}>
+      <MemoryRouter initialEntries={[`/block/hash/${block.block_hash}`]}>
+        <Routes>
+          <Route path="/block/hash/:blockHash" element={<BlockDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </ApolloProvider>
+  );
+}
+
+test('expands DAG parents and children beyond the first three nodes', async () => {
+  const parentHashes = ['1', '2', '3', '4'].map((digit) => digit.repeat(64));
+  const childHashes = ['5', '6', '7', '8'].map((digit) => digit.repeat(64));
+  renderCustomBlock({
+    ...blocks[0],
+    parent_links: parentHashes.map((hash, index) => neighbour(hash, '72417', index)),
+    child_links: childHashes.map((hash, index) => neighbour(hash, '72419', index)),
+  });
+
+  expect(await screen.findByRole('heading', { name: 'DAG neighbourhood' })).toBeInTheDocument();
+  expect(screen.getByTitle(parentHashes[0])).toBeInTheDocument();
+  expect(screen.getByTitle(parentHashes[2])).toBeInTheDocument();
+  expect(screen.queryByTitle(parentHashes[3])).not.toBeInTheDocument();
+  expect(screen.queryByTitle(childHashes[3])).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 4 parents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 4 children' }));
+
+  expect(screen.getByTitle(parentHashes[3])).toHaveAttribute('href', `/block/hash/${parentHashes[3]}`);
+  expect(screen.getByTitle(childHashes[3])).toHaveAttribute('href', `/block/hash/${childHashes[3]}`);
+});
+
+test('keeps an unindexed parent clickable and shows unknown height', async () => {
+  const missingParent = 'e'.repeat(64);
+  renderCustomBlock({
+    ...blocks[0],
+    parent_links: [{
+      parent_hash: missingParent,
+      parent_index: 0,
+      parent_block: null,
+    }],
+  });
+
+  expect(await screen.findByRole('heading', { name: 'DAG neighbourhood' })).toBeInTheDocument();
+  expect(screen.getByTitle(missingParent)).toHaveAttribute('href', `/block/hash/${missingParent}`);
+  expect(screen.getByText('Height unknown')).toBeInTheDocument();
+});
+
+test('shows lifecycle steps without invented accepted or finalized times', async () => {
+  renderCustomBlock({ ...blocks[0], finalization_status: 'finalized' });
+
+  const lifecycle = (await screen.findByRole('heading', { name: 'Lifecycle' })).closest('section') as HTMLElement;
+  expect(within(lifecycle).getByText('Proposed')).toBeInTheDocument();
+  expect(within(lifecycle).getByText('Accepted into DAG')).toBeInTheDocument();
+  expect(within(lifecycle).getByText('Finalized')).toBeInTheDocument();
+  expect(within(lifecycle).getAllByText('Time not recorded')).toHaveLength(2);
+});
+
+test('omits the Finalized lifecycle step while the block is still in the DAG', async () => {
+  renderCustomBlock({ ...blocks[0], finalization_status: 'unfinalized' });
+
+  const lifecycle = (await screen.findByRole('heading', { name: 'Lifecycle' })).closest('section') as HTMLElement;
+  expect(within(lifecycle).getByText('Accepted into DAG')).toBeInTheDocument();
+  expect(within(lifecycle).queryByText('Finalized')).not.toBeInTheDocument();
+  expect(within(lifecycle).getAllByText('Time not recorded')).toHaveLength(1);
+  expect(screen.getByText('In DAG')).toBeInTheDocument();
+});
+
+test('labels unfinalized height siblings as In DAG', async () => {
+  renderHeightWith(new ApolloLink(operation => {
+    if (operation.operationName === 'GetLatestHeight') {
+      return Observable.of({ data: { blocks: [{ block_number: '72420', block_hash: 'c'.repeat(64) }] } });
+    }
+    if (operation.operationName === 'GetHeightCounts') {
+      return Observable.of({
+        data: {
+          height_total: { aggregate: { count: 2 } },
+          height_finalized: { aggregate: { count: 0 } },
+          deployment_total: { aggregate: { count: 0 } },
+        },
+      });
+    }
+    if (operation.operationName === 'GetHeightDeployments') {
+      return Observable.of({ data: { deployments: [] } });
+    }
+    return Observable.of({
+      data: {
+        blocks: blocks.map((block) => ({ ...block, finalization_status: 'unfinalized' })),
+      },
+    });
+  }));
+
+  expect(await screen.findByRole('heading', { name: '#72418' })).toBeInTheDocument();
+  const siblingCards = screen.getAllByRole('link', { name: /Open block/ });
+  expect(siblingCards).toHaveLength(2);
+  siblingCards.forEach((card) => {
+    expect(within(card).getByText('In DAG')).toBeInTheDocument();
+  });
+  expect(screen.queryByText(/main chain|orphaned|merged into|tip/i)).not.toBeInTheDocument();
 });
 
