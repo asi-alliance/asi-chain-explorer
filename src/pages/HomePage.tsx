@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useQuery } from "@apollo/client";
 import type { OperationVariables } from "@apollo/client";
 import { Link, useSearchParams } from "react-router-dom";
+import FromLink from "../components/FromLink";
 import { AlertTriangle, ArrowUpRight, RefreshCw } from "lucide-react";
 import {
     GET_NETWORK_STATS,
@@ -51,9 +52,9 @@ function SummaryCard({
     );
 
     return to ? (
-        <Link to={to} className="asi-card glass summary-card-link" aria-label={ariaLabel}>
+        <FromLink to={to} className="asi-card glass summary-card-link" aria-label={ariaLabel}>
             {content}
-        </Link>
+        </FromLink>
     ) : (
         <div className="asi-card glass">{content}</div>
     );
@@ -313,6 +314,9 @@ const HomePage: React.FC = () => {
                     loading={recentBlocksLoading && !recentBlocksData}
                 />
             </div>
+            <p className="home-stats-link">
+                <Link to="/statistics">View statistics</Link>
+            </p>
 
             <div className="home-layout">
                 <aside className="home-rail" aria-label="Live activity">
@@ -322,6 +326,10 @@ const HomePage: React.FC = () => {
                         compact={true}
                         height="clamp(360px, calc(100vh - 240px), 680px)"
                     />
+                    <nav className="home-rail__links" aria-label="Activity pages">
+                        <Link to="/transactions">All transactions →</Link>
+                        <Link to="/pending">Pending deploys →</Link>
+                    </nav>
                 </aside>
 
                 {/* Recent Blocks Section */}
@@ -501,14 +509,14 @@ const HomePage: React.FC = () => {
                                         {firstAtHeight && (
                                             <td rowSpan={groupSize} className="height-cell">
                                                 <h5>
-                                                    <Link
+                                                    <FromLink
                                                         to={getBlockPath(null, block.block_number)}
                                                         className="block-number"
                                                         aria-label={`Open height ${block.block_number}`}
                                                         title="All blocks at this height"
                                                     >
                                                         {block.block_number}
-                                                    </Link>
+                                                    </FromLink>
                                                 </h5>
                                                 {groupSize > 1 && (
                                                     <span className="height-group-count">
@@ -518,23 +526,23 @@ const HomePage: React.FC = () => {
                                             </td>
                                         )}
                                         <td className="hash-cell">
-                                            <Link
+                                            <FromLink
                                                 className="text-3"
                                                 to={getBlockPath(block.block_hash, block.block_number)}
                                                 aria-label={`Open block ${block.block_hash}`}
                                                 title={block.block_hash}
                                             >
                                                 {truncateHash(block.block_hash)}
-                                            </Link>
+                                            </FromLink>
                                         </td>
                                         <td className="text-3 mono validator-cell" title={block.proposer}>
-                                            <Link
+                                            <FromLink
                                                 to="/validators"
                                                 title={`View validators for proposer ${block.proposer}`}
                                                 aria-label={`View validators for proposer ${block.proposer}`}
                                             >
                                                 {truncateHash(block.proposer)}
-                                            </Link>
+                                            </FromLink>
                                         </td>
                                         <td className="timestamp" title={formatLocalTime(block.timestamp)}>
                                             {formatTimestamp(block.timestamp)}

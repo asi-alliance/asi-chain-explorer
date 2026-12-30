@@ -49,8 +49,8 @@ test('links the height and proposer, and keeps an absolute time tooltip', () => 
   });
   renderPage();
 
-  expect(screen.getByRole('link', { name: '#1,088' })).toHaveAttribute('href', '/height/1088');
-  expect(screen.getByRole('link', { name: 'validator-1' })).toHaveAttribute('href', '/validators');
+  expect(screen.getByRole('link', { name: '#1,088' })).toHaveAttribute('href', '/height/1088?from=%2F');
+  expect(screen.getByRole('link', { name: 'validator-1' })).toHaveAttribute('href', '/validators?from=%2F');
   const time = screen.getByText('just now');
   expect(time.getAttribute('title')).toMatch(/\d{4}/);
 });

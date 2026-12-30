@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import WalletAddressLink from '../components/WalletAddressLink';
 import { useQuery } from '@apollo/client';
 import { motion } from 'framer-motion';
 import { AnimatePresence } from '../components/AnimatePresenceWrapper';
 import { 
-  ArrowLeft, 
   ExternalLink, 
   Clock, 
   CheckCircle, 
@@ -35,6 +34,9 @@ import NativeTransferLifecycle, {
 } from '../components/NativeTransferLifecycle';
 import { getParentHashes } from '../utils/blockParent';
 import { getBlockPath } from '../utils/blockPath';
+import Breadcrumb from '../components/Breadcrumb';
+import FromLink from '../components/FromLink';
+import { shortCrumb } from '../utils/fromNav';
 import {
   GET_DEPLOYMENT_INDEXED,
   GET_PENDING_DEPLOY,
@@ -263,18 +265,25 @@ Exported at: ${new Date().toLocaleString()}
     ? indexedError ?? pendingFeature.error ?? (watchPending ? pendingError : undefined)
     : undefined);
   const checkingStatus = indexedLoading || pendingFeature.loading || (pendingLoading && !pendingData);
+  const crumbs = (
+    <Breadcrumb items={transactionId ? [{ label: shortCrumb(transactionId) }] : []} />
+  );
+
   if (loading || (awaitingIndexer && !isPending && (indexedNow || (!statusError && checkingStatus)))) {
     return (
-      <div style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        height: '400px',
-        flexDirection: 'column',
-        gap: '1rem'
-      }}>
-        <div className="loading" />
-        <p>Loading transaction details...</p>
+      <div>
+        {crumbs}
+        <div style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '400px',
+          flexDirection: 'column',
+          gap: '1rem'
+        }}>
+          <div className="loading" />
+          <p>Loading transaction details...</p>
+        </div>
       </div>
     );
   }
@@ -282,6 +291,7 @@ Exported at: ${new Date().toLocaleString()}
   if (!transaction && (watchExpired || detailsChecked)) {
     return (
       <section className="asi-card">
+        {crumbs}
         {watchExpired && !seenInBuffer && <>
           <h2>Transaction Not Found</h2>
           <p>Transaction {transactionId} could not be found.</p>
@@ -302,17 +312,28 @@ Exported at: ${new Date().toLocaleString()}
   }
 
   if (pendingDeploy && !statusError) {
-    return <PendingDeployDetails deploy={pendingDeploy} />;
+    return (
+      <>
+        {crumbs}
+        <PendingDeployDetails deploy={pendingDeploy} />
+      </>
+    );
   }
 
   if (leftBuffer && !statusError && transactionId) {
-    return <PendingDeployLeftBuffer sig={transactionId} />;
+    return (
+      <>
+        {crumbs}
+        <PendingDeployLeftBuffer sig={transactionId} />
+      </>
+    );
   }
 
   // The inclusion watch is still running: this is not a terminal not-found state.
   if (awaitingIndexer && !statusError) {
     return (
       <section className="asi-card">
+        {crumbs}
         <h2>Deploy not indexed yet</h2>
         <p>Transaction {transactionId} has not been indexed in a block yet.</p>
         <p className="text-muted" role="status">
@@ -325,6 +346,7 @@ Exported at: ${new Date().toLocaleString()}
   if (error || !transaction) {
     return (
       <div className="asi-card" style={{ textAlign: 'center', padding: '3rem' }}>
+        {crumbs}
         <div style={{ color: '#ef4444', marginBottom: '1rem' }}>
           <AlertCircle size={48} style={{ marginBottom: '1rem' }} />
           <h2>{statusError ? 'Unable to verify deploy status' : 'Transaction Not Found'}</h2>
@@ -333,13 +355,6 @@ Exported at: ${new Date().toLocaleString()}
           {statusError ? statusError.message : `Transaction ${transactionId} could not be found.`}
         </p>
         <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-          <button
-            onClick={() => navigate(-1)}
-            className="btn btn-secondary"
-          >
-            <ArrowLeft size={16} style={{ marginRight: '0.5rem' }} />
-            Go Back
-          </button>
           <button
             onClick={() => { void refetch().catch(() => { /* useQuery reports the failure. */ }); }}
             className="btn btn-primary"
@@ -563,7 +578,7 @@ Exported at: ${new Date().toLocaleString()}
               <div style={{ fontSize: '0.875rem', color: '#9ca3af', marginBottom: '0.25rem' }}>
                 Height
               </div>
-              <Link
+              <FromLink
                 to={getBlockPath(transaction.block_hash, transaction.block_number)}
                 style={{
                   color: '#10b981',
@@ -577,7 +592,7 @@ Exported at: ${new Date().toLocaleString()}
               >
                 #{transaction.block_number}
                 <ExternalLink size={16} />
-              </Link>
+              </FromLink>
             </div>
 
             <div style={{ marginBottom: '1rem' }}>
@@ -891,7 +906,7 @@ Exported at: ${new Date().toLocaleString()}
         marginBottom: '1.5rem'
       }}>
         <h3 style={{ margin: 0 }}>Block Information</h3>
-        <Link
+        <FromLink
           to={getBlockPath(transaction.block_hash, transaction.block_number)}
           style={{
             padding: '0.5rem 1rem',
@@ -907,7 +922,7 @@ Exported at: ${new Date().toLocaleString()}
         >
           <Eye size={14} />
           View Full Block
-        </Link>
+        </FromLink>
       </div>
 
       {block ? (
@@ -1041,24 +1056,7 @@ Exported at: ${new Date().toLocaleString()}
         gap: '1rem'
       }}>
         <div style={{ flex: 1 }}>
-          <button
-            onClick={() => navigate(-1)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              background: 'none',
-              border: 'none',
-              color: '#9ca3af',
-              cursor: 'pointer',
-              marginBottom: '1rem',
-              fontSize: '0.875rem'
-            }}
-          >
-            <ArrowLeft size={16} />
-            Back
-          </button>
-          
+          {crumbs}
           <div className="transaction-heading">
             <h1>Transaction Details</h1>
             <span

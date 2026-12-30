@@ -1,6 +1,6 @@
 import CustomTooltip from "./CustomChartTooltip";
 import React, { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import FromLink from "./FromLink";
 import {
     formatDate,
     formatTime,
@@ -606,7 +606,7 @@ const NetworkDashboard: React.FC = () => {
                                             aria-hidden="true"
                                         />
                                     ) : metric.to ? (
-                                        <Link
+                                        <FromLink
                                             to={metric.to}
                                             style={{
                                                 color: "inherit",
@@ -614,7 +614,7 @@ const NetworkDashboard: React.FC = () => {
                                             }}
                                         >
                                             {metric.value}
-                                        </Link>
+                                        </FromLink>
                                     ) : (
                                         metric.value
                                     )}

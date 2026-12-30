@@ -173,11 +173,14 @@ test('keeps loaded blocks when a refresh fails', () => {
   renderHome();
 
   expect(screen.getByRole('link', { name: /Open height 7589/ })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /View validators for proposer/ })).toHaveAttribute('href', '/validators');
-  expect(screen.getByRole('link', { name: /Latest height 7589/ })).toHaveAttribute('href', '/height/7589');
-  expect(screen.getByRole('link', { name: /^Bonded Validators\. Open validators$/ })).toHaveAttribute('href', '/validators');
+  expect(screen.getByRole('link', { name: /View validators for proposer/ })).toHaveAttribute('href', '/validators?from=%2F');
+  expect(screen.getByRole('link', { name: /Latest height 7589/ })).toHaveAttribute('href', '/height/7589?from=%2F');
+  expect(screen.getByRole('link', { name: /^Bonded Validators\. Open validators$/ })).toHaveAttribute('href', '/validators?from=%2F');
   expect(screen.getByRole('link', { name: /Average block time/ })).toHaveAttribute('href', '/statistics');
   expect(screen.getByRole('link', { name: /Recent chain activity/ })).toHaveAttribute('href', '/statistics');
+  expect(screen.getByRole('link', { name: 'View statistics' })).toHaveAttribute('href', '/statistics');
+  expect(screen.getByRole('link', { name: 'All transactions →' })).toHaveAttribute('href', '/transactions');
+  expect(screen.getByRole('link', { name: 'Pending deploys →' })).toHaveAttribute('href', '/pending');
   expect(screen.getByText('Updates paused')).toBeInTheDocument();
   expect(screen.getByText('Recent blocks could not be refreshed.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Retry/ }));

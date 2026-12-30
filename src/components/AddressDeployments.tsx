@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import FromLink from './FromLink';
 import { useQuery } from '@apollo/client';
 import { GET_ADDRESS_DEPLOYMENTS } from '../graphql/address';
 import { AlertTriangle, ArrowUpRight, Inbox } from 'lucide-react';
@@ -100,17 +100,17 @@ export default function AddressDeployments({ address }: { address: string }) {
                 {rows.map((row) => (
                   <tr key={row.deploy_id}>
                     <td className="block-cell">
-                      <Link to={getBlockPath(null, row.block_number)}>#{row.block_number}</Link>
+                      <FromLink to={getBlockPath(null, row.block_number)}>#{row.block_number}</FromLink>
                     </td>
                     <td>{typeLabel(row.deployment_type)}</td>
                     <td>
-                      <Link
+                      <FromLink
                         className="address-tx-link"
                         to={`/transaction/${encodeURIComponent(row.deploy_id)}`}
                         title={row.deploy_id}
                       >
                         {shortId(row.deploy_id)} <ArrowUpRight size={13} aria-hidden="true" />
-                      </Link>
+                      </FromLink>
                     </td>
                     <td className={row.errored ? 'text-warning' : 'text-success'}>
                       {row.errored ? 'Failed' : 'Included'}

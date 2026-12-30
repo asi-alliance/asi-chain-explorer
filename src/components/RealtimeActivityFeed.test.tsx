@@ -73,7 +73,7 @@ test('groups DAG siblings at one height into a single activity row', async () =>
   expect(screen.getByText('2 sibling blocks · 3 deployments')).toBeInTheDocument();
   expect(screen.queryByText('Block #100')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Open height 100 with 2 sibling blocks' }))
-    .toHaveAttribute('href', '/height/100');
+    .toHaveAttribute('href', '/height/100?from=%2F');
 });
 
 test('links every activity row to its entity page', async () => {
@@ -108,11 +108,11 @@ test('links every activity row to its entity page', async () => {
   });
 
   expect(screen.getByRole('link', { name: 'Open block eeee5555ffff6666' }))
-    .toHaveAttribute('href', '/block/hash/eeee5555ffff6666');
+    .toHaveAttribute('href', '/block/hash/eeee5555ffff6666?from=%2F');
   expect(screen.getByRole('link', { name: 'Open transaction deploy-transfer-7' }))
-    .toHaveAttribute('href', '/transaction/deploy-transfer-7?tab=transfers');
+    .toHaveAttribute('href', '/transaction/deploy-transfer-7?tab=transfers&from=%2F');
   expect(screen.getByRole('link', { name: 'Open deployment deploy-contract-9' }))
-    .toHaveAttribute('href', '/transaction/deploy-contract-9');
+    .toHaveAttribute('href', '/transaction/deploy-contract-9?from=%2F');
 });
 
 test('does not repeat a transfer as a deployment', async () => {

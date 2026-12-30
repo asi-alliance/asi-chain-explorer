@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import FromLink from './FromLink';
 import { format, formatDistanceStrict } from 'date-fns';
 import { Clock } from 'lucide-react';
 import type { PendingDeploy } from '../types';
@@ -106,9 +106,9 @@ const PendingDeployDetails: React.FC<PendingDeployDetailsProps> = ({ deploy }) =
         {status.state === 'included' && deploy.included_deployment ? (
           <>
             The node included this deploy in block{' '}
-            <Link to={getBlockPath(deploy.included_deployment.block_hash, deploy.included_deployment.block_number)}>
+            <FromLink to={getBlockPath(deploy.included_deployment.block_hash, deploy.included_deployment.block_number)}>
               {heightLabel(deploy.included_deployment.block_number)}
-            </Link>
+            </FromLink>
             . This page shows the indexed deploy when it is available.
           </>
         ) : status.state === 'retrying' ? (

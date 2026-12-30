@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import FromLink from './FromLink';
 import { formatLocalTime, formatRelativeTime } from '../utils/time';
 import { AlertTriangle, ArrowUpRight, Clock3 } from 'lucide-react';
 import { GET_ADDRESS_PENDING_DEPLOYS, WATCH_ADDRESS_PENDING_DEPLOYS } from '../graphql/queries';
@@ -94,10 +94,10 @@ export default function AddressPendingDeploys({ address }: { address: string }) 
             return (
               <tr key={deploy.sig}>
                 <td className="hash-cell">
-                  <Link className="address-tx-link" to={`/transaction/${encodeURIComponent(deploy.sig)}`}
+                  <FromLink className="address-tx-link" to={`/transaction/${encodeURIComponent(deploy.sig)}`}
                     title={deploy.sig}>
                     {shortSignature(deploy.sig)} <ArrowUpRight size={13} aria-hidden="true" />
-                  </Link>
+                  </FromLink>
                 </td>
                 <td className="text-3" title={submitted ? formatLocalTime(submitted) : undefined}>
                   {submitted ? formatRelativeTime(submitted) : '--'}
@@ -107,10 +107,10 @@ export default function AddressPendingDeploys({ address }: { address: string }) 
                 <td className="text-3">
                   <span className={state.className}>{state.label}</span>
                   {deploy.included_deployment && (
-                    <> in block <Link to={getBlockPath(deploy.included_deployment.block_hash,
+                    <> in block <FromLink to={getBlockPath(deploy.included_deployment.block_hash,
                       deploy.included_deployment.block_number)}>
                       {heightLabel(deploy.included_deployment.block_number)}
-                    </Link></>
+                    </FromLink></>
                   )}
                 </td>
               </tr>

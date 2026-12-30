@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams, Link, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@apollo/client';
 import { AlertTriangle, ArrowRightLeft, ChevronRight, RefreshCw, Zap } from 'lucide-react';
 import { GET_BLOCK_DETAILS, GET_BLOCKS_AT_HEIGHT, GET_HEIGHT_COUNTS, GET_HEIGHT_DEPLOYMENTS, GET_LATEST_HEIGHT, GET_BLOCK_SIZE } from '../graphql/queries';
@@ -13,11 +13,15 @@ import { getBlockPath } from '../utils/blockPath';
 import CopyButton from '../components/CopyButton';
 import ShareLinkButton from '../components/ShareLinkButton';
 import WalletAddressLink from '../components/WalletAddressLink';
+import Breadcrumb from '../components/Breadcrumb';
+import FromLink from '../components/FromLink';
+import { shortCrumb } from '../utils/fromNav';
 import '../styles/height.css';
 
 function HeightSkeleton() {
   return (
     <div className="height-skeleton" role="status" aria-label="Loading block details">
+      <Breadcrumb />
       <div className="page-actions">
         <span className="skeleton skeleton--button" aria-hidden="true" />
       </div>
@@ -155,11 +159,11 @@ const BlockDetailPage: React.FC = () => {
         <h1>Block details unavailable</h1>
         <p>The explorer could not load this block or height.</p>
         <p className="height-error__detail">{error.message}</p>
+        <Breadcrumb />
         <div className="page-actions">
           <button type="button" className="btn btn-primary" onClick={() => void activeResult.refetch()}>
             <RefreshCw size={14} aria-hidden="true" /> Retry
           </button>
-          <Link to="/" className="btn btn-secondary">← Back to home</Link>
         </div>
       </section>
     );
@@ -178,6 +182,7 @@ const BlockDetailPage: React.FC = () => {
   if (!block && !hasHeight) {
     return (
       <div className="status-message error">
+        <Breadcrumb />
         <strong>Block Not Found:</strong> Block {requestedBlock} was not found on the network.
       </div>
     );
@@ -284,15 +289,15 @@ const BlockDetailPage: React.FC = () => {
       {previousHeight === null ? (
         <span className="height-nav__disabled">← Previous height</span>
       ) : (
-        <Link className="btn btn-secondary" to={`/height/${previousHeight}`}>← Height #{previousHeight}</Link>
+        <FromLink className="btn btn-secondary" to={`/height/${previousHeight}`}>← Height #{previousHeight}</FromLink>
       )}
       {latestHeight !== null && (
-        <Link className="height-nav__latest" to={`/height/${latestHeight}`}>Latest #{latestHeight}</Link>
+        <FromLink className="height-nav__latest" to={`/height/${latestHeight}`}>Latest #{latestHeight}</FromLink>
       )}
       {nextHeight === null ? (
         <span className="height-nav__disabled">Next height →</span>
       ) : (
-        <Link className="btn btn-secondary" to={`/height/${nextHeight}`}>Height #{nextHeight} →</Link>
+        <FromLink className="btn btn-secondary" to={`/height/${nextHeight}`}>Height #{nextHeight} →</FromLink>
       )}
     </div>
   );
@@ -356,8 +361,8 @@ const BlockDetailPage: React.FC = () => {
     return (
       <>
         {staleNotice}
+        <Breadcrumb items={[{ label: `#${routeHeight}` }]} />
         <nav className="page-actions">
-          <Link to="/" className="btn btn-secondary">← Back to home</Link>
           <ShareLinkButton label="Copy link" text="Copy link" />
         </nav>
         {heightNav}
@@ -453,7 +458,7 @@ const BlockDetailPage: React.FC = () => {
               {filteredSiblings.map((sibling) => (
                 <li key={sibling.block_hash} className="height-sibling-item">
                   <div className="height-sibling">
-                    <Link
+                    <FromLink
                       className="height-sibling__link"
                       to={getBlockPath(sibling.block_hash, sibling.block_number)}
                       aria-label={`Open block ${sibling.block_hash}`}
@@ -477,7 +482,7 @@ const BlockDetailPage: React.FC = () => {
                         {finalizationLabel(sibling.finalization_status)}
                       </span>
                       <ChevronRight size={18} aria-hidden="true" className="height-sibling__chevron" />
-                    </Link>
+                    </FromLink>
                     <CopyButton
                       dataToCopy={sibling.block_hash}
                       label={`Copy block hash ${sibling.block_hash}`}
@@ -535,9 +540,9 @@ const BlockDetailPage: React.FC = () => {
                           </span>
                           <div className="height-deployment__body">
                             <div className="height-deployment__title">
-                              <Link to={`/transaction/${encodeURIComponent(deployment.deploy_id)}`}>
+                              <FromLink to={`/transaction/${encodeURIComponent(deployment.deploy_id)}`}>
                                 {transfer ? amountText : 'Deployment'}
-                              </Link>
+                              </FromLink>
                               <span className="height-deployment__type">{typeLabel}</span>
                             </div>
                             <div className="height-deployment__meta">
@@ -547,13 +552,13 @@ const BlockDetailPage: React.FC = () => {
                                   : truncateAddress(deployment.deployer)}
                               </span>
                               <span aria-hidden="true">·</span>
-                              <Link
+                              <FromLink
                                 to={getBlockPath(blockHash, deployment.block_number)}
                                 className="mono"
                                 title={blockHash ? `Block ${blockHash}` : `Height ${deployment.block_number}`}
                               >
                                 {blockHash ? `${blockHash.slice(0, 8)}…${blockHash.slice(-6)}` : `#${deployment.block_number}`}
-                              </Link>
+                              </FromLink>
                               <span aria-hidden="true">·</span>
                               <span title={formatDate(deployment.timestamp)}>
                                 {formatTimestamp(deployment.timestamp)}
@@ -591,6 +596,7 @@ const BlockDetailPage: React.FC = () => {
   if (!block) {
     return (
       <div className="status-message error">
+        <Breadcrumb />
         <strong>Block Not Found:</strong> Block {requestedBlock} was not found on the network.
       </div>
     );
@@ -600,8 +606,11 @@ const BlockDetailPage: React.FC = () => {
     <>
       {staleNotice}
       {/* Navigation */}
+      <Breadcrumb items={[
+        { label: `#${block.block_number}`, to: getBlockPath(null, block.block_number) },
+        { label: shortCrumb(block.block_hash) },
+      ]} />
       <nav className="page-actions">
-        <Link to="/" className="btn btn-secondary">← Back to home</Link>
         <ShareLinkButton label="Copy link" text="Copy link" />
       </nav>
       {heightNav}
@@ -612,9 +621,9 @@ const BlockDetailPage: React.FC = () => {
           <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Height</p>
           <div className="detail-copy-row">
             <h3 className="text-success" style={{ margin: 0 }}>
-              <Link to={getBlockPath(null, block.block_number)}>
+              <FromLink to={getBlockPath(null, block.block_number)}>
                 {block.block_number.toLocaleString()}
-              </Link>
+              </FromLink>
             </h3>
             <CopyButton dataToCopy={String(block.block_number)} label="Copy height" iconSize={13} />
           </div>
@@ -622,14 +631,14 @@ const BlockDetailPage: React.FC = () => {
         <div className="asi-card glass block-proposer-card">
           <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Proposer</p>
           <h3>
-            <Link
+            <FromLink
               className="mono block-proposer-link"
               to="/validators"
               title={block.proposer}
               aria-label={`View validators for proposer ${block.proposer}`}
             >
               {shortenKey(block.proposer)}
-            </Link>
+            </FromLink>
           </h3>
         </div>
         <div className="asi-card glass">
@@ -651,7 +660,7 @@ const BlockDetailPage: React.FC = () => {
 
       {blockHash && (
         <p className="text-muted" style={{ margin: '-0.5rem 0 1.5rem' }}>
-          <Link to={getBlockPath(null, block.block_number)}>View all blocks at height #{block.block_number}</Link>
+          <FromLink to={getBlockPath(null, block.block_number)}>View all blocks at height #{block.block_number}</FromLink>
         </p>
       )}
 
@@ -661,7 +670,7 @@ const BlockDetailPage: React.FC = () => {
           <span>
             This block is one of {heightTotal} sibling blocks at height #{block.block_number} and contains no deployments.
             Transactions at this height can be recorded in any sibling block.{' '}
-            <Link to={getBlockPath(null, block.block_number)}>View all blocks at this height</Link>.
+            <FromLink to={getBlockPath(null, block.block_number)}>View all blocks at this height</FromLink>.
           </span>
         </div>
       )}
@@ -687,7 +696,7 @@ const BlockDetailPage: React.FC = () => {
               ? getParentHashes(block).map((ph, i) => (
                   <React.Fragment key={ph}>
                     {i > 0 && <span style={{ display: 'block', height: '0.25rem' }} />}
-                    <Link to={getBlockPath(ph)}>{ph}</Link>
+                    <FromLink to={getBlockPath(ph)}>{ph}</FromLink>
                   </React.Fragment>
                 ))
               : 'N/A (genesis)'}
@@ -699,7 +708,7 @@ const BlockDetailPage: React.FC = () => {
               ? block.child_links?.map((child, index) => (
                   <React.Fragment key={child.block_hash}>
                     {index > 0 && <span style={{ display: 'block', height: '0.25rem' }} />}
-                    <Link to={getBlockPath(child.block_hash)}>{child.block_hash}</Link>
+                    <FromLink to={getBlockPath(child.block_hash)}>{child.block_hash}</FromLink>
                   </React.Fragment>
                 ))
               : 'None indexed'}
@@ -951,12 +960,12 @@ const BlockDetailPage: React.FC = () => {
                         Deploy ID
                       </dt>
                       <dd className="mono" style={{ fontSize: '12px', margin: 0, wordBreak: 'break-all' }}>
-                        <Link
+                        <FromLink
                           className="height-link"
                           to={`/transaction/${encodeURIComponent(deploy.deploy_id)}`}
                         >
                           {deploy.deploy_id}
-                        </Link>
+                        </FromLink>
                       </dd>
                       
                       <dt style={{ fontSize: '13px', color: 'var(--text-tertiary)', margin: 0 }}>
@@ -1025,13 +1034,13 @@ const BlockDetailPage: React.FC = () => {
                                 <WalletAddressLink address={transfer.from_address} short />
                                 <span aria-hidden="true"> → </span>
                                 <WalletAddressLink address={transfer.to_address} short />
-                                <Link
+                                <FromLink
                                   className="height-link"
                                   to={`/transaction/${encodeURIComponent(deploy.deploy_id)}?tab=transfers`}
                                   title="Open the transfer transaction"
                                 >
                                   {' '}tx
-                                </Link>
+                                </FromLink>
                                 <span className="text-muted">
                                   {' '}
                                   {groupThousands(formatRaw(transfer.amount_dust, transfer.token_decimals))} {CURRENT_TOKEN}

@@ -89,7 +89,7 @@ test('links the deployer address in the transaction list', () => {
   render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
 
   const addressLink = screen.getAllByRole('link', { name: /^1111/ })[0];
-  expect(addressLink).toHaveAttribute('href', `/address/${'1111' + 'a'.repeat(40)}`);
+  expect(addressLink).toHaveAttribute('href', `/address/${'1111' + 'a'.repeat(40)}?from=%2Ftransactions`);
 });
 
 test('keeps the transaction search in the URL', async () => {

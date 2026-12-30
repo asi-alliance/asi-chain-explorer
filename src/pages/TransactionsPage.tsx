@@ -1,13 +1,13 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useFromNav } from '../hooks/useFromNav';
 import TransactionTrackerImproved from '../components/TransactionTrackerImproved';
 
 const TransactionsPage: React.FC = () => {
-  const navigate = useNavigate();
+  const { go } = useFromNav();
 
   const handleTransactionSelect = (transaction: any) => {
     // Navigate to the transaction detail page
-    navigate(`/transaction/${transaction.deploy_id}`);
+    go(`/transaction/${transaction.deploy_id}`);
   };
 
   return (

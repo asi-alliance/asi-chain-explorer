@@ -60,10 +60,10 @@ test('lists pending deploys with links and their buffer status (issue #70)', () 
   expect(screen.getByLabelText('Pending deploy count')).toHaveTextContent('3');
   const cells = rows();
   expect(cells).toHaveLength(3);
-  expect(within(cells[0][0]).getByRole('link')).toHaveAttribute('href', `/transaction/${SIG}`);
+  expect(within(cells[0][0]).getByRole('link')).toHaveAttribute('href', `/transaction/${SIG}?from=%2F`);
   expect(within(cells[0][1]).getByRole('link')).toHaveAttribute(
     'href',
-    `/address/${encodeURIComponent(deploy().deployer_address)}`
+    `/address/${encodeURIComponent(deploy().deployer_address)}?from=%2F`
   );
   expect(cells.map((row) => row[5].textContent)).toEqual(['Pending', 'Retrying after rejection', 'Included in block #42']);
   expect(screen.queryByRole('note')).not.toBeInTheDocument();

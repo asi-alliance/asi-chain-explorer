@@ -1,6 +1,7 @@
 import { normalizedRaw, formatRaw, percentage, groupThousands } from "../utils/amounts";
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import FromLink from '../components/FromLink';
+import Breadcrumb from '../components/Breadcrumb';
 import { useQuery } from '@apollo/client';
 import { GET_LATEST_HEIGHT } from '../graphql/queries';
 import { GET_VALIDATOR_HISTORY } from '../graphql/validators';
@@ -81,6 +82,8 @@ const ValidatorHistoryPage: React.FC = () => {
   }, 0n);
 
   return (
+    <>
+    <Breadcrumb fallback="/validators" items={[{ label: 'Validator history' }]} />
     <section className="asi-card">
       <div className="section-header">
         <h1>Validator History</h1>
@@ -149,9 +152,9 @@ const ValidatorHistoryPage: React.FC = () => {
                 <h2 id="history-height-heading" className="summary-card__label">Height</h2>
                 <p className="summary-card__value">
                   {blockInfoHeight !== null ? (
-                    <Link className="height-link" to={`/height/${blockInfoHeight.toString()}`}>
+                    <FromLink className="height-link" to={`/height/${blockInfoHeight.toString()}`}>
                       {returnedHeight(blockInfo.block_number)}
-                    </Link>
+                    </FromLink>
                   ) : (
                     returnedHeight(blockInfo.block_number)
                   )}
@@ -169,9 +172,9 @@ const ValidatorHistoryPage: React.FC = () => {
               <section className="asi-card glass" aria-labelledby="history-proposer-heading">
                 <h2 id="history-proposer-heading" className="summary-card__label">Proposer</h2>
                 <p className="summary-card__value summary-card__value--small mono">
-                  <Link className="height-link" to="/validators" title={blockInfo.proposer}>
+                  <FromLink className="height-link" to="/validators" title={blockInfo.proposer}>
                     {truncateKey(blockInfo.proposer)}
-                  </Link>
+                  </FromLink>
                 </p>
               </section>
               <section className="asi-card glass" aria-labelledby="history-validators-heading">
@@ -294,6 +297,7 @@ const ValidatorHistoryPage: React.FC = () => {
         </>
       )}
     </section>
+    </>
   );
 };
 

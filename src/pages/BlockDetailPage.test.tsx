@@ -157,14 +157,14 @@ test('shows one height overview with all siblings instead of an arbitrary first 
   expect(await screen.findByRole('heading', { name: '#72418' })).toBeInTheDocument();
   expect(screen.getByText('2 sibling blocks')).toBeInTheDocument();
   expect(screen.getByText('2 of 2')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /Back to home/ })).toHaveAttribute('href', '/');
-  expect(await screen.findByRole('link', { name: /Height #72417/ })).toHaveAttribute('href', '/height/72417');
-  expect(await screen.findByRole('link', { name: /Height #72419/ })).toHaveAttribute('href', '/height/72419');
+  expect(screen.getByRole('link', { name: 'Blocks' })).toHaveAttribute('href', '/');
+  expect(await screen.findByRole('link', { name: /Height #72417/ })).toHaveAttribute('href', '/height/72417?from=%2Fheight%2F72418');
+  expect(await screen.findByRole('link', { name: /Height #72419/ })).toHaveAttribute('href', '/height/72419?from=%2Fheight%2F72418');
   expect(screen.queryByText('Block Details')).not.toBeInTheDocument();
 
   const siblingLinks = screen.getAllByRole('link', { name: /Open block/ });
   expect(siblingLinks.map((link) => link.getAttribute('href'))).toEqual(
-    hashes.map((hash) => `/block/hash/${hash}`)
+    hashes.map((hash) => `/block/hash/${hash}?from=%2Fheight%2F72418`)
   );
 });
 
@@ -212,7 +212,7 @@ test('shows the height overview when the height has a single sibling', async () 
   expect(screen.getByText('1 sibling block')).toBeInTheDocument();
   expect(screen.queryByText('Block Details')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Open block/ }))
-    .toHaveAttribute('href', `/block/hash/${hashes[0]}`);
+    .toHaveAttribute('href', `/block/hash/${hashes[0]}?from=%2Fheight%2F72418`);
 });
 
 test('applies the finalization filter before the sibling limit and uses aggregate totals', async () => {
@@ -262,7 +262,7 @@ test('applies the finalization filter before the sibling limit and uses aggregat
   expect(screen.getByText('1 of 101')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Open block/ })).toHaveAttribute(
     'href',
-    '/block/hash/finalized-block'
+    '/block/hash/finalized-block?from=%2Fheight%2F72418%3Fstatus%3Dfinalized'
   );
 });
 
@@ -307,7 +307,7 @@ test('shows a retryable error when block details fail to load', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Block details unavailable' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Retry/ })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /Back to home/ })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Blocks' })).toHaveAttribute('href', '/');
 });
 
 test('keeps block metadata off deployment cards and renders block sequence zero', async () => {
@@ -327,7 +327,7 @@ test('keeps block metadata off deployment cards and renders block sequence zero'
   expect(within(card).queryByText('Shard ID')).not.toBeInTheDocument();
   expect(within(card).getByRole('link', { name: 'a'.repeat(130) })).toHaveAttribute(
     'href',
-    `/transaction/${'a'.repeat(130)}`
+    `/transaction/${'a'.repeat(130)}?from=${encodeURIComponent(`/block/hash/${hashes[0]}`)}`
   );
 });
 
@@ -402,7 +402,7 @@ test('lists transactions recorded in any sibling at the height', async () => {
   expect(screen.getByText('1 deployment')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '100 ASI' })).toHaveAttribute(
     'href',
-    `/transaction/${transactionId}`
+    `/transaction/${transactionId}?from=%2Fheight%2F72418`
   );
 });
 
@@ -414,7 +414,7 @@ test('explains that a block with no deployments is one of several siblings', asy
   expect(notice).toHaveTextContent('one of 3 sibling blocks at height #72418');
   expect(within(notice).getByRole('link', { name: 'View all blocks at this height' })).toHaveAttribute(
     'href',
-    '/height/72418'
+    `/height/72418?from=${encodeURIComponent(`/block/hash/${hashes[0]}`)}`
   );
 });
 
@@ -426,7 +426,7 @@ test('links the proposer to validators with a compact key', async () => {
     name: `View validators for proposer ${proposer}`,
   });
 
-  expect(link).toHaveAttribute('href', '/validators');
+  expect(link).toHaveAttribute('href', `/validators?from=${encodeURIComponent(`/block/hash/${hashes[0]}`)}`);
   expect(link).toHaveAttribute('title', proposer);
   expect(link).toHaveTextContent(`${proposer.slice(0, 8)}…${proposer.slice(-8)}`);
 });

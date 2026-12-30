@@ -89,7 +89,7 @@ test('shows a pending deploy instead of "not found" and reloads when the deploy 
   expect(screen.queryByRole('heading', { name: 'Transaction Not Found' })).not.toBeInTheDocument();
   expect(screen.getByText(SIG)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: pending.deployer_address }))
-    .toHaveAttribute('href', `/address/${pending.deployer_address}`);
+    .toHaveAttribute('href', `/address/${pending.deployer_address}?from=${encodeURIComponent(`/transaction/${SIG}`)}`);
   expect(screen.getByText('#12')).toBeInTheDocument();
   expect(screen.getByText('Earliest proposal #13. Inclusion is not guaranteed.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Code' })).toBeInTheDocument();

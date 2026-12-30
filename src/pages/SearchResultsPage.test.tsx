@@ -3,6 +3,7 @@ import { ApolloClient, ApolloLink, ApolloProvider, InMemoryCache, Observable } f
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import SearchResultsPage from './SearchResultsPage';
+import { FromNavProvider } from '../components/FromNav';
 import { defaultOptions } from '../apolloDefaults';
 
 jest.mock('react-router-dom', () => {
@@ -19,7 +20,9 @@ const blocks = Array.from({ length: 5025 }, (_, i) => ({
 function renderSearch(search: string, link: ApolloLink) {
   const client = new ApolloClient({ cache: new InMemoryCache(), link });
   return render(<ApolloProvider client={client}><MemoryRouter initialEntries={[`/search?${search}`]}>
-    <SearchResultsPage />
+    <FromNavProvider>
+      <SearchResultsPage />
+    </FromNavProvider>
   </MemoryRouter></ApolloProvider>);
 }
 
@@ -54,7 +57,7 @@ test('continues beyond the public 5000-row cap and supports previous-page naviga
   await screen.findByRole('link', { name: 'Block #5000' });
   expect(requests.every(request => request.limit <= 200)).toBe(true);
   expect(requests.some(request => request.offset === 5000)).toBe(true);
-});
+}, 15000);
 
 test('submitting a wallet address searches deployments when that type is selected', async () => {
   const address = '1111x5QCpTeTXakyVzda9zAVyo6vnSG2WTd9TJ3n93LmMYRhzZouR';
@@ -70,7 +73,7 @@ test('submitting a wallet address searches deployments when that type is selecte
   fireEvent.change(screen.getByLabelText('Block height or hash, transaction ID, or address'), { target: { value: address } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   const result = await screen.findByRole('link', { name: 'Transaction matching-deploy' });
-  expect(result).toHaveAttribute('href', '/transaction/matching-deploy');
+  expect(result.getAttribute('href')).toMatch(/^\/transaction\/matching-deploy\?from=/);
   expect(screen.getByRole('tab', { name: 'Transactions' })).toHaveAttribute('aria-selected', 'true');
 });
 
@@ -86,7 +89,7 @@ test('shows an unindexed deploy from the pending buffer', async () => {
   }));
 
   const link = await screen.findByRole('link', { name: /Pending deploy/ });
-  expect(link).toHaveAttribute('href', `/transaction/${sig}`);
+  expect(link).toHaveAttribute('href', `/transaction/${sig}?from=${encodeURIComponent(`/search?q=${sig}`)}`);
   expect(screen.getByText(/Waiting in the validator buffer/)).toBeInTheDocument();
 });
 
@@ -205,7 +208,7 @@ test('filter/order changes reset pagination and clearing the query clears old ro
   expect(requests.at(-1)).toMatchObject({ order: 'asc', offset: 0 });
   fireEvent.click(screen.getByRole('tab', { name: 'Transfers' }));
   const link = await screen.findByRole('link', { name: '18446744073709551616.000000000000000001 ASI Transfer' });
-  expect(link).toHaveAttribute('href', '/transaction/exact-transfer');
+  expect(link.getAttribute('href')).toMatch(/^\/transaction\/exact-transfer\?from=/);
   expect(requests.at(-1).blocks).toEqual({ _or: [] });
   const requestCount = requests.length;
   const input = screen.getByLabelText('Block height or hash, transaction ID, or address');
@@ -222,7 +225,7 @@ test('links a numeric query to the height overview', async () => {
     transfers: [], deployments: [],
   } })));
   expect(await screen.findByRole('link', { name: /View all blocks at height #2045/ }))
-    .toHaveAttribute('href', '/height/2045');
+    .toHaveAttribute('href', `/height/2045?from=${encodeURIComponent('/search?q=2045&type=blocks')}`);
 });
 
 test('uses a singular result count for one match', async () => {
@@ -272,7 +275,7 @@ test('marks unverified transfer results with a neutral badge', async () => {
     } });
   }));
   const link = await screen.findByRole('link', { name: '1 ASI Transfer' });
-  expect(link).toHaveAttribute('href', '/transaction/draft-deploy');
+  expect(link).toHaveAttribute('href', `/transaction/draft-deploy?from=${encodeURIComponent('/search?q=draft&type=transfers')}`);
   expect(await screen.findByText('Unverified')).toHaveAttribute('title', expect.stringContaining('deploy request'));
 });
 

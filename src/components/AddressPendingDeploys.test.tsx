@@ -71,7 +71,7 @@ test.each([1, 2])('lists %i pending deploys submitted by the address', count => 
     .filter(link => link.getAttribute('href')?.startsWith('/transaction/'));
   expect(links).toHaveLength(count);
   links.forEach((link, index) => {
-    expect(link).toHaveAttribute('href', `/transaction/${encodeURIComponent(rows[index].sig)}`);
+    expect(link).toHaveAttribute('href', `/transaction/${encodeURIComponent(rows[index].sig)}?from=%2F`);
   });
   expect(requested).toContain('WatchAddressPendingDeploys');
 
@@ -93,7 +93,7 @@ test('shows an included deploy with its block link', () => {
   });
   expect(screen.getByText('Included')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '#34168' }))
-    .toHaveAttribute('href', '/block/hash/' + hash);
+    .toHaveAttribute('href', '/block/hash/' + hash + '?from=%2F');
 });
 
 test('notes when the address has more than the visible limit', () => {

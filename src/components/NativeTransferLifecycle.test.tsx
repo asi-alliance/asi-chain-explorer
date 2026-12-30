@@ -51,12 +51,12 @@ test('lists calls started by the deploy with status, exact amount and completion
   ]) });
 
   const rows = cells(screen.getByRole('table', { name: 'Calls started by this deploy' }));
-  expect(within(rows[0][1]).getByRole('link')).toHaveAttribute('href', `/address/${FROM}`);
-  expect(within(rows[0][2]).getByRole('link')).toHaveAttribute('href', `/address/${TO}`);
+  expect(within(rows[0][1]).getByRole('link')).toHaveAttribute('href', `/address/${FROM}?from=%2F`);
+  expect(within(rows[0][2]).getByRole('link')).toHaveAttribute('href', `/address/${TO}?from=%2F`);
   expect(rows.map((row) => row[4].textContent)).toEqual(['Pending', 'Completed', 'Rejected', 'Coalesced']);
   expect(rows.map((row) => row[3].textContent)).toEqual(['1 ASI', '1 ASI', '-0.000000000000000005 ASI', 'not-a-number']);
   const links = within(rows[1][5]).getAllByRole('link');
-  expect(links.map((link) => link.getAttribute('href'))).toEqual(['/transaction/deploy-later', '/block/hash/hash-2']);
+  expect(links.map((link) => link.getAttribute('href'))).toEqual(['/transaction/deploy-later?from=%2F', '/block/hash/hash-2?from=%2F']);
   expect(rows[0][5].textContent).toBe('--');
   expect(screen.queryByRole('table', { name: 'Calls completed by this deploy' })).not.toBeInTheDocument();
 });
@@ -70,7 +70,7 @@ test('links a completion deploy to the deploy that started the call', () => {
   expect(screen.queryByRole('table', { name: 'Calls started by this deploy' })).not.toBeInTheDocument();
   const [row] = cells(screen.getByRole('table', { name: 'Calls completed by this deploy' }));
   expect(within(row[4]).getAllByRole('link').map((link) => link.getAttribute('href')))
-    .toEqual(['/transaction/deploy-earlier', '/block/hash/hash-0']);
+    .toEqual(['/transaction/deploy-earlier?from=%2F', '/block/hash/hash-0?from=%2F']);
   expect(row[4].textContent).toContain('#0');
 });
 

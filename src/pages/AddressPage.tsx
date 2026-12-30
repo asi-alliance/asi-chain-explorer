@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import { AlertTriangle, ArrowLeft, CheckCircle2, RefreshCw, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RefreshCw, Wallet } from 'lucide-react';
 import { getPublicConfig } from '../runtimeConfig';
 import { compactDecimal, fixedDecimal, formatRaw, groupThousands, validateDecimals } from '../utils/amounts';
 import { isVaultAddress } from '../utils/addressPath';
@@ -11,6 +11,9 @@ import AddressPendingDeploys from '../components/AddressPendingDeploys';
 import AddressTransferHistory, { Direction } from '../components/AddressTransferHistory';
 import AddressDeployments from '../components/AddressDeployments';
 import CopyButton from '../components/CopyButton';
+import Breadcrumb from '../components/Breadcrumb';
+import FromLink from '../components/FromLink';
+import { shortCrumb } from '../utils/fromNav';
 import '../styles/address.css';
 
 interface BalanceSnapshot {
@@ -144,11 +147,7 @@ function AddressView({ address }: { address: string }) {
   const visibleBalance = expanded ? fullBalance : `${compactBalance} ${CURRENT_TOKEN}`;
   return (
     <div className="address-page">
-      <nav className="address-breadcrumb" aria-label="Breadcrumb">
-        <Link to="/"><ArrowLeft size={14} aria-hidden="true" /> Explorer</Link>
-        <span aria-hidden="true">/</span>
-        <span className="address-breadcrumb__current" aria-current="page">Wallet address</span>
-      </nav>
+      <Breadcrumb items={[{ label: shortCrumb(address) }]} />
 
       <header className="asi-card address-hero">
         <div className="address-hero__main">
@@ -217,7 +216,7 @@ function AddressView({ address }: { address: string }) {
           {balance && (
             <p className="address-foot">
               {error ? 'Last loaded at' : 'Finalized in'} block{' '}
-              <Link to={getBlockPath(balance.hash)}>#{balance.height}</Link>
+              <FromLink to={getBlockPath(balance.hash)}>#{balance.height}</FromLink>
             </p>
           )}
         </div>
@@ -247,12 +246,14 @@ export default function AddressPage() {
   const { address = '' } = useParams();
   if (!isVaultAddress(address)) {
     return (
-      <section className="asi-card address-invalid">
-        <AlertTriangle size={40} aria-hidden="true" />
-        <h1>Wallet address</h1>
-        <p role="alert">Invalid ASI address.</p>
-        <Link to="/" className="btn btn-secondary">Back to home</Link>
-      </section>
+      <>
+        <Breadcrumb items={[{ label: 'Wallet address' }]} />
+        <section className="asi-card address-invalid">
+          <AlertTriangle size={40} aria-hidden="true" />
+          <h1>Wallet address</h1>
+          <p role="alert">Invalid ASI address.</p>
+        </section>
+      </>
     );
   }
   return <AddressView key={address} address={address} />;

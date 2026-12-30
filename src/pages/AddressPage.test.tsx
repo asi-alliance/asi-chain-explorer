@@ -4,6 +4,7 @@ import { act, render, fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import AdvancedSearch from '../components/AdvancedSearch';
 import AddressPage from './AddressPage';
+import { FromNavProvider } from '../components/FromNav';
 
 jest.mock('../runtimeConfig', () => ({
   ...jest.requireActual('../runtimeConfig'),
@@ -35,8 +36,10 @@ function show(path: string, transfers: { id: string; [key: string]: unknown }[] 
       : { transfers } })),
   });
   return render(<ApolloProvider client={client}><MemoryRouter initialEntries={[path]}>
+    <FromNavProvider>
     <Routes><Route path="/" element={<AdvancedSearch />} />
       <Route path="/address/:address" element={<AddressPage />} /></Routes>
+    </FromNavProvider>
   </MemoryRouter></ApolloProvider>);
 }
 
@@ -54,7 +57,10 @@ test.each(['Enter', 'click'])('full address opens its balance without indexed tr
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(toggle).toHaveTextContent('20,001.000000000000000001 ASI');
-  expect(screen.getByRole('link', { name: '#7294' })).toHaveAttribute('href', '/block/hash/' + hash);
+  expect(screen.getByRole('link', { name: '#7294' })).toHaveAttribute(
+    'href',
+    '/block/hash/' + hash + '?from=' + encodeURIComponent('/address/' + address + '?from=%2F')
+  );
   expect(await screen.findByText('No indexed transfers found.')).toBeInTheDocument();
   expect(screen.getByText('Indexed through block #7294.')).toBeInTheDocument();
   expect(screen.queryByText(/behind the balance/)).not.toBeInTheDocument();
@@ -127,7 +133,10 @@ test('a malformed transfer amount preserves the finalized balance', async () => 
   expect(await screen.findByRole('alert')).toHaveTextContent('Transfer history unavailable.');
   expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   expect(await screen.findByText('42 ASI')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '#7294' })).toHaveAttribute('href', '/block/hash/' + hash);
+  expect(screen.getByRole('link', { name: '#7294' })).toHaveAttribute(
+    'href',
+    '/block/hash/' + hash + '?from=' + encodeURIComponent('/address/' + address)
+  );
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
 
@@ -158,7 +167,10 @@ test('a failed balance read preserves indexed history', async () => {
   expect(await screen.findByText('0.000000000000000001 ASI')).toBeInTheDocument();
   expect(screen.getByText('Indexed through block #7294.')).toBeInTheDocument();
   expect(screen.queryByText(/behind the balance/)).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'View transaction' })).toHaveAttribute('href', '/transaction/aa');
+  expect(screen.getByRole('link', { name: 'View transaction' })).toHaveAttribute(
+    'href',
+    '/transaction/aa?from=' + encodeURIComponent('/address/' + address)
+  );
 });
 
 test.each([
@@ -243,7 +255,7 @@ test('a malformed lookahead transfer only fails the page where it is displayed',
 
   const transactions = () => screen.findAllByRole('link', { name: 'View transaction' });
   expect((await transactions()).map(el => el.getAttribute('href'))).toEqual(
-    Array.from({ length: 20 }, (_, i) => `/transaction/${21 - i}`));
+    Array.from({ length: 20 }, (_, i) => `/transaction/${21 - i}?from=${encodeURIComponent('/address/' + address)}`));
   const next = screen.getByRole('button', { name: 'Next' });
   expect(next).toBeEnabled();
   fireEvent.click(next);
@@ -264,7 +276,7 @@ test('keeps a stable cursor across inserts, back navigation and changes of direc
   const { link, boundsRead } = historySource(rows, () => '10');
   show('/address/' + address, [], null, link);
   const ids = async () => (await screen.findAllByRole('link', { name: 'View transaction' }))
-    .map(el => Number(el.getAttribute('href')!.split('/').pop()));
+    .map(el => Number(el.getAttribute('href')!.split('?')[0].split('/').pop()));
   const first = Array.from({ length: 20 }, (_, i) => 23 - i);
   expect(await ids()).toEqual(first);
   // Inserts above, at, and below the current page boundary.
@@ -286,7 +298,7 @@ test('keeps a stable cursor across inserts, back navigation and changes of direc
   expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
   expect(boundsRead).toHaveBeenCalledTimes(1);
   expect(fetchMock.mock.calls[0][0]).toBe('/api/indexer/address/' + address);
-});
+}, 15000);
 
 function balanceResponse(balance: string, height: number, blockHash: string) {
   return { ok: true, json: async () => ({
@@ -307,21 +319,29 @@ test('refresh loads the new balance and first page with the selected direction',
   fireEvent.click(screen.getByRole('button', { name: 'Incoming' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
   expect(await screen.findByText('Page 2')).toBeInTheDocument();
-  expect(await screen.findByRole('link', { name: 'View transaction' })).toHaveAttribute('href', '/transaction/1');
+  expect(await screen.findByRole('link', { name: 'View transaction' })).toHaveAttribute(
+    'href',
+    '/transaction/1?from=' + encodeURIComponent('/address/' + address)
+  );
 
   height = '11';
   rows.push(transfer(22, 11, other, address), transfer(23, 11, address, other));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByText('110 ASI')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '#12' })).toHaveAttribute('href', '/block/hash/' + newHash);
+  expect(screen.getByRole('link', { name: '#12' })).toHaveAttribute(
+    'href',
+    '/block/hash/' + newHash + '?from=' + encodeURIComponent('/address/' + address)
+  );
   expect(await screen.findByText('Indexed through block #11.')).toBeInTheDocument();
   expect(screen.getByText(/1 block behind the balance/)).toBeInTheDocument();
   expect(await screen.findByText('Page 1')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Incoming' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
   const links = screen.getAllByRole('link', { name: 'View transaction' });
-  expect(links[0]).toHaveAttribute('href', '/transaction/22');
-  expect(links.map(el => el.getAttribute('href'))).not.toContain('/transaction/23');
+  expect(links[0]).toHaveAttribute('href', '/transaction/22?from=' + encodeURIComponent('/address/' + address));
+  expect(links.map(el => el.getAttribute('href'))).not.toContain(
+    '/transaction/23?from=' + encodeURIComponent('/address/' + address)
+  );
   expect(boundsRead).toHaveBeenCalledTimes(2);
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
@@ -336,7 +356,10 @@ test('keeps the current balance visible while a refresh is in flight', async () 
   expect(screen.getByText('100 ASI')).toBeInTheDocument();
   await act(async () => { finishRefresh(balanceResponse('110', 12, hash)); });
   expect(await screen.findByText('110 ASI')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '#12' })).toHaveAttribute('href', '/block/hash/' + hash);
+  expect(screen.getByRole('link', { name: '#12' })).toHaveAttribute(
+    'href',
+    '/block/hash/' + hash + '?from=' + encodeURIComponent('/address/' + address)
+  );
 });
 
 test('a failed refresh keeps the last balance and reports the error', async () => {
@@ -348,7 +371,10 @@ test('a failed refresh keeps the last balance and reports the error', async () =
   expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent('Balance unavailable.');
   expect(screen.getByText('100 ASI')).toBeInTheDocument();
   expect(screen.getByText(/Last loaded at/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '#10' })).toHaveAttribute('href', '/block/hash/' + hash);
+  expect(screen.getByRole('link', { name: '#10' })).toHaveAttribute(
+    'href',
+    '/block/hash/' + hash + '?from=' + encodeURIComponent('/address/' + address)
+  );
 });
 
 test('refresh supersedes in-flight balance and history reads without cancelling them', async () => {

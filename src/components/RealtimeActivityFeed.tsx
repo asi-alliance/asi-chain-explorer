@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import FromLink from './FromLink';
 import { formatLocalTime, formatRelativeTime } from '../utils/time';
 import { Activity, Clock, Zap, Database, TrendingUp, AlertTriangle, RefreshCw, ArrowUp } from 'lucide-react';
 import { useQuery } from '@apollo/client';
@@ -87,13 +88,13 @@ function ActivityRow({ activity, compact, now }: { activity: ActivityItem; compa
       </span>
       <div className="live-activity__body">
         {activity.href ? (
-          <Link
+          <FromLink
             to={activity.href}
             className="live-activity__title"
             aria-label={activity.ariaLabel}
           >
             {activity.title}
-          </Link>
+          </FromLink>
         ) : (
           <span className="live-activity__title">{activity.title}</span>
         )}
@@ -329,7 +330,11 @@ const RealtimeActivityFeed: React.FC<RealtimeActivityFeedProps> = ({
         <div className="live-activity__heading">
           <Activity size={compact ? 20 : 24} aria-hidden="true" />
           <div>
-            <h2>Live Activity</h2>
+            <h2>
+              <Link to="/transactions" className="live-activity__heading-link">
+                Live Activity
+              </Link>
+            </h2>
             {!compact && <p>Live updates from the ASI Chain network</p>}
           </div>
         </div>

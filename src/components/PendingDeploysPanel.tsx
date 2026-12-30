@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import FromLink from './FromLink';
 import { formatRelativeTime } from '../utils/time';
 import { motion, useReducedMotion } from 'framer-motion';
 import { AnimatePresence } from './AnimatePresenceWrapper';
@@ -91,9 +91,9 @@ const PendingDeploysPanel: React.FC = () => {
                         <motion.tr key={deploy.sig} layout={reducedMotion ? false : 'position'}
                           animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
                           <td className="hash-cell">
-                            <Link to={`/transaction/${encodeURIComponent(deploy.sig)}`} className="mono" title={deploy.sig}>
+                            <FromLink to={`/transaction/${encodeURIComponent(deploy.sig)}`} className="mono" title={deploy.sig}>
                               {shortKey(deploy.sig)}
-                            </Link>
+                            </FromLink>
                           </td>
                           <td className="text-3 mono" title={deploy.deployer_address}>
                             <WalletAddressLink address={deploy.deployer_address} short />

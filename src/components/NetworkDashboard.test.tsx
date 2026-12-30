@@ -125,11 +125,11 @@ test('shows consensus health and links the latest height', () => {
   expect(screen.getByText('No validators in quarantine')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '10,275' })).toHaveAttribute(
     'href',
-    '/height/10275'
+    '/height/10275?from=%2F'
   );
   expect(screen.getByRole('link', { name: '3 / 3' })).toHaveAttribute(
     'href',
-    '/validators'
+    '/validators?from=%2F'
   );
 });
 
@@ -314,7 +314,7 @@ test('keeps a height above 2^53 exact in the card and its link', () => {
 
   expect(screen.getByRole('link', { name: '9,007,199,254,740,993' })).toHaveAttribute(
     'href',
-    '/height/9007199254740993'
+    '/height/9007199254740993?from=%2F'
   );
 });
 
@@ -349,7 +349,7 @@ test('shows the indexer status, sync progress and last indexed block', () => {
   expect(screen.getByText('Checked every 15 seconds')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '10,450' })).toHaveAttribute(
     'href',
-    '/height/10450'
+    '/height/10450?from=%2F'
   );
   expect(screen.getByRole('progressbar', { name: 'Sync Progress progress' })).toHaveAttribute(
     'aria-valuenow',

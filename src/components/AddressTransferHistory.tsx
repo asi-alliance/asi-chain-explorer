@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { ADDRESS_HISTORY_BOUNDS, ADDRESS_TRANSFERS } from '../graphql/address';
-import { Link } from 'react-router-dom';
+import FromLink from './FromLink';
 import {
   AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, Database, Inbox,
 } from 'lucide-react';
@@ -107,7 +107,7 @@ function TransferPages({ address, direction, maxId, indexedHeight }: PageProps) 
               const kind = transferDirection(row, address);
               return <tr key={row.id}>
                 <td className="block-cell">
-                  <Link to={`/height/${encodeURIComponent(String(row.block_number))}`}>#{row.block_number}</Link>
+                  <FromLink to={`/height/${encodeURIComponent(String(row.block_number))}`}>#{row.block_number}</FromLink>
                 </td>
                 <td className="mono"><WalletAddressLink address={row.from_address} short /></td>
                 <td className="mono"><WalletAddressLink address={row.to_address} short /></td>
@@ -130,9 +130,9 @@ function TransferPages({ address, direction, maxId, indexedHeight }: PageProps) 
                   </div>
                 </td>
                 <td>
-                  <Link className="address-tx-link" to={`/transaction/${encodeURIComponent(row.deploy_id)}`}>
+                  <FromLink className="address-tx-link" to={`/transaction/${encodeURIComponent(row.deploy_id)}`}>
                     View transaction <ArrowUpRight size={13} aria-hidden="true" />
-                  </Link>
+                  </FromLink>
                 </td>
               </tr>;
             })}</tbody>

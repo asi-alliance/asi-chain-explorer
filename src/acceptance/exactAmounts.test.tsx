@@ -150,9 +150,9 @@ test('deploy overview shows full transfer addresses instead of shortened labels'
   }) : undefined));
 
   expect(await screen.findByRole('link', { name: sender }))
-    .toHaveAttribute('href', `/address/${encodeURIComponent(sender)}`);
+    .toHaveAttribute('href', `/address/${encodeURIComponent(sender)}?from=${encodeURIComponent(`/transaction/${DEPLOY_ID}`)}`);
   expect(screen.getByRole('link', { name: receiver }))
-    .toHaveAttribute('href', `/address/${encodeURIComponent(receiver)}`);
+    .toHaveAttribute('href', `/address/${encodeURIComponent(receiver)}?from=${encodeURIComponent(`/transaction/${DEPLOY_ID}`)}`);
   expect(screen.queryByText('1111x5QC…hzZouR')).not.toBeInTheDocument();
   expect(screen.queryByText('11112HCv…S2LyH')).not.toBeInTheDocument();
 });

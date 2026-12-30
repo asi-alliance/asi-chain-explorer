@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { Link } from 'react-router-dom';
+import FromLink from './FromLink';
 import { GET_NATIVE_TRANSFER_LIFECYCLE } from '../graphql/nativeTransfers';
 import { CURRENT_TOKEN } from '../utils/constants';
 import { heightLabel } from '../utils/blockHeight';
@@ -76,11 +76,11 @@ const DeployRef: React.FC<{ deployId?: string | null; blockHash?: string | null;
   if (!deployId) return <span className="text-muted">--</span>;
   return (
     <span>
-      <Link to={`/transaction/${deployId}`} className="mono" title={deployId}>{shortKey(deployId)}</Link>
+      <FromLink to={`/transaction/${deployId}`} className="mono" title={deployId}>{shortKey(deployId)}</FromLink>
       {blockHash && (
         <>
           {' in block '}
-          <Link to={getBlockPath(blockHash, blockNumber)}>{heightLabel(blockNumber)}</Link>
+          <FromLink to={getBlockPath(blockHash, blockNumber)}>{heightLabel(blockNumber)}</FromLink>
         </>
       )}
     </span>

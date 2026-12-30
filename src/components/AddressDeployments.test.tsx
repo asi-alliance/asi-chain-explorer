@@ -47,9 +47,9 @@ test('lists contract deployments for the address and links them', () => {
   const queryText = print(GET_ADDRESS_DEPLOYMENTS);
   expect(queryText).toContain('deployment_type: {_eq: "smart_contract"}');
   expect(queryText).not.toContain('_not: {transfers: {}}');
-  expect(screen.getByRole('link', { name: '#42' })).toHaveAttribute('href', '/height/42');
+  expect(screen.getByRole('link', { name: '#42' })).toHaveAttribute('href', '/height/42?from=%2F');
   expect(screen.getByRole('link', { name: new RegExp(deployId.slice(0, 8)) }))
-    .toHaveAttribute('href', `/transaction/${deployId}`);
+    .toHaveAttribute('href', `/transaction/${deployId}?from=%2F`);
   expect(useQuery).toHaveBeenCalledWith(
     GET_ADDRESS_DEPLOYMENTS,
     expect.objectContaining({ variables: { address, limit: 50, offset: 0 } })

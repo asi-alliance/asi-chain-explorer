@@ -2,7 +2,9 @@ import React from 'react';
 import { useQuery } from '@apollo/client';
 import { formatLocalTime, formatRelativeTime } from '../utils/time';
 import { Clock } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import FromLink from '../components/FromLink';
+import { useFromNav } from '../hooks/useFromNav';
 import { GET_PENDING_DEPLOY } from '../graphql/queries';
 import { addressPath, isVaultAddress } from '../utils/addressPath';
 import { heightInput } from '../utils/blockHeight';
@@ -43,7 +45,7 @@ function relativeTime(timestamp: number): string {
 
 const SearchResultsPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
+  const { go } = useFromNav();
   const { add: addRecentSearch } = useRecentSearches();
   const query = (params.get('q') || '').trim();
   const type = (['blocks', 'transfers', 'deployments'].includes(params.get('type') || '')
@@ -118,7 +120,7 @@ const SearchResultsPage: React.FC = () => {
       event.preventDefault();
       const value = new FormData(event.currentTarget).get('query')?.toString().trim() || '';
       addRecentSearch(value);
-      if (type === 'all' && isVaultAddress(value)) navigate(addressPath(value));
+      if (type === 'all' && isVaultAddress(value)) go(addressPath(value));
       else update('q', value);
     }}>
       <label className="search-results__sr-only" htmlFor="search-query">
@@ -136,19 +138,19 @@ const SearchResultsPage: React.FC = () => {
     </form>
 
     {isVaultAddress(query) && (
-      <Link className="search-results__wallet" to={addressPath(query)}>
+      <FromLink className="search-results__wallet" to={addressPath(query)}>
         View wallet address
         <span aria-hidden="true">→</span>
-      </Link>
+      </FromLink>
     )}
     {height !== null && (
-      <Link className="search-results__height" to={`/height/${height}`}>
+      <FromLink className="search-results__height" to={`/height/${height}`}>
         View all blocks at height #{height}
         <span aria-hidden="true">→</span>
-      </Link>
+      </FromLink>
     )}
     {pending && !pendingIndexed && (
-      <Link
+      <FromLink
         className="search-results__pending"
         to={`/transaction/${encodeURIComponent(pending.sig)}`}
       >
@@ -162,7 +164,7 @@ const SearchResultsPage: React.FC = () => {
           </small>
         </span>
         <span aria-hidden="true">View →</span>
-      </Link>
+      </FromLink>
     )}
 
     <div className="search-results__tabs" role="tablist" aria-label="Result type">
@@ -262,10 +264,10 @@ const SearchResultsPage: React.FC = () => {
                   <span className={`search-results__badge search-results__badge--${row.type}`}>{label}</span>
                   <div className="search-results__body">
                     <div className="search-results__title-row">
-                      <Link className="search-results__title" to={row.path}
+                      <FromLink className="search-results__title" to={row.path}
                         title={row.data?.deploy_id || row.data?.block_hash || row.title}>
                         {displayTitle}
-                      </Link>
+                      </FromLink>
                       {transferStatus && !transferStatus.completed && (
                         <span
                           className={`search-results__status search-results__status--${transferStatus.tone}`}
