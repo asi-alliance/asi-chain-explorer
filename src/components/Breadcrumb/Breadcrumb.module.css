@@ -1,0 +1,26 @@
+.crumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+.segment {
+  display: contents;
+}
+
+.crumb a {
+  color: var(--asi-lime);
+  text-decoration: none;
+}
+
+.crumb a:hover {
+  text-decoration: underline;
+}
+
+.current {
+  color: var(--text-secondary);
+}
