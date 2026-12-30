@@ -100,7 +100,7 @@
   gap: 10px;
 }
 
-.paletteTop > :first-child {
+.paletteSearch {
   flex: 1 1 auto;
 }
 
@@ -127,7 +127,7 @@
   font-size: 11px;
 }
 
-.paletteHint kbd {
+.paletteHintKey {
   padding: 2px 5px;
   border: 1px solid var(--border-light);
   border-bottom-width: 2px;

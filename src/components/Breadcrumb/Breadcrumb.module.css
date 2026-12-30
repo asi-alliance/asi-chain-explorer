@@ -12,12 +12,12 @@
   display: contents;
 }
 
-.crumb a {
+.link {
   color: var(--asi-lime);
   text-decoration: none;
 }
 
-.crumb a:hover {
+.link:hover {
   text-decoration: underline;
 }
 

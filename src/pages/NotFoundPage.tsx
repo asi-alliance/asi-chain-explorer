@@ -21,7 +21,6 @@ const NotFoundPage: React.FC = () => {
 
         <div className="not-found__search">
           <AdvancedSearch
-            embedded={true}
             variant="page"
             placeholder="Search: height, block hash, deploy id, address…"
           />

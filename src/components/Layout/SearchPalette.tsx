@@ -24,6 +24,7 @@ export default function SearchPalette({ dialogRef, onClose }: SearchPaletteProps
       >
         <div className={styles.paletteTop}>
           <AdvancedSearch
+            className={styles.paletteSearch}
             variant="palette"
             autoFocus
             showRecent
@@ -35,7 +36,9 @@ export default function SearchPalette({ dialogRef, onClose }: SearchPaletteProps
           </button>
         </div>
         <p className={styles.paletteHint}>
-          <kbd>Esc</kbd> close · <kbd>↵</kbd> open · <kbd>Ctrl K</kbd> toggle
+          <kbd className={styles.paletteHintKey}>Esc</kbd> close ·{' '}
+          <kbd className={styles.paletteHintKey}>↵</kbd> open ·{' '}
+          <kbd className={styles.paletteHintKey}>Ctrl K</kbd> toggle
         </p>
       </div>
     </div>

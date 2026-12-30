@@ -23,10 +23,7 @@ export default function Layout({ children }: LayoutProps) {
         <HeaderNav />
         <div className={styles.headerRight}>
           <div className={styles.searchSlot}>
-            <AdvancedSearch
-              embedded
-              placeholder="Search: height, block hash, deploy id, address…"
-            />
+            <AdvancedSearch placeholder="Search: height, block hash, deploy id, address…" />
           </div>
         </div>
       </header>

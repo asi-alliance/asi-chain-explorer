@@ -16,21 +16,25 @@ import SearchResultsPanel from './SearchResultsPanel';
 import styles from './AdvancedSearch.module.css';
 
 interface AdvancedSearchProps {
-  embedded?: boolean;
   placeholder?: string;
   variant?: 'header' | 'palette' | 'page';
   autoFocus?: boolean;
   showRecent?: boolean;
   onNavigate?: () => void;
+  className?: string;
+}
+
+function joinClass(...parts: Array<string | false | undefined>) {
+  return parts.filter(Boolean).join(' ');
 }
 
 export default function AdvancedSearch({
-  embedded = false,
   placeholder = SEARCH_PLACEHOLDER,
   variant = 'header',
   autoFocus = false,
   showRecent = false,
   onNavigate,
+  className,
 }: AdvancedSearchProps) {
   const navigate = useNavigate();
   const { go } = useFromNav();
@@ -173,14 +177,14 @@ export default function AdvancedSearch({
     inputRef.current?.focus();
   };
 
-  const rootClass = [
-    styles.search,
-    embedded ? styles.embedded : '',
-    variant === 'palette' ? styles.palette : '',
-    variant === 'page' ? styles.page : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const rootClass = joinClass(styles.search, className);
+  const fieldClass = joinClass(styles.field, variant === 'palette' && styles.fieldPalette);
+  const inputClass = joinClass(
+    styles.input,
+    Boolean(search.query) && styles.hasClear,
+    variant === 'palette' && styles.inputPalette,
+    variant === 'page' && styles.inputPage,
+  );
 
   return (
     <div
@@ -191,11 +195,11 @@ export default function AdvancedSearch({
         if (next && !event.currentTarget.contains(next)) close();
       }}
     >
-      <div className={styles.field} onClick={() => inputRef.current?.focus()}>
+      <div className={fieldClass} onClick={() => inputRef.current?.focus()}>
         <Search className={styles.leading} size={16} aria-hidden="true" />
         <input
           ref={inputRef}
-          className={`${styles.input} ${search.query ? styles.hasClear : ''}`}
+          className={inputClass}
           type="search"
           role="combobox"
           aria-label="Search blocks, transactions, and wallet addresses"
@@ -253,6 +257,7 @@ export default function AdvancedSearch({
 
       {isOpen && (
         <SearchResultsPanel
+          variant={variant}
           trimmed={search.trimmed}
           wallet={search.wallet}
           tooShort={search.tooShort}

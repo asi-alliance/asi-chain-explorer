@@ -1197,22 +1197,6 @@ code, .code {
     background-color: rgb(54, 54, 54);
 }
 
-/* Logo styling */
-.asi-logo {
-    height: 45px;
-    width: auto;
-}
-
-/* Inverted logo for dark theme */
-.asi-logo-inverted {
-    filter: invert(1) brightness(1.2) contrast(1.1);
-    transition: filter 0.3s ease;
-}
-
-.asi-logo-inverted:hover {
-    filter: invert(1) brightness(1.4) contrast(1.2);
-}
-
 /* Network Status */
 .network-status {
     display: flex;

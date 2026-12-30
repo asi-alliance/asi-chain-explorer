@@ -21,12 +21,16 @@ export default function Breadcrumb({ items = [], fallback = '/' }: BreadcrumbPro
 
   return (
     <nav className={styles.crumb} aria-label="Breadcrumb">
-      <Link to={target}>{crumbLabel(target)}</Link>
+      <Link className={styles.link} to={target}>
+        {crumbLabel(target)}
+      </Link>
       {items.map((item, index) => (
         <span className={styles.segment} key={`${index}-${String(item.label)}`}>
           <span aria-hidden="true">/</span>
           {item.to ? (
-            <FromLink to={item.to}>{item.label}</FromLink>
+            <FromLink className={styles.link} to={item.to}>
+              {item.label}
+            </FromLink>
           ) : (
             <span
               className={styles.current}

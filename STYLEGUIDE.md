@@ -62,6 +62,8 @@ Monetary values stay exact. Follow
 - Page-specific rules live in the matching `src/styles/*.css` file
 - Header, search and breadcrumb components live in their own folders with a
   colocated `*.module.css` file. Shared tokens stay in `global.css`.
+- Style a component through its own classes and props. A parent does not
+  restyle a child with descendant selectors.
 - Explorer controls are written in this repository.
 - Keep amount, hash and address copy actions available
 - Status labels stay consistent: Confirmed / Unfinalized, Unverified for

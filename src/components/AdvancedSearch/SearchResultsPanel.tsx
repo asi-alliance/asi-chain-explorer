@@ -16,6 +16,7 @@ import type { RecentSearch } from '../../hooks/useRecentSearches';
 import styles from './AdvancedSearch.module.css';
 
 interface SearchResultsPanelProps {
+  variant?: 'header' | 'palette' | 'page';
   trimmed: string;
   wallet: boolean;
   tooShort: boolean;
@@ -38,7 +39,12 @@ function rowClass(active: boolean, isDefault: boolean) {
   return `${styles.row} ${active || isDefault ? styles.isActive : ''}`.trim();
 }
 
+function joinClass(...parts: Array<string | false | undefined>) {
+  return parts.filter(Boolean).join(' ');
+}
+
 export default function SearchResultsPanel({
+  variant = 'header',
   trimmed,
   wallet,
   tooShort,
@@ -72,7 +78,14 @@ export default function SearchResultsPanel({
   };
 
   return (
-    <div id="asi-search-results" className={styles.panel}>
+    <div
+      id="asi-search-results"
+      className={joinClass(
+        styles.panel,
+        variant === 'palette' && styles.panelPalette,
+        variant === 'page' && styles.panelPage,
+      )}
+    >
       <div className={styles.scroll}>
         {wallet && (
           <section className={styles.group}>
@@ -102,8 +115,8 @@ export default function SearchResultsPanel({
             {[0, 1, 2].map((row) => (
               <div className={styles.skeleton} key={row}>
                 <span className={styles.skeletonLines}>
-                  <span />
-                  <span />
+                  <span className={styles.skeletonBarStart} />
+                  <span className={styles.skeletonBarEnd} />
                 </span>
               </div>
             ))}
@@ -113,7 +126,7 @@ export default function SearchResultsPanel({
         {!wallet && !loading && error && (
           <div className={styles.state} role="alert">
             <p className={styles.stateTitle}>Search is temporarily unavailable.</p>
-            <p>Check your connection and try again.</p>
+            <p className={styles.stateText}>Check your connection and try again.</p>
             <button type="button" className={styles.retry} onClick={onRetry}>
               Try again
             </button>
@@ -123,13 +136,13 @@ export default function SearchResultsPanel({
         {!wallet && !loading && !error && tooShort && (
           <div className={styles.state}>
             <p className={styles.stateTitle}>Keep typing…</p>
-            <p>Enter at least 2 characters, or a block height.</p>
+            <p className={styles.stateText}>Enter at least 2 characters, or a block height.</p>
           </div>
         )}
 
         {!wallet && !loading && !error && !tooShort && trimmed && results.length === 0 && (
           <div className={styles.state}>
-            <p>No matches. Check the height or identifier.</p>
+            <p className={styles.stateText}>No matches. Check the height or identifier.</p>
           </div>
         )}
 
@@ -179,7 +192,7 @@ export default function SearchResultsPanel({
           <div className={styles.recent}>
             <div className={styles.recentHead}>
               <span>Recent searches</span>
-              <button type="button" onClick={onClearRecent}>
+              <button type="button" className={styles.recentClear} onClick={onClearRecent}>
                 Clear
               </button>
             </div>
@@ -199,9 +212,13 @@ export default function SearchResultsPanel({
         {showIdleHint && !loading && !error && !(showRecent && recent.length > 0) && (
           <div className={`${styles.state} ${styles.stateIdle}`}>
             <p className={styles.stateTitle}>Search the chain</p>
-            <p>Block height or hash, transaction ID, or wallet address.</p>
+            <p className={styles.stateText}>
+              Block height or hash, transaction ID, or wallet address.
+            </p>
             <p className={styles.examples}>
-              <code>12345</code> · <code>0ab3…cdef</code> · <code>1111…</code>
+              <code className={styles.example}>12345</code> ·{' '}
+              <code className={styles.example}>0ab3…cdef</code> ·{' '}
+              <code className={styles.example}>1111…</code>
             </p>
           </div>
         )}
@@ -212,11 +229,12 @@ export default function SearchResultsPanel({
           <span className={styles.keys} aria-hidden="true">
             {results.length > 0 && (
               <>
-                <kbd>↑</kbd>
-                <kbd>↓</kbd> navigate <kbd>↵</kbd> open
+                <kbd className={styles.key}>↑</kbd>
+                <kbd className={styles.key}>↓</kbd> navigate <kbd className={styles.key}>↵</kbd>{' '}
+                open
               </>
             )}
-            <kbd>esc</kbd> close
+            <kbd className={styles.key}>esc</kbd> close
           </span>
           <Link className={styles.all} to={searchUrl} onClick={rememberAndLeave}>
             See all results

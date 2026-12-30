@@ -2,6 +2,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  color: var(--off-white);
 }
 
 .mark {
@@ -9,7 +10,7 @@
 }
 
 .text {
-  color: var(--Primary-Black, #fff);
+  color: inherit;
   font-family: 'Roboto Mono', monospace;
   font-style: normal;
   font-weight: 700;
