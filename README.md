@@ -237,7 +237,9 @@ Build the static site with `REACT_APP_PROTOCOL_PROFILE=ca-canary`,
 `REACT_APP_NATIVE_TOKEN_DECIMALS=18` and an optional `REACT_APP_NETWORK_NAME`.
 For a subdirectory, set `PUBLIC_URL=/explorer` at build time and serve the
 bundle under `/explorer/` with a fallback to `/explorer/index.html` for client routes.
-The default build keeps the existing network UI.
+The default build keeps the existing network UI. For a root-path Docker
+deployment, the production build accepts `REACT_APP_PROTOCOL_PROFILE` and
+`REACT_APP_NETWORK_NAME` as build arguments.
 
 Point both GraphQL URLs in `config.js` at a read-only endpoint such as
 `/explorer/graphql` with WebSocket upgrades enabled. Set

@@ -266,6 +266,33 @@ test('keeps detail tab switches out of browser history', async () => {
   await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/));
 });
 
+test('canary keeps missing transfers and fees distinct from zero', async () => {
+  const previous = process.env.REACT_APP_PROTOCOL_PROFILE;
+  process.env.REACT_APP_PROTOCOL_PROFILE = 'ca-canary';
+  try {
+    renderLookup({
+      details: {
+        data: { deployments: [{
+          __typename: 'deployments', deploy_id: SIG, sig: SIG, deployer: '04' + 'ab'.repeat(32),
+          term: 'Nil', timestamp: '1762770000000', deployment_type: 'smart_contract',
+          phlo_cost: null, phlo_price: '1', phlo_limit: '20000',
+          valid_after_block_number: '0', status: 'included', errored: false,
+          block_number: '904', block_hash: 'b'.repeat(64), created_at: '2026-11-11T00:00:00',
+          transfers: [], block: null,
+        }] },
+        refetch: jest.fn(),
+      },
+    });
+    expect(await screen.findByText(/Settled fee unavailable/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Transfers unavailable' }));
+    expect(await screen.findByText(/does not report settled transfers/)).toBeInTheDocument();
+    expect(screen.queryByText(/Transfers \(0\)/)).not.toBeInTheDocument();
+  } finally {
+    if (previous === undefined) delete process.env.REACT_APP_PROTOCOL_PROFILE;
+    else process.env.REACT_APP_PROTOCOL_PROFILE = previous;
+  }
+});
+
 test('shows an unverified transfer as a neutral Unverified label', async () => {
   renderLookup({
     details: {

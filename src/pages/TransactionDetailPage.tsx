@@ -129,7 +129,8 @@ const TransactionDetail: React.FC<{ transactionId?: string }> = ({ transactionId
   const transfers = transaction?.transfers || [];
   const block = transaction?.block;
   // Calls started here show up before the ledger has a transfer, so the tab label counts them too.
-  const lifecycle = useNativeTransferLifecycle(transaction?.deploy_id);
+  const historyUnavailable = isCanary() && String(transaction?.block_number) !== '0';
+  const lifecycle = useNativeTransferLifecycle(isCanary() ? null : transaction?.deploy_id);
   const lifecycleLabel = lifecycleCallLabel(lifecycle);
 
   // A deploy that is not in a block yet exists only in the pending-deploy
@@ -192,8 +193,9 @@ const TransactionDetail: React.FC<{ transactionId?: string }> = ({ transactionId
 
     const fee = deploymentFee(transaction);
     const data = {
-      transaction,
-      transfers,
+      transaction: historyUnavailable ? { ...transaction, transfers: null } : transaction,
+      transfers: historyUnavailable ? null : transfers,
+      ...(historyUnavailable && { transfer_history: 'unavailable' }),
       block,
       exported_at: new Date().toISOString()
     };
@@ -221,7 +223,7 @@ Fee: ${fee ? `${fee.asi} ${CURRENT_TOKEN}` : 'N/A'}
 Type: ${transaction.deployment_type || 'Unknown'}
 
 ${transaction.error_message ? `Error: ${transaction.error_message}\n` : ''}
-${transfers.length > 0 ? `\nTransfers (${transfers.length}):\n${transfers.map((t: any) => 
+${historyUnavailable ? 'Transfer history unavailable' : transfers.length > 0 ? `\nTransfers (${transfers.length}):\n${transfers.map((t: any) =>
   `- ${t.amount_asi} ${CURRENT_TOKEN} from ${t.from_address} to ${t.to_address} (${transferStatusView(t.status).label})`
 ).join('\n')}` : ''}
 
@@ -364,10 +366,11 @@ Exported at: ${new Date().toLocaleString()}
       : 'The transaction has been processed and included in the blockchain.';
   const statusClass = transaction.errored ? ' is-error' : transaction.status === 'pending' ? ' is-pending' : '';
 
+  const transferTitle = historyUnavailable ? 'Transfers unavailable' : `Transfers (${transfers.length})`;
   const tabs = [
     { key: 'overview', label: 'Overview', icon: <Activity size={16} /> },
     { key: 'code', label: 'Code', icon: <Code size={16} /> },
-    { key: 'transfers', label: `Transfers (${transfers.length})${lifecycleLabel ? ` · ${lifecycleLabel}` : ''}`, icon: <TrendingUp size={16} /> },
+    { key: 'transfers', label: `${transferTitle}${lifecycleLabel ? ` · ${lifecycleLabel}` : ''}`, icon: <TrendingUp size={16} /> },
     { key: 'block', label: 'Block Info', icon: <Database size={16} /> }
   ];
 
@@ -751,7 +754,7 @@ Exported at: ${new Date().toLocaleString()}
 
   const renderTransfersTab = () => (
     <div className="asi-card">
-      <h3 style={{ marginBottom: '1rem' }}>Transfers ({transfers.length})</h3>
+      <h3 style={{ marginBottom: '1rem' }}>{transferTitle}</h3>
       
       {transfers.length === 0 ? (
         <div style={{
@@ -760,7 +763,9 @@ Exported at: ${new Date().toLocaleString()}
           color: '#6b7280'
         }}>
           <TrendingUp size={48} style={{ marginBottom: '1rem', opacity: 0.5 }} />
-          <p>No transfers found for this transaction</p>
+          <p>{historyUnavailable
+            ? 'The node does not report settled transfers for this deploy.'
+            : 'No transfers found for this transaction'}</p>
         </div>
       ) : (
         <div style={{ gap: '1rem' }}>

@@ -4,7 +4,7 @@ import React, {
     useMemo,
 } from "react";
 import { useQuery, useLazyQuery } from "@apollo/client";
-import { deploymentStatus } from "../deployment";
+import { deploymentStatus, isCanary } from "../deployment";
 import {
     GET_PAGINATED_TRANSACTIONS,
     GET_TRANSACTION_COUNTS,
@@ -341,12 +341,13 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             : activeTab === "transfers"
                 ? totalSearchTransfers
                 : totalSearchDeployments;
+    const transferLabel = isCanary() ? "Genesis allocations" : "ASI transfers";
     const searchLabel = activeTab === "contract"
         ? "contract deploys"
         : activeTab === "other"
             ? "other deploys"
             : activeTab === "transfers"
-                ? "ASI transfers"
+                ? transferLabel
                 : "deploys";
     // const startIndex = (currentPage - 1) * itemsPerPage + 1;
     // const endIndex = Math.min(currentPage * itemsPerPage, totalItemsForTab);
@@ -369,8 +370,10 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         }
         if (activeTab === "transfers") {
             return {
-                title: "ASI transfers",
-                subtitle: "Transfer events emitted by deploys",
+                title: transferLabel,
+                subtitle: isCanary()
+                    ? "Initial liquid balances and validator bonds. Later transfers are unavailable."
+                    : "Transfer events emitted by deploys",
                 exportEntity: ExportEntities.TRANSFERS
             };
         }
@@ -392,7 +395,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         },
         {
             tab: "transfers" as const,
-            label: "ASI transfers",
+            label: transferLabel,
             count: searchQuery ? totalSearchTransfers : totalTransfers,
             icon: <ArrowRightLeft size={15} aria-hidden="true" />,
         },

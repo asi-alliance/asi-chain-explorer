@@ -156,7 +156,9 @@ function AddressView({ address }: { address: string }) {
           <span className="address-hero__icon"><Wallet size={24} aria-hidden="true" /></span>
           <div className="address-hero__text">
             <h1>Wallet address</h1>
-            <p className="address-hero__subtitle">Finalized balance and indexed transfer history on ASI Chain.</p>
+            <p className="address-hero__subtitle">
+              {isCanary() ? 'Finalized balance and indexed deploys on ASI Chain.' : 'Finalized balance and indexed transfer history on ASI Chain.'}
+            </p>
             <div className="address-chip">
               <code>{address}</code>
               <CopyButton dataToCopy={address} label="Copy wallet address" className="address-copy" />
