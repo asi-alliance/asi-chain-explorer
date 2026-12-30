@@ -1,0 +1,86 @@
+name: GraphQL Schema
+
+# Validate Explorer against the Rust indexer's schema with public Hasura metadata.
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  schedule:
+    # Scheduled runs use the workflow file on the default branch.
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      indexer_ref:
+        description: Rust indexer branch, tag or commit
+        required: false
+        default: dev
+      require_block_size:
+        description: Require blocks.block_size (use with the paired indexer schema)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: graphql-schema-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HASURA_ADMIN_SECRET: ci-only-admin-secret
+      HASURA_BASE: http://127.0.0.1:8080
+    steps:
+      - name: Check out explorer
+        uses: actions/checkout@v7
+        with:
+          path: explorer
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
+
+      - name: Check out Rust indexer
+        uses: actions/checkout@v7
+        with:
+          repository: asi-alliance/asi-chain-indexer
+          ref: ${{ inputs.indexer_ref || 'dev' }}
+          path: indexer
+          persist-credentials: false
+
+      - name: Record revisions
+        run: |
+          echo "explorer: $(git -C explorer rev-parse HEAD)"
+          echo "indexer:  $(git -C indexer rev-parse HEAD)"
+
+      - name: Migrate PostgreSQL and start Hasura
+        working-directory: indexer
+        run: docker compose -f docker-compose.yml -f docker-compose.hasura.yml up -d --build hasura
+
+      - name: Apply public Hasura metadata
+        working-directory: indexer
+        timeout-minutes: 3
+        run: bash scripts/full-init-hasura.sh </dev/null
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Validate explorer GraphQL operations
+        working-directory: explorer
+        run: |
+          version="$(node -p "require('./package.json').dependencies.graphql")"
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/graphql" "graphql@$version"
+          args=()
+          if [ "${{ inputs.require_block_size }}" = "true" ]; then
+            args+=(--require-optional-fields)
+          fi
+          NODE_PATH="$RUNNER_TEMP/graphql/node_modules" \
+            node scripts/validate-graphql.js "$HASURA_BASE/v1/graphql" "${args[@]}"
+
+      - name: Show indexer service logs
+        if: failure()
+        working-directory: indexer
+        run: docker compose -f docker-compose.yml -f docker-compose.hasura.yml logs --tail 200 postgres migrate hasura
