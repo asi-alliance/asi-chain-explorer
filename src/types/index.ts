@@ -51,7 +51,7 @@ export interface Deployment {
   term: string;
   timestamp: number;
   deployment_type?: string;
-  phlo_cost?: string | number;
+  phlo_cost?: string | number | null;
   phlo_price?: string | number;
   phlo_limit?: string | number;
   valid_after_block_number?: string | number | null;

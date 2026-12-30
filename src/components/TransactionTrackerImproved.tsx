@@ -4,6 +4,7 @@ import React, {
     useMemo,
 } from "react";
 import { useQuery, useLazyQuery } from "@apollo/client";
+import { deploymentStatus } from "../deployment";
 import {
     GET_PAGINATED_TRANSACTIONS,
     GET_TRANSACTION_COUNTS,
@@ -230,6 +231,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                     )}...`,
                     displayTime: deployment.timestamp,
                     isError: deployment.errored,
+                    statusLabel: deploymentStatus(deployment.errored),
                 });
             });
         }
@@ -283,6 +285,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                     )}...`,
                     displayTime: deployment.timestamp,
                     isError: deployment.errored,
+                    statusLabel: deploymentStatus(deployment.errored),
                 });
             });
         }
@@ -641,8 +644,8 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                                     {tx.status !== "unverified" && (
                                         <span
                                             role="img"
-                                            title={tx.type === "transfer" ? tx.statusLabel : tx.isError ? "Failed" : "Success"}
-                                            aria-label={`Status: ${tx.type === "transfer" ? tx.statusLabel : tx.isError ? "Failed" : "Success"}`}
+                                            title={tx.statusLabel}
+                                            aria-label={`Status: ${tx.statusLabel}`}
                                         >
                                             {tx.isError ? (
                                                 <XCircle

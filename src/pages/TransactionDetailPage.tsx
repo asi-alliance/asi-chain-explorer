@@ -47,13 +47,14 @@ import { usePendingDeploysStatus } from '../hooks/usePendingDeploysStatus';
 import PendingDeployDetails, { PendingDeployLeftBuffer } from '../components/PendingDeployDetails';
 import { isUnverifiedStatus, transferStatusView, UNVERIFIED_TRANSFER_TITLE } from '../utils/transferStatus';
 import type { Deployment } from '../types';
+import { isCanary } from '../deployment';
 import '../styles/transaction.css';
 
 const PENDING_WATCH_MS = 3 * 60_000;
 
 /** Executed fee in ASI, using the block's token decimals when the indexer has them. */
 const deploymentFee = (deployment: Deployment) =>
-  deployFee(
+  isCanary() ? null : deployFee(
     deployment.phlo_cost,
     deployment.phlo_price,
     deployment.block?.token_decimals ?? NATIVE_DECIMALS
@@ -214,7 +215,7 @@ Transaction ID: ${transaction.deploy_id}
 Deployer: ${transaction.deployer}
 Height: ${transaction.block_number}
 Timestamp: ${new Date(transaction.timestamp).toLocaleString()}
-Status: ${transaction.errored ? 'Failed' : 'Success'}
+Status: ${getStatusText(transaction.errored, transaction.status)}
 Phlo Cost: ${transaction.phlo_cost?.toLocaleString() || 'N/A'} phlo
 Fee: ${fee ? `${fee.asi} ${CURRENT_TOKEN}` : 'N/A'}
 Type: ${transaction.deployment_type || 'Unknown'}
@@ -443,7 +444,7 @@ Exported at: ${new Date().toLocaleString()}
                     ? 'Genesis deployment'
                     : formatRelativeTime(transaction.timestamp)}
                 </div>
-                {String(transaction.block_number) === '0' && (
+                {!isCanary() && String(transaction.block_number) === '0' && (
                   <div style={{ fontSize: '0.8rem', color: '#9ca3af', marginTop: '0.35rem', lineHeight: 1.45 }}>
                     Imported from RChain mainnet with its original timestamp; the testnet included it in block 0.
                   </div>
@@ -479,8 +480,9 @@ Exported at: ${new Date().toLocaleString()}
             </div>
           ) : (
             <p className="deploy-fee__missing" role="status">
-              Fee is unavailable: the indexer has not reported both the phlo cost
-              and the phlo price for this deploy.
+              {isCanary()
+                ? 'Settled fee unavailable. An ordering block does not specify the final charge.'
+                : 'Fee is unavailable: the indexer has not reported both the phlo cost and the phlo price for this deploy.'}
             </p>
           )}
           <div style={{ gap: '1rem' }}>

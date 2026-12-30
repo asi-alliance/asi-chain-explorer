@@ -4,6 +4,7 @@ import { ApolloClient, ApolloProvider } from "@apollo/client";
 import { ToastContainer } from "react-toastify";
 import { PendingDeploysStatusProvider } from "./hooks/usePendingDeploysStatus";
 import Layout from "./components/Layout";
+import { explorerBasePath, isCanary } from "./deployment";
 import LegacyBlockRedirect from "./components/LegacyBlockRedirect";
 import RouteFallback from "./components/RouteFallback";
 import RouteTitle from "./components/RouteTitle";
@@ -35,7 +36,7 @@ function ExplorerProviders({ client, children }: React.PropsWithChildren<{ clien
 function App({ client }: { client: ApolloClient<unknown> }) {
     return (
         <ExplorerProviders client={client}>
-            <Router>
+            <Router basename={explorerBasePath(process.env.PUBLIC_URL)}>
                 <RouteTitle />
                 <Layout>
                     <Suspense fallback={<RouteFallback />}>
@@ -87,7 +88,7 @@ function App({ client }: { client: ApolloClient<unknown> }) {
                     </Suspense>
                 </Layout>
             </Router>
-            <FeedbackForm />
+            {(!isCanary() || process.env.REACT_APP_FEEDBACK_FORM_URL) && <FeedbackForm />}
             <ToastContainer
                 position="bottom-right"
                 autoClose={2500}
