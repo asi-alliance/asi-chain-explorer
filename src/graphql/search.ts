@@ -17,6 +17,7 @@ export const QUICK_SEARCH = gql`
             block_hash
             proposer
             timestamp
+            finalization_status
         }
 
         transfers(
@@ -59,6 +60,7 @@ export const QUICK_SEARCH = gql`
             deployer
             deployer_address
             errored
+            deployment_type
         }
 
         pending_deploys(where: { sig: { _eq: $sig } }, limit: 1) {

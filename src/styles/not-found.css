@@ -57,15 +57,6 @@
     text-align: left;
 }
 
-/* The page already has the palette hint in the header. */
-.not-found .asi-search__kbd {
-    display: none;
-}
-
-.not-found .asi-search__input {
-    padding-right: 46px;
-}
-
 .not-found__links {
     display: flex;
     flex-wrap: wrap;

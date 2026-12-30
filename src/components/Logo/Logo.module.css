@@ -1,0 +1,30 @@
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mark {
+  flex-shrink: 0;
+}
+
+.text {
+  color: var(--Primary-Black, #fff);
+  font-family: 'Roboto Mono', monospace;
+  font-style: normal;
+  font-weight: 700;
+  line-height: normal;
+  user-select: none;
+}
+
+.textSmall {
+  font-size: 14px;
+}
+
+.textMedium {
+  font-size: 18px;
+}
+
+.textLarge {
+  font-size: 16px;
+}
