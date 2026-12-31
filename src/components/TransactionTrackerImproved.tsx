@@ -6,7 +6,6 @@ import React, {
 import { useQuery, useLazyQuery } from "@apollo/client";
 import {
     GET_PAGINATED_TRANSACTIONS,
-    GET_TRANSACTION_COUNTS,
     SEARCH_TRANSACTION_COUNTS,
     SEARCH_TRANSACTIONS,
 } from "../graphql/transactions";
@@ -33,6 +32,7 @@ import RecentDataExporter, { ExportEntities } from "./RecentDataExporter";
 import SearchField from "./SearchField";
 import WalletAddressLink from "./WalletAddressLink";
 import { usePageActive } from '../hooks/usePageActive';
+import { useTransactionCounts } from '../hooks/useTransactionCounts';
 
 interface TransactionTrackerImprovedProps {
     onTransactionSelect?: (transaction: any) => void;
@@ -40,6 +40,8 @@ interface TransactionTrackerImprovedProps {
 }
 
 type TransactionTab = "all" | "contract" | "other" | "transfers";
+
+const countKey = { all: 'deployments', contract: 'contracts', other: 'other', transfers: 'transfers' } as const;
 
 const tabFromParam = (value: string | null): TransactionTab => {
     if (value === "transfers") return "transfers";
@@ -87,10 +89,51 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         return () => window.clearTimeout(timer);
     }, [countQuery, urlQuery]);
 
-    // Fetch total counts
-    const { data: countsData, error: countsError, refetch: refetchCounts } = useQuery(GET_TRANSACTION_COUNTS, {
-        pollInterval: active ? 300_000 : 0,
+    // Calculate pagination
+    const deploymentWhere =
+        activeTab === "contract"
+            ? { deployment_type: { _eq: "smart_contract" } }
+            : activeTab === "other"
+                ? {
+                    _and: [
+                        { deployment_type: { _neq: "smart_contract" } },
+                        { _not: { transfers: {} } },
+                    ],
+                }
+                : {};
+    const deploymentOffset =
+        activeTab === "transfers" ? 0 : (currentPage - 1) * itemsPerPage;
+    const transferOffset =
+        activeTab === "transfers" ? (currentPage - 1) * itemsPerPage : 0;
+    const deploymentLimit = activeTab === "transfers" ? 0 : itemsPerPage + 1;
+    const transferLimit = activeTab === "transfers" ? itemsPerPage + 1 : 0;
+
+    const {
+        data: transactionData,
+        loading,
+        error: transactionsError,
+        refetch: refetchTransactions,
+    } = useQuery(GET_PAGINATED_TRANSACTIONS, {
+        variables: {
+            deploymentLimit,
+            deploymentOffset,
+            deploymentWhere,
+            transferLimit,
+            transferOffset,
+        },
+        pollInterval: !embedded && active && !urlQuery && currentPage === 1 ? 30_000 : 0,
     });
+
+    const pageRows = activeTab === "transfers" ? transactionData?.transfers : transactionData?.deployments;
+    const { counts, asOf, error: countsError, refetch: refetchCounts } = useTransactionCounts(
+        active, Boolean(searchQuery), {
+            category: countKey[activeTab],
+            offset: (currentPage - 1) * itemsPerPage,
+            size: itemsPerPage,
+            rows: pageRows?.length,
+        }
+    );
+    const asOfLabel = asOf ? ` · Counts as of ${formatLocalTime(asOf)}` : '';
 
     const { data: searchCountsData, loading: searchCountsLoading } = useQuery<{
         deployments_aggregate?: { aggregate?: { count?: number } };
@@ -117,10 +160,10 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
         return () => window.clearTimeout(timer);
     }, [urlQuery, searchTransactions]);
 
-    const totalDeployments = countsData?.deployments_aggregate?.aggregate?.count || 0;
-    const contractDeployments = countsData?.contract_deployments?.aggregate?.count || 0;
-    const otherDeployments = countsData?.other_deployments?.aggregate?.count || 0;
-    const totalTransfers = countsData?.transfers_aggregate?.aggregate?.count || 0;
+    const totalDeployments = counts?.deployments ?? null;
+    const contractDeployments = counts?.contracts ?? null;
+    const otherDeployments = counts?.other ?? null;
+    const totalTransfers = counts?.transfers ?? null;
 
     const allSearchDeployments = useMemo(
         () => transactionsSearchData?.deployments ?? [],
@@ -169,42 +212,6 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                 ?? transactionsSearchData?.transfers?.length ?? 0
             : null
         : totalTransfers;
-
-    // Calculate pagination
-    const deploymentWhere =
-        activeTab === "contract"
-            ? { deployment_type: { _eq: "smart_contract" } }
-            : activeTab === "other"
-                ? {
-                    _and: [
-                        { deployment_type: { _neq: "smart_contract" } },
-                        { _not: { transfers: {} } },
-                    ],
-                }
-                : {};
-    const deploymentOffset =
-        activeTab === "transfers" ? 0 : (currentPage - 1) * itemsPerPage;
-    const transferOffset =
-        activeTab === "transfers" ? (currentPage - 1) * itemsPerPage : 0;
-    const deploymentLimit = activeTab === "transfers" ? 0 : itemsPerPage;
-    const transferLimit = activeTab === "transfers" ? itemsPerPage : 0;
-
-
-    const {
-        data: transactionData,
-        loading,
-        error: transactionsError,
-        refetch: refetchTransactions,
-    } = useQuery(GET_PAGINATED_TRANSACTIONS, {
-        variables: {
-            deploymentLimit,
-            deploymentOffset,
-            deploymentWhere,
-            transferLimit,
-            transferOffset,
-        },
-        pollInterval: !embedded && active && !urlQuery && currentPage === 1 ? 30_000 : 0,
-    });
 
     const handleSearchQueryChange = (value: string) => {
         setSearchQuery(value);
@@ -272,7 +279,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 
         // if (activeTab === 'all' || activeTab === 'deployments') {
         if (activeTab !== "transfers") {
-            transactionData.deployments?.forEach((deployment: any) => {
+            transactionData.deployments?.slice(0, itemsPerPage).forEach((deployment: any) => {
                 results.push({
                     ...deployment,
                     type: "deployment",
@@ -289,7 +296,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 
         // if (activeTab === 'all' || activeTab === 'transfers') {
         if (activeTab === "transfers") {
-            transactionData.transfers?.forEach((transfer: any) => {
+            transactionData.transfers?.slice(0, itemsPerPage).forEach((transfer: any) => {
                 const status = transferStatusView(transfer.status);
                 results.push({
                     ...transfer,
@@ -309,7 +316,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
             const timeB = toMillis(b.displayTime);
             return timeB - timeA;
         });
-    }, [searchQuery, searchResults, transactionData, activeTab]);
+    }, [searchQuery, searchResults, transactionData, activeTab, itemsPerPage]);
 
     const hasError = Boolean(countsError || transactionsError || (searchQuery && searchError));
     const retryTransactions = () => {
@@ -321,16 +328,9 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
     };
 
     // Calculate pagination info
-    const totalItemsForTab =
-        activeTab === "contract"
-            ? contractDeployments
-            : activeTab === "other"
-                ? otherDeployments
-                : activeTab === "transfers"
-                    ? totalTransfers
-                    : totalDeployments;
-
-    const totalPages = Math.ceil(totalItemsForTab / itemsPerPage);
+    const totalItemsForTab = counts?.[countKey[activeTab]];
+    const totalPages = Math.ceil((totalItemsForTab ?? 0) / itemsPerPage);
+    const hasNext = totalItemsForTab == null ? pageRows?.length > itemsPerPage : currentPage < totalPages;
     const searchTotal = activeTab === "contract"
         ? totalSearchContract
         : activeTab === "other"
@@ -468,7 +468,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                             aria-selected={activeTab === tab}
                             aria-controls="transaction-list-panel"
                             tabIndex={activeTab === tab ? 0 : -1}
-                            title={count == null ? undefined : `${label}: ${count.toLocaleString("en-US")}`}
+                            title={count == null ? undefined : `${label}: ${count.toLocaleString("en-US")}${asOfLabel}`}
                             onClick={() => selectTab(tab)}
                             style={{
                                 display: "flex",
@@ -674,7 +674,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
 
             {/* Pagination Controls */}
             <div className="pagination-controls">
-                {(totalPages > 1 && !searchQuery) && (
+                {((currentPage > 1 || hasNext) && !searchQuery) && (
                     <div
                         style={{
                             display: "flex",
@@ -720,28 +720,24 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                             </button>
 
                             <span style={{ padding: "0 1rem", whiteSpace: "nowrap" }}>
-                                Page {currentPage} of {totalPages.toLocaleString("en-US")}
+                                Page {currentPage} of {totalItemsForTab == null ? '…' : totalPages.toLocaleString("en-US")}
                             </span>
 
                             <button
                                 aria-label="Next page"
-                                onClick={() =>
-                                    setCurrentPage(
-                                        Math.min(totalPages, currentPage + 1)
-                                    )
-                                }
-                                disabled={currentPage === totalPages}
+                                onClick={() => setCurrentPage(currentPage + 1)}
+                                disabled={!hasNext}
                                 style={{
                                     padding: "0.5rem",
                                     borderRadius: "4px",
                                     border: "1px solid rgba(255, 255, 255, 0.2)",
                                     backgroundColor: "transparent",
                                     color:
-                                        currentPage === totalPages
+                                        !hasNext
                                             ? "#4b5563"
                                             : "#fff",
                                     cursor:
-                                        currentPage === totalPages
+                                        !hasNext
                                             ? "not-allowed"
                                             : "pointer",
                                 }}
@@ -783,7 +779,7 @@ const TransactionTrackerImproved: React.FC<TransactionTrackerImprovedProps> = ({
                                 : `${transactions.length < searchTotal
                                     ? `Showing ${transactions.length.toLocaleString("en-US")} of ${searchTotal.toLocaleString("en-US")}`
                                     : searchTotal.toLocaleString("en-US")} matching ${searchLabel}`
-                            : `Showing ${((currentPage - 1) * itemsPerPage + 1).toLocaleString("en-US")}-${((currentPage - 1) * itemsPerPage + transactions.length).toLocaleString("en-US")} of ${totalItemsForTab.toLocaleString("en-US")}`}
+                            : `Showing ${((currentPage - 1) * itemsPerPage + 1).toLocaleString("en-US")}-${((currentPage - 1) * itemsPerPage + transactions.length).toLocaleString("en-US")} of ${totalItemsForTab?.toLocaleString("en-US") ?? '…'}${asOfLabel}`}
                     </span>
                     <RecentDataExporter entityToExport={heading.exportEntity} />
                 </div>
