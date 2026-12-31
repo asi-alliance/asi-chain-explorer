@@ -561,6 +561,18 @@ on pushes to `dev`. Its build runs with `CI=true`, so a lint warning fails the
 check. The Docker build does not set `CI`; run `CI=true npm run build` locally
 to see the same result.
 
+### Transaction tab totals
+
+The Transactions page loads its rows independently of the tab totals.
+With the updated Indexer `metrics-cron` script, all four totals come from
+one [snapshot](API_REFERENCE.md#indexer_state) refreshed every three minutes.
+Hover over a tab or check the footer for the exact count and its timestamp.
+The list can contain newer transactions.
+
+Older deployments continue to work. Explorer uses live aggregates if the
+snapshot is missing, invalid, over six minutes old or inconsistent with the
+page boundary. Search counts always use the selected filters.
+
 ### GraphQL schema compatibility
 
 `npm run validate:graphql -- <hasura-graphql-endpoint>` checks every GraphQL

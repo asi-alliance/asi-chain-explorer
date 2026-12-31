@@ -41,7 +41,7 @@ Documents live under `src/graphql/`. The UI currently sends:
 | --- | --- |
 | Home and activity | `GetNetworkStats`, `GetRecentBlocks`, `GetLatestBlocks`, `SearchBlocksByHash`, `SearchBlocksByNumber`, `GetLatestTransfers`, `GetLatestDeployments` |
 | Height and block | `GetBlocksAtHeight`, `GetHeightCounts`, `GetHeightDeployments`, `GetBlockDetails`, `GetBlockSize`, `GetLatestHeight` |
-| Transactions | `GetTransactionCounts`, `GetPaginatedTransactions`, `SEARCH_TRANSACTIONS`, `SearchTransactionCounts`, `GetTransactionDetails` |
+| Transactions | `GetTransactionCountSnapshot`, `GetTransactionCounts`, `GetPaginatedTransactions`, `SEARCH_TRANSACTIONS`, `SearchTransactionCounts`, `GetTransactionDetails` |
 | Search | `QuickSearch`, `SearchIndex`, `GetPendingDeploy` |
 | Address | `AddressHistoryBounds`, `AddressTransfers`, `GetAddressDeployments`, pending address watches |
 | Validators | `GetActiveValidators`, `GetRecentProposers`, `GetValidatorHistory`, `GetLatestHeight` |
@@ -297,6 +297,20 @@ type epoch_transitions {
 #### indexer_state
 
 Key-value store of indexer sync metadata (`last_indexed_block`, etc.).
+
+`GetTransactionCountSnapshot` reads only the optional `transaction_counts_v1`
+key. Its JSON string contains `deployments`, `contracts`, `other`, `transfers`
+and the query start time `as_of_ms` in Unix milliseconds. The Indexer's
+`metrics-cron` job refreshes all four totals in one statement every three
+minutes. Transfers count events, so the four values do not form a partition.
+
+On the unfiltered Transactions page, active clients check this key once a
+minute. Missing, unreadable, invalid or expired values fall back to
+`GetTransactionCounts` with its existing five-minute poll. Snapshots can be at
+most six minutes old or 30 seconds ahead of the browser clock. Each list
+request includes one extra row to check the page boundary. If the rows
+disagree with the snapshot, Explorer requests fresh aggregates. Search uses
+`SearchTransactionCounts` independently.
 
 ```graphql
 type indexer_state {

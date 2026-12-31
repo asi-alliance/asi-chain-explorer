@@ -1,5 +1,13 @@
 import { gql } from '@apollo/client';
 
+export const GET_TRANSACTION_COUNT_SNAPSHOT = gql`
+  query GetTransactionCountSnapshot {
+    indexer_state(where: { key: { _eq: "transaction_counts_v1" } }, limit: 1) {
+      value
+    }
+  }
+`;
+
 export const GET_TRANSACTION_COUNTS = gql`
     query GetTransactionCounts {
         deployments_aggregate {
@@ -222,16 +230,10 @@ export const GET_PAGINATED_TRANSACTIONS = gql`
             deploy_id
             deployer
             deployer_address
-            term
             timestamp
-            deployment_type
-            phlo_cost
-            phlo_price
-            phlo_limit
             status
             block_number
             errored
-            error_message
         }
         transfers(
             limit: $transferLimit

@@ -53,7 +53,7 @@ chain.
 | `transfers`, `transfers_aggregate` | Transfer lists, address history |
 | `validators`, `validator_bonds` | Validator pages |
 | `network_stats` | Home, validators, statistics |
-| `pending_deploys`, `indexer_state` | Optional pending views |
+| `pending_deploys`, `indexer_state` | Optional pending views, indexed height and transaction tab totals |
 | `native_transfer_lifecycle` | Native call outcomes on a deploy |
 | `get_network_metrics`, `get_peak_tps` | Statistics charts |
 | Indexer `GET /status` | Sync cursor, lag, last indexed block |

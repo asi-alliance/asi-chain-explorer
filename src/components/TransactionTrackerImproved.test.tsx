@@ -70,6 +70,83 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
+function countOptions(name: string) {
+  return (useQuery as jest.Mock).mock.calls
+    .filter(([query]) => query.definitions[0].name.value === name)
+    .pop()?.[1];
+}
+
+function mockCountSnapshot(result: object) {
+  const original = (useQuery as jest.Mock).getMockImplementation()!;
+  (useQuery as jest.Mock).mockImplementation((query, options) => {
+    const name = query.definitions[0].name.value;
+    if (name === 'GetTransactionCountSnapshot') return result;
+    if (name === 'GetPaginatedTransactions') {
+      const extra = { ...deployments[0], deploy_id: 'extra', block_number: '9999' };
+      return { data: { deployments: [...deployments, extra], transfers: [] }, loading: false };
+    }
+    return original(query, options);
+  });
+}
+
+function cachedCounts(deploys: number, age = 0) {
+  const value = JSON.stringify({
+    as_of_ms: Date.now() - age, deployments: deploys, contracts: 5, other: 3, transfers: 40,
+  });
+  return { data: { indexer_state: [{ value }] }, loading: false };
+}
+
+test('reads one state key and shows timestamped totals without requesting the aggregates', () => {
+  mockCountSnapshot(cachedCounts(125678));
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+  const document = (useQuery as jest.Mock).mock.calls
+    .find(([query]) => query.definitions[0].name.value === 'GetTransactionCountSnapshot')[0];
+  expect(print(document)).toContain('transaction_counts_v1');
+  expect(print(document)).not.toContain('_aggregate');
+  expect(countOptions('GetTransactionCounts').skip).toBe(true);
+  expect(countOptions('GetTransactionCounts').pollInterval).toBe(0);
+  expect(countOptions('GetTransactionCountSnapshot').pollInterval).toBe(60_000);
+  expect(screen.getByRole('tab', { name: 'All deploys (125.6K+)' }).title)
+    .toMatch(/^All deploys: 125,678 · Counts as of /);
+  expect(screen.getByRole('tab', { name: 'ASI transfers (40)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Other deploys (3)' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Contract deploys (5)' })).toBeInTheDocument();
+  expect(screen.getByText(/^Showing 1-20 of 125,678 · Counts as of /)).toBeInTheDocument();
+  expect(countOptions('GetPaginatedTransactions').variables.deploymentLimit).toBe(21);
+  expect(screen.queryByText(/Block #9999/)).not.toBeInTheDocument();
+});
+
+test('keeps the list usable while the snapshot is pending without starting an aggregate query', () => {
+  mockCountSnapshot({ loading: true });
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+  expect(countOptions('GetTransactionCounts').skip).toBe(true);
+  expect(screen.getByRole('tab', { name: 'All deploys (…)' })).toBeInTheDocument();
+  expect(screen.getByText('Showing 1-20 of …')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(countOptions('GetPaginatedTransactions').variables.deploymentOffset).toBe(20);
+});
+
+test.each([
+  ['empty', { data: { indexer_state: [] } }],
+  ['unavailable', { error: new Error('unavailable') }],
+  ['malformed', { data: { indexer_state: [{ value: '{' }] } }],
+  ['expired', cachedCounts(51, 361_000)],
+  ['missing the new next page', cachedCounts(20)],
+])('uses live aggregates when the snapshot is %s', (_, result) => {
+  mockCountSnapshot(result as object);
+  render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
+  expect(countOptions('GetTransactionCounts').skip).toBe(false);
+  expect(screen.getByText('Showing 1-20 of 51')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('search skips both unfiltered count queries', () => {
+  render(<MemoryRouter initialEntries={['/transactions?q=abc']}><TransactionTrackerImproved /></MemoryRouter>);
+  expect(countOptions('GetTransactionCountSnapshot').skip).toBe(true);
+  expect(countOptions('GetTransactionCounts').skip).toBe(true);
+  expect(countOptions('SearchTransactionCounts').skip).toBe(false);
+});
+
 test('shows all, contract, other and ASI transfer tabs with exact counts', () => {
   render(<MemoryRouter initialEntries={['/transactions']}><TransactionTrackerImproved /></MemoryRouter>);
 
@@ -501,6 +578,7 @@ test('pauses transaction polling in a hidden tab', () => {
     visibility.mockReturnValue('hidden');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
     expect(poll('GetTransactionCounts')).toBe(0);
+    expect(poll('GetTransactionCountSnapshot')).toBe(0);
     expect(poll('GetPaginatedTransactions')).toBe(0);
   } finally {
     visibility.mockRestore();

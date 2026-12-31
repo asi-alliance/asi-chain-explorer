@@ -1,4 +1,4 @@
-import { formatCompactCount } from "./counts";
+import { formatCompactCount, readTransactionCounts } from "./counts";
 
 test.each([
   [0, "0"],
@@ -21,4 +21,24 @@ test.each([
 test("uses a dash for non-finite counts instead of NaN", () => {
   expect(formatCompactCount(Number.NaN)).toBe("—");
   expect(formatCompactCount(Number.POSITIVE_INFINITY)).toBe("—");
+});
+
+const now = 1_798_000_000_000;
+const snapshot = { as_of_ms: now, deployments: 12, contracts: 2, other: 0, transfers: 25 };
+
+test('accepts multiple transfers per deploy and a single missed refresh', () => {
+  expect(readTransactionCounts(JSON.stringify(snapshot), now + 360_000)).toEqual(snapshot);
+});
+
+test.each([
+  undefined, 'broken', 'null', '{}',
+  JSON.stringify({ ...snapshot, as_of_ms: now - 360_001 }),
+  JSON.stringify({ ...snapshot, as_of_ms: now + 30_001 }),
+  JSON.stringify({ ...snapshot, other: 11 }),
+  JSON.stringify({ ...snapshot, contracts: -1 }),
+  JSON.stringify({ ...snapshot, transfers: 1.5 }),
+  JSON.stringify({ ...snapshot, transfers: Number.MAX_SAFE_INTEGER + 1 }),
+  JSON.stringify({ ...snapshot, deployments: '12' }),
+])('rejects unusable count snapshots (%p)', value => {
+  expect(readTransactionCounts(value, now)).toBeNull();
 });

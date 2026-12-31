@@ -5,6 +5,37 @@ const UNITS: Array<{ threshold: number; suffix: string }> = [
   { threshold: 1_000, suffix: "K" },
 ];
 
+export interface TransactionCounts {
+  deployments: number;
+  contracts: number;
+  other: number;
+  transfers: number;
+}
+
+// metrics-cron refreshes every three minutes. Allow one missed refresh.
+const MAX_AGE_MS = 6 * 60_000;
+
+export function readTransactionCounts(
+  value: string | undefined,
+  now = Date.now(),
+): (TransactionCounts & { as_of_ms: number }) | null {
+  if (!value) return null;
+  try {
+    const counts = JSON.parse(value);
+    if (!counts || !Number.isSafeInteger(counts.as_of_ms)) return null;
+    const age = now - counts.as_of_ms;
+    if (age < -30_000 || age > MAX_AGE_MS) return null;
+    const { deployments, contracts, other, transfers } = counts;
+    if (![deployments, contracts, other, transfers].every(n => Number.isSafeInteger(n) && n >= 0)) {
+      return null;
+    }
+    // Contract and other deploys are disjoint. A deploy may have many transfers.
+    return contracts + other <= deployments ? counts : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Formats a large count as a compact lower bound with a plus sign, because the
  * displayed number is truncated rather than rounded. Counts below 1,000 stay
