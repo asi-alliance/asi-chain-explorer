@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import AdvancedSearch from "./AdvancedSearch";
 import { usePendingDeploysStatus } from "../hooks/usePendingDeploysStatus";
 import Logo from "./Logo";
+import { isCanary } from "../deployment";
 
 interface LayoutProps {
     children: React.ReactNode;
@@ -129,7 +130,15 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 </h3>
             </header>
 
-            <main className="fade-in">{children}</main>
+            <main className="fade-in">
+                {isCanary() && (
+                    <aside className="canary-notice" aria-label="Network and data coverage">
+                        <strong>{process.env.REACT_APP_NETWORK_NAME || "Cost accounting"} · Protocol 7</strong>
+                        <span>Balances use finalized state. Transfer history covers genesis only. Settled fees are unavailable.</span>
+                    </aside>
+                )}
+                {children}
+            </main>
 
             {paletteOpen && (
                 <div

@@ -4,6 +4,7 @@ import { useQuery } from '@apollo/client';
 import { AlertTriangle, ArrowRightLeft, ChevronRight, RefreshCw, Zap } from 'lucide-react';
 import { GET_BLOCK_DETAILS, GET_BLOCKS_AT_HEIGHT, GET_HEIGHT_COUNTS, GET_HEIGHT_DEPLOYMENTS, GET_LATEST_HEIGHT, GET_BLOCK_SIZE } from '../graphql/queries';
 import { Block, Deployment } from '../types';
+import { deploymentStatus, isCanary } from '../deployment';
 import { formatRelativeTime } from '../utils/time';
 import { CURRENT_TOKEN } from '../utils/constants';
 import { getParentHashes } from '../utils/blockParent';
@@ -885,7 +886,8 @@ const BlockDetailPage: React.FC = () => {
             {block.deployments.map((deploy, index) => {
               const transactionType = getTransactionType(deploy);
               const isTransfer = transactionType === 'ASI Transfer';
-              const transferDetails = isTransfer && deploy.term ? extractTransferDetails(deploy.term) : null;
+              // A transfer-shaped term does not prove a settled Protocol 7 movement.
+              const transferDetails = !isCanary() && isTransfer && deploy.term ? extractTransferDetails(deploy.term) : null;
               
               return (
                 <div key={deploy.deploy_id} className="deployment-item" style={{ marginBottom: '1.5rem' }}>
@@ -906,7 +908,7 @@ const BlockDetailPage: React.FC = () => {
                       </h4>
                       <span className={deploy.errored ? 'text-error' : 'text-success'} 
                             style={{ fontSize: '14px' }}>
-                        {deploy.errored ? '✗ Failed' : '✓ Success'}
+                        {deploy.errored ? '✗' : '✓'} {deploymentStatus(deploy.errored)}
                       </span>
                     </div>
                     
@@ -972,7 +974,7 @@ const BlockDetailPage: React.FC = () => {
                         Phlo Cost
                       </dt>
                       <dd style={{ fontSize: '13px', margin: 0 }}>
-                        {deploy.phlo_cost?.toLocaleString() || '0'}
+                        {deploy.phlo_cost?.toLocaleString() ?? 'Unavailable'}
                         {deploy.phlo_limit && deploy.phlo_price && (
                           <span className="text-muted" style={{ fontSize: '12px' }}>
                             {' '}(limit: {deploy.phlo_limit.toLocaleString()}, price: {deploy.phlo_price})

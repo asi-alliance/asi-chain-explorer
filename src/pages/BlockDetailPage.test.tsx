@@ -310,6 +310,22 @@ test('shows a retryable error when block details fail to load', async () => {
   expect(screen.getByRole('link', { name: /Back to home/ })).toHaveAttribute('href', '/');
 });
 
+test('canary reports inclusion and does not invent a zero phlo cost', async () => {
+  const previous = process.env.REACT_APP_PROTOCOL_PROFILE;
+  process.env.REACT_APP_PROTOCOL_PROFILE = 'ca-canary';
+  try {
+    renderBlockWithDeployments([deployment({ deployment_type: 'Indexed deployment', phlo_cost: null })]);
+    const heading = await screen.findByRole('heading', { name: 'Indexed deployment', level: 4 });
+    const card = within(heading.closest('.deployment-item') as HTMLElement);
+    expect(card.getByText('Phlo Cost').nextElementSibling).toHaveTextContent('Unavailable');
+    expect(card.getByText(/Included/)).toBeInTheDocument();
+    expect(card.queryByText(/Success/)).not.toBeInTheDocument();
+  } finally {
+    if (previous === undefined) delete process.env.REACT_APP_PROTOCOL_PROFILE;
+    else process.env.REACT_APP_PROTOCOL_PROFILE = previous;
+  }
+});
+
 test('keeps block metadata off deployment cards and renders block sequence zero', async () => {
   renderBlockWithDeployments([
     deployment({ deploy_id: 'a'.repeat(130), deployment_type: 'Indexed deployment', seq_num: 7, shard_id: 'root' }),

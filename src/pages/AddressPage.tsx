@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { AlertTriangle, ArrowLeft, CheckCircle2, RefreshCw, Wallet } from 'lucide-react';
 import { getPublicConfig } from '../runtimeConfig';
+import { isCanary } from '../deployment';
 import { compactDecimal, fixedDecimal, formatRaw, groupThousands, validateDecimals } from '../utils/amounts';
 import { isVaultAddress } from '../utils/addressPath';
 import { getBlockPath } from '../utils/blockPath';
@@ -155,7 +156,9 @@ function AddressView({ address }: { address: string }) {
           <span className="address-hero__icon"><Wallet size={24} aria-hidden="true" /></span>
           <div className="address-hero__text">
             <h1>Wallet address</h1>
-            <p className="address-hero__subtitle">Finalized balance and indexed transfer history on ASI Chain.</p>
+            <p className="address-hero__subtitle">
+              {isCanary() ? 'Finalized balance and indexed deploys on ASI Chain.' : 'Finalized balance and indexed transfer history on ASI Chain.'}
+            </p>
             <div className="address-chip">
               <code>{address}</code>
               <CopyButton dataToCopy={address} label="Copy wallet address" className="address-copy" />
@@ -225,18 +228,27 @@ function AddressView({ address }: { address: string }) {
           <p className="address-label">Source</p>
           <p className="address-source">
             <CheckCircle2 size={16} className="text-success" aria-hidden="true" />
-            Indexer finalized state
+            {isCanary() ? 'Finalized native wallet' : 'Indexer finalized state'}
           </p>
           <p className="address-note">
-            Only finalized transfers are included in this balance. Pending or unfinalized transfers are not counted.
+            {isCanary()
+              ? 'The Indexer reads the native wallet at the finalized block. The balance includes changes missing from transfer history.'
+              : 'Only finalized transfers are included in this balance. Pending or unfinalized transfers are not counted.'}
           </p>
         </div>
       </section>
 
       <AddressPendingDeploys address={address} />
 
-      <AddressTransferHistory key={`history-${revision}`} address={address} balanceHeight={balance?.height}
-        direction={direction} onDirectionChange={setDirection} />
+      {isCanary() ? (
+        <section className="asi-card">
+          <h2>Transfer history</h2>
+          <p>Native transfers after genesis are unavailable. A deploy included in a block may still be awaiting settlement.</p>
+        </section>
+      ) : (
+        <AddressTransferHistory key={`history-${revision}`} address={address} balanceHeight={balance?.height}
+          direction={direction} onDirectionChange={setDirection} />
+      )}
 
       <AddressDeployments key={`deployments-${address}-${revision}`} address={address} />
     </div>

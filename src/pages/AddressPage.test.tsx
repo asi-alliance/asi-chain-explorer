@@ -61,6 +61,28 @@ test.each(['Enter', 'click'])('full address opens its balance without indexed tr
   expect(fetchMock).toHaveBeenCalledWith('/api/indexer/address/' + address, expect.anything());
 });
 
+test('canary reads precise finalized balances without claiming complete transfer history', async () => {
+  const previous = process.env.REACT_APP_PROTOCOL_PROFILE;
+  process.env.REACT_APP_PROTOCOL_PROFILE = 'ca-canary';
+  try {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({
+      address, balance: '1000000000000000000011', token_decimals: 18, block_hash: hash, block_number: 42,
+    }) });
+    show('/address/' + address);
+    const toggle = await screen.findByRole('button', { name: '1,000 ASI' });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveTextContent('1,000.000000000000000011 ASI');
+    expect(screen.getByText('Finalized native wallet')).toBeInTheDocument();
+    expect(screen.getByText(/Native transfers after genesis are unavailable/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '#42' })).toHaveAttribute('href', '/block/hash/' + hash);
+    expect(screen.queryByText(/Indexed through block/)).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/indexer/address/' + address, expect.anything());
+  } finally {
+    if (previous === undefined) delete process.env.REACT_APP_PROTOCOL_PROFILE;
+    else process.env.REACT_APP_PROTOCOL_PROFILE = previous;
+  }
+});
+
 test('shows eight decimals by default and toggles the full balance', async () => {
   fetchMock.mockResolvedValue({ ok: true, json: async () => ({
     address, balance: '899999999999999998091895', token_decimals: 18, block_hash: hash, block_number: 7294,

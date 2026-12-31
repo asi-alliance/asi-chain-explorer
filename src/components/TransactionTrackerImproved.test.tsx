@@ -328,6 +328,19 @@ test('formats large tab counts compactly and keeps exact totals on hover and in 
   expect(screen.getByText('Page 1 of 15,829')).toBeInTheDocument();
 });
 
+test('canary labels the transfers tab as genesis allocations', () => {
+  const previous = process.env.REACT_APP_PROTOCOL_PROFILE;
+  process.env.REACT_APP_PROTOCOL_PROFILE = 'ca-canary';
+  try {
+    render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
+    expect(screen.getByRole('tab', { name: 'Genesis allocations (21)' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/Initial liquid balances and validator bonds/)).toBeInTheDocument();
+  } finally {
+    if (previous === undefined) delete process.env.REACT_APP_PROTOCOL_PROFILE;
+    else process.env.REACT_APP_PROTOCOL_PROFILE = previous;
+  }
+});
+
 test('opens the transfers tab from the URL', () => {
   render(<MemoryRouter initialEntries={['/transactions?tab=transfers']}><TransactionTrackerImproved /></MemoryRouter>);
 

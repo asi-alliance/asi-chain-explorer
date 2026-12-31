@@ -957,6 +957,25 @@ code, .code {
     }
 }
 
+.canary-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1rem;
+    margin-bottom: 1.25rem;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--asi-pulse-blue);
+    border-radius: 0 8px 8px 0;
+    background: var(--charcoal-700);
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.canary-notice strong {
+    color: var(--asi-pulse-blue);
+}
+
 .fade-in {
     animation: fadeIn 0.3s ease-out;
 }

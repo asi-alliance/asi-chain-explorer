@@ -231,6 +231,26 @@ To use a local Hasura instead, set the commented localhost values in
 
 ## Configuration
 
+### Protocol 7 preview
+
+Build the static site with `REACT_APP_PROTOCOL_PROFILE=ca-canary`,
+`REACT_APP_NATIVE_TOKEN_DECIMALS=18` and an optional `REACT_APP_NETWORK_NAME`.
+For a subdirectory, set `PUBLIC_URL=/explorer` at build time and serve the
+bundle under `/explorer/` with a fallback to `/explorer/index.html` for client routes.
+The default build keeps the existing network UI. For a root-path Docker
+deployment, the production build accepts `REACT_APP_PROTOCOL_PROFILE` and
+`REACT_APP_NETWORK_NAME` as build arguments.
+
+Point both GraphQL URLs in `config.js` at a read-only endpoint such as
+`/explorer/graphql` with WebSocket upgrades enabled. Set
+`REACT_APP_INDEXER_API_URL=/explorer/indexer` and proxy only the filtered
+status and address reads. Use a matching [Protocol 7 indexer](https://github.com/asi-alliance/asi-chain-indexer/pull/7)
+with its genesis import completed. The address view reads the exact balance at
+a finalized block. Indexed transfers cover genesis allocations only. An included
+deploy does not prove execution success, and a missing cost is not a zero fee.
+Keep transfer extraction disabled until the node provides
+[settled events](https://github.com/F1R3FLY-io/f1r3node-rust/issues/1556).
+
 ### Explorer Environment Variables
 
 [.env.example](.env.example) lists every variable that the code, the Dockerfile
